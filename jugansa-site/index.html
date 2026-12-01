@@ -1275,7 +1275,6 @@ svg.querySelectorAll('.mk').forEach(function(m){var lb=m.nextElementSibling;if(l
 document.addEventListener('click',function(e){if(pinned&&!e.target.closest('.map [data-b]')&&!e.target.closest('.kmap .mk')){pinned=null;act(null)}});
 })();
 
-var H='a,button,label,.wk,.cr,.nd,.map [data-b],.bi,.pc,.th,.mk,.row,.dots i';document.addEventListener('mouseover',function(e){c.classList.toggle('h',!!e.target.closest(H))});})();
 // ===== word reveal for expandable blocks =====
 document.querySelectorAll('.ws').forEach(function(b){b.querySelectorAll('em').forEach(function(em){});var html=b.innerHTML;b.innerHTML=html.replace(/(<em>.*?<\/em>)|([^<>\s]+)/g,function(m,em,w){return em?em:'<span class="w2">'+w+'</span>'});b.querySelectorAll('.w2').forEach(function(sp,i){sp.style.transitionDelay=(40*i)+'ms'})});
 document.querySelectorAll('.cr').forEach(function(cr){var ws=cr.querySelector('.ws');function on(){ws&&ws.classList.add('on')}function off(){if(!cr.classList.contains('open'))ws&&ws.classList.remove('on')}cr.addEventListener('mouseenter',on);cr.addEventListener('mouseleave',off);cr.addEventListener('click',function(){cr.classList.toggle('open');cr.classList.contains('open')?on():ws&&ws.classList.remove('on')})});
