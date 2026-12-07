@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { revalidateSite } from "@/lib/revalidate";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadImage } from "@/lib/upload";
@@ -32,7 +33,7 @@ export default function ProductsAdmin({ rows }: { rows: ProductRow[] }) {
       setList([...list, res.data as ProductRow]);
       setF({ name: "", category: "", body: "" });
       setFiles([]);
-      router.refresh();
+      revalidateSite(); router.refresh();
     } else if (res.error) {
       alert(`저장 오류: ${res.error.message}`);
     }
@@ -41,12 +42,12 @@ export default function ProductsAdmin({ rows }: { rows: ProductRow[] }) {
     if (!confirm("삭제할까요?")) return;
     await supabase.from("products").delete().eq("id", id);
     setList(list.filter((r) => r.id !== id));
-    router.refresh();
+    revalidateSite(); router.refresh();
   }
   async function toggle(p: ProductRow) {
     await supabase.from("products").update({ published: !p.published }).eq("id", p.id);
     setList(list.map((x) => (x.id === p.id ? { ...x, published: !x.published } : x)));
-    router.refresh();
+    revalidateSite(); router.refresh();
   }
 
   const inp = "w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus:border-navy";

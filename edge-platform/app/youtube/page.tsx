@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import { getYoutube } from "@/lib/data";
 import YoutubeGrid from "@/components/YoutubeGrid";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+
+// 관리자에서 등록/수정한 CMS 콘텐츠가 즉시 반영되도록 항상 최신 렌더
+
 export const metadata: Metadata = {
   title: "시공 영상 (유튜브) — 실링팬·간접조명 시공",
   description: "엣지컴퍼니 실링팬·간접조명·센서조명 시공 영상 모음.",

@@ -1,4 +1,10 @@
 import { createClient } from "./supabase/server";
+import { createPublicClient } from "./supabase/public";
+
+// 관리자 조회(비공개 포함)만 쿠키 세션 클라이언트, 나머지는 쿠키 없는 공개 클라이언트(정적 캐시 가능)
+async function db(auth = false) {
+  return auth ? createClient() : createPublicClient();
+}
 import type { CaseRow, ReviewRow, FaqRow, YoutubeRow, ProductRow } from "./types";
 import type { Region, Category } from "./constants";
 
@@ -12,7 +18,7 @@ export async function getCases(opts?: {
   limit?: number;
   includeUnpublished?: boolean;
 }): Promise<CaseRow[]> {
-  const supabase = await createClient();
+  const supabase = await db(!!opts?.includeUnpublished);
   if (!supabase) return [];
   try {
     let query = supabase
@@ -34,7 +40,7 @@ export async function getCases(opts?: {
 }
 
 export async function getCaseBySlug(slug: string): Promise<CaseRow | null> {
-  const supabase = await createClient();
+  const supabase = await db();
   if (!supabase) return null;
   // 한글 슬러그가 인코딩/디코딩 어느 상태로 들어와도 매칭되도록 후보를 모두 시도
   const candidates = new Set<string>([slug]);
@@ -58,7 +64,7 @@ export async function getCaseBySlug(slug: string): Promise<CaseRow | null> {
 }
 
 export async function getCaseById(id: string): Promise<CaseRow | null> {
-  const supabase = await createClient();
+  const supabase = await db(true);
   if (!supabase) return null;
   try {
     const { data } = await supabase
@@ -73,7 +79,7 @@ export async function getCaseById(id: string): Promise<CaseRow | null> {
 }
 
 export async function getReviews(limit?: number): Promise<ReviewRow[]> {
-  const supabase = await createClient();
+  const supabase = await db();
   if (!supabase) return [];
   try {
     let q = supabase
@@ -90,7 +96,7 @@ export async function getReviews(limit?: number): Promise<ReviewRow[]> {
 }
 
 export async function getFaqs(): Promise<FaqRow[]> {
-  const supabase = await createClient();
+  const supabase = await db();
   if (!supabase) return [];
   try {
     const { data } = await supabase
@@ -105,7 +111,7 @@ export async function getFaqs(): Promise<FaqRow[]> {
 }
 
 export async function getProducts(): Promise<ProductRow[]> {
-  const supabase = await createClient();
+  const supabase = await db();
   if (!supabase) return [];
   try {
     const { data } = await supabase
@@ -120,7 +126,7 @@ export async function getProducts(): Promise<ProductRow[]> {
 }
 
 export async function getProductById(id: string): Promise<ProductRow | null> {
-  const supabase = await createClient();
+  const supabase = await db();
   if (!supabase) return null;
   try {
     const { data } = await supabase
@@ -135,7 +141,7 @@ export async function getProductById(id: string): Promise<ProductRow | null> {
 }
 
 export async function getYoutube(): Promise<YoutubeRow[]> {
-  const supabase = await createClient();
+  const supabase = await db();
   if (!supabase) return [];
   try {
     const { data } = await supabase

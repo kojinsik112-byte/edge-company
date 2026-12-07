@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { revalidateSite } from "@/lib/revalidate";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadImage, uploadVideo } from "@/lib/upload";
@@ -54,7 +55,7 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
     if (error) setMsg(`오류: ${error.message}`);
     else {
       setMsg(`'${LABEL[key]}' 저장 완료 — 사이트에 반영됩니다.`);
-      router.refresh();
+      revalidateSite(); router.refresh();
     }
   }
 
@@ -313,15 +314,6 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
           onRemove={(i) => patch("showroom", { images: (s.showroom.images ?? []).filter((_, j) => j !== i) })}
         />
         <ImageField label="오시는 길 지도 이미지" hint="1320 × 500px (가로형) · 직접 만든 지도 캡처" url={s.showroom.map} onPick={(f) => pick(f, (url) => patch("showroom", { map: url }))} />
-      </Section>
-
-      {/* 카테고리 대표이미지 */}
-      <Section title="카테고리 대표 이미지" onSave={() => save("categories")} saving={saving === "categories"}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {CATEGORIES.map((c) => (
-            <ImageField key={c} label={c} hint="1200 × 900px (4:3)" url={s.categories[c]} onPick={(f) => pick(f, (url) => patch("categories", { [c]: url } as Partial<Settings["categories"]>))} />
-          ))}
-        </div>
       </Section>
 
       {/* 카테고리 이름 (시공사례 섹션 제목) */}

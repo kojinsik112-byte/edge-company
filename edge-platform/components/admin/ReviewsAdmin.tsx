@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { revalidateSite } from "@/lib/revalidate";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadImage } from "@/lib/upload";
@@ -27,19 +28,19 @@ export default function ReviewsAdmin({ rows }: { rows: ReviewRow[] }) {
       setList([data as ReviewRow, ...list]);
       setF({ title: "", name: "", apartment: "", region: "울산", rating: 5, content: "" });
       setFile(null);
-      router.refresh();
+      revalidateSite(); router.refresh();
     }
   }
   async function del(id: string) {
     if (!confirm("삭제할까요?")) return;
     await supabase.from("reviews").delete().eq("id", id);
     setList(list.filter((r) => r.id !== id));
-    router.refresh();
+    revalidateSite(); router.refresh();
   }
   async function toggle(r: ReviewRow) {
     await supabase.from("reviews").update({ published: !r.published }).eq("id", r.id);
     setList(list.map((x) => (x.id === r.id ? { ...x, published: !x.published } : x)));
-    router.refresh();
+    revalidateSite(); router.refresh();
   }
 
   const inp = "rounded-lg border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus:border-navy";

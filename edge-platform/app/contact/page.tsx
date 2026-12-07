@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { getSettings } from "@/lib/settings";
 import ContactForm from "@/components/ContactForm";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: "상담문의 · 쇼룸 예약 — 울산·부산·포항·경주",
   description: "엣지컴퍼니 실링팬·간접조명·센서조명 상담 및 쇼룸 예약. 전화·문자·카카오톡·온라인으로 문의하세요.",
@@ -19,7 +22,7 @@ export default async function ContactPage() {
       <div className="mx-auto max-w-[760px] px-6 py-16 md:py-24">
         <div className="text-center">
           <p className="kicker">Contact</p>
-          <h1 className="mt-4 text-[28px] font-extrabold text-ink md:text-[44px]">쇼룸 상담 예약</h1>
+          <h1 className="mt-4 text-[28px] font-display font-extrabold text-ink md:text-[44px]">쇼룸 상담 예약</h1>
           <p className="mt-3 text-[14.5px] text-muted">
             울산·부산·포항·경주 어디든 방문 상담 가능합니다.<br />아래 양식으로 남기시거나 전화·카톡으로 문의해 주세요.
           </p>

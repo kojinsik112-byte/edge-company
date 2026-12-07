@@ -10,6 +10,11 @@ import { getCases } from "@/lib/data";
 import { getSettings } from "@/lib/settings";
 import CaseCard from "@/components/CaseCard";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+
+// 관리자에서 등록/수정한 CMS 콘텐츠가 즉시 반영되도록 항상 최신 렌더
+
 // 지역×카테고리 = 12개 SEO 페이지 자동 생성
 const COMBOS: { slug: string; region: Region; category: Category }[] = [];
 for (const r of REGIONS)
@@ -50,7 +55,7 @@ export default async function AreaPage({ params }: Props) {
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-12 md:py-16">
       <p className="kicker">{region} · {category}</p>
-      <h1 className="mt-3 text-2xl font-bold leading-snug text-ink md:text-[32px]">{seo.h1}</h1>
+      <h1 className="mt-3 text-2xl font-display font-bold leading-snug text-ink md:text-[32px]">{seo.h1}</h1>
       <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
         {CATEGORY_DESC[category]} 엣지컴퍼니는 {region}을 포함한 울산·부산·포항·경주 전 지역에서 {category} 시공을 직접 진행합니다.
       </p>

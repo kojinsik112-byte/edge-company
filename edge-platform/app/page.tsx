@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { REGION_SLUG, CATEGORY_SLUG } from "@/lib/constants";
+import { REGION_SLUG, CATEGORY_SLUG, SITE, REGIONS } from "@/lib/constants";
 import { getSettings } from "@/lib/settings";
 import { getCases, getReviews, getFaqs, getProducts } from "@/lib/data";
 import ShortsSection from "@/components/ShortsSection";
@@ -18,8 +18,14 @@ import WhySection from "@/components/WhySection";
 import LicenseSection from "@/components/LicenseSection";
 import BranchesSection from "@/components/BranchesSection";
 import PartnersSection from "@/components/PartnersSection";
+import TrustBar from "@/components/TrustBar";
 import { DEMO_REVIEWS } from "@/lib/demo";
 import ScrollRow from "@/components/ScrollRow";
+
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+
+// 관리자에서 등록/수정한 CMS 콘텐츠가 즉시 반영되도록 항상 최신 렌더
 
 export async function generateMetadata(): Promise<Metadata> {
   const { seo } = await getSettings();
@@ -48,12 +54,36 @@ export default async function Home() {
   const reviewList = (reviews.length >= 9 ? reviews : [...reviews, ...DEMO_REVIEWS]).slice(0, 9);
   const moreHref = (cat: keyof typeof CATEGORY_SLUG) => `/area/${REGION_SLUG["울산"]}-${CATEGORY_SLUG[cat]}`;
 
+  // 지역 검색(네이버·구글) 노출용 구조화 데이터
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: SITE.name,
+    legalName: SITE.legalName,
+    description: SITE.tagline,
+    image: `${SITE.url}/img/living-hero.webp`,
+    url: SITE.url,
+    telephone: site.phone || SITE.phone,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: site.address || SITE.address,
+      addressRegion: "울산광역시",
+      addressCountry: "KR",
+    },
+    areaServed: REGIONS.map((r) => ({ "@type": "City", name: r })),
+    priceRange: "₩₩",
+    ...(site.instagram || site.youtube || site.blog
+      ? { sameAs: [site.instagram, site.youtube, site.blog].filter(Boolean) }
+      : {}),
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Popup />
 
       {/* ===== HERO (광고영상 자동재생 루프 또는 이미지 — 관리자에서 교체) ===== */}
-      <section className={`relative overflow-hidden bg-warm ${hero.video ? "aspect-video" : "h-[calc(100svh-72px)] min-h-[560px]"}`}>
+      <section className="relative h-[calc(100svh-72px)] min-h-[560px] overflow-hidden bg-warm">
         {hero.video ? (
           <HeroVideo src={hero.video} poster={hero.image || undefined} />
         ) : (
@@ -79,6 +109,9 @@ export default async function Home() {
         )}
         {!hero.overlayTitle && <h1 className="sr-only">{hero.title} · {hero.subline}</h1>}
       </section>
+
+      {/* ===== 신뢰 스트립 (면허·상담·A/S·지역) ===== */}
+      <TrustBar />
 
       {/* ===== SNS 채널 (메인 바로 아래 — 유튜브·블로그·인스타) ===== */}
       <SnsSection site={site} />
@@ -120,25 +153,25 @@ export default async function Home() {
         <div className="reveal mx-auto max-w-[1320px] px-6">
           <div className="mx-auto mb-10 max-w-[640px] text-center">
             <p className="kicker">Reviews</p>
-            <h2 className="mt-3 text-[26px] font-extrabold text-ink md:text-[32px]">고객 후기</h2>
-            <p className="mt-3 text-[14.5px] text-muted">실제 시공 고객님들의 이야기입니다. 옆으로 넘겨 더 많은 후기를 확인하세요.</p>
+            <h2 className="mt-3 text-[26px] font-display font-extrabold text-ink md:text-[32px]">고객 후기</h2>
+            <p className="mt-3 text-[16px] leading-relaxed text-muted">실제 시공 고객님들의 이야기입니다. 옆으로 넘겨 더 많은 후기를 확인하세요.</p>
           </div>
         </div>
         <ScrollRow fade="#f8f5f0">
           <div className="mx-auto flex w-max gap-5 pb-3">
             {reviewList.map((r) => (
-              <div key={r.id} className="relative w-[290px] shrink-0 overflow-hidden rounded-2xl border border-line bg-surface">
+              <div key={r.id} className="relative w-[320px] shrink-0 overflow-hidden rounded-2xl border border-line bg-surface">
                 {"demo" in r && <span className="absolute right-3 top-3 z-10 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-ink/60 backdrop-blur-sm">예시</span>}
                 {r.image && (
                   <div className="relative aspect-[16/10] bg-bg">
-                    <Image src={r.image} alt={`${r.name} 후기`} fill sizes="290px" className="object-cover" />
+                    <Image src={r.image} alt={`${r.name} 후기`} fill sizes="320px" className="object-cover" />
                   </div>
                 )}
                 <div className="p-6">
                   <Stars n={r.rating} />
-                  {r.title && <p className="mt-3 text-[16px] font-bold leading-snug text-ink">{r.title}</p>}
-                  <p className={`${r.title ? "mt-1.5" : "mt-3"} text-[14.5px] leading-relaxed text-muted`}>“{r.content}”</p>
-                  <p className="mt-4 text-[13px] font-semibold text-muted">{[r.region, r.apartment, r.name].filter(Boolean).join(" · ")}</p>
+                  {r.title && <p className="mt-3 text-[17px] font-bold leading-snug text-ink">{r.title}</p>}
+                  <p className={`${r.title ? "mt-2" : "mt-3"} text-[15.5px] leading-relaxed text-ink/75`}>“{r.content}”</p>
+                  <p className="mt-4 text-[14px] font-semibold text-muted">{[r.region, r.apartment, r.name].filter(Boolean).join(" · ")}</p>
                 </div>
               </div>
             ))}
@@ -154,14 +187,14 @@ export default async function Home() {
         <section className="reveal mx-auto max-w-[1080px] px-6 py-16 md:py-24">
           <div className="mx-auto mb-12 max-w-[640px] text-center">
             <p className="kicker">FAQ</p>
-            <h2 className="mt-3 text-[24px] font-bold text-ink md:text-[30px]">자주 묻는 질문</h2>
+            <h2 className="mt-3 text-[26px] font-display font-extrabold text-ink md:text-[32px]">자주 묻는 질문</h2>
           </div>
           <div className="grid gap-x-8 md:grid-cols-2">
             {faqs.slice(0, 8).map((f) => (
-              <details key={f.id} className="h-fit border-b border-line">
+              <details key={f.id} className="group h-fit border-b border-line">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[16px] font-semibold text-ink">
                   {f.question}
-                  <span className="text-xl font-light text-gold">+</span>
+                  <span className="text-xl font-light text-gold transition-transform duration-200 group-open:rotate-45">+</span>
                 </summary>
                 <p className="prose pb-5">{f.answer}</p>
               </details>
@@ -177,7 +210,7 @@ export default async function Home() {
       <section className="bg-warm py-20 text-center md:py-28">
         <div className="reveal mx-auto max-w-[1320px] px-6">
           <p className="kicker">Contact</p>
-          <h2 className="mt-4 whitespace-pre-line text-[30px] font-extrabold leading-[1.2] text-ink md:text-[48px]">실링팬 · 간접조명 시공{"\n"}지금 상담받으세요</h2>
+          <h2 className="mt-4 whitespace-pre-line text-[30px] font-display font-extrabold leading-[1.2] text-ink md:text-[48px]">실링팬 · 간접조명 시공{"\n"}지금 상담받으세요</h2>
           <a href={tel} className="mt-6 block text-[40px] font-extrabold tracking-tight text-navy md:text-[64px]">{site.phone}</a>
           <div className="mt-8 flex justify-center gap-3">
             <a href={tel} className="rounded-lg bg-ink px-7 py-4 text-[16px] font-bold text-white transition hover:bg-[#111827]">무료 상담</a>

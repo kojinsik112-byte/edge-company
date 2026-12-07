@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { getSettings } from "@/lib/settings";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+
+// 관리자에서 등록/수정한 CMS 콘텐츠가 즉시 반영되도록 항상 최신 렌더
+
 export const metadata: Metadata = {
   title: "쇼룸안내 — 울산 조명 쇼룸 직접 체험",
   description: "울산 엣지컴퍼니 조명 쇼룸에서 실링팬·간접조명·센서조명을 직접 보고 비교하고 체험하세요. 부산·포항·경주 방문 상담 가능.",
@@ -22,7 +27,7 @@ export default async function ShowroomPage() {
         </div>
         <div>
           <p className="kicker">Showroom</p>
-          <h1 className="mt-3 text-[26px] font-extrabold leading-snug text-ink md:text-[34px]">{showroom.title}</h1>
+          <h1 className="mt-3 text-[26px] font-display font-extrabold leading-snug text-ink md:text-[34px]">{showroom.title}</h1>
           <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-muted">{showroom.body}</p>
           <div className="mt-6 overflow-hidden rounded-2xl border border-line">
             {[

@@ -9,10 +9,16 @@ import { getSettings } from "@/lib/settings";
 import { FALLBACK_IMAGES } from "@/lib/types";
 import CaseCard from "@/components/CaseCard";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+// 빌드 때는 비워 두고, 요청 시 생성 후 60초 캐시(ISR) — 새 글도 즉시 열리고 404 없음
+export async function generateStaticParams() {
+  return [];
+}
+export const dynamicParams = true;
+
 type Props = { params: Promise<{ slug: string }> };
 
-// 새로 등록한 시공사례가 캐시 때문에 404 나지 않도록 항상 최신 조회
-export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -74,7 +80,7 @@ export default async function CaseDetail({ params }: Props) {
         <span className="rounded-full bg-navy px-3 py-1 text-[11.5px] font-semibold text-white">{c.region}</span>
         <span className="rounded-full bg-gold/20 px-3 py-1 text-[11.5px] font-semibold text-gold-d">{c.category}</span>
       </div>
-      <h1 className="mt-3 text-2xl font-bold leading-snug text-ink md:text-[30px]">{c.title}</h1>
+      <h1 className="mt-3 text-2xl font-display font-bold leading-snug text-ink md:text-[30px]">{c.title}</h1>
       {c.apartment && <p className="mt-2 text-[14px] text-muted">{c.region} · {c.apartment}</p>}
 
       <div className="relative mt-6 aspect-[4/3] overflow-hidden rounded-2xl bg-line md:aspect-[16/10]">

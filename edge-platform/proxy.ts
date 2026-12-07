@@ -5,6 +5,7 @@ const URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 // Next.js 16: 'middleware' → 'proxy' 규약. 요청 전 Supabase 세션 토큰 갱신.
+// 관리자 경로에서만 실행 — 공개 페이지까지 매 요청 Supabase 호출하면 Vercel CPU 한도 초과(2026-12-07 정지 사고).
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   if (!URL || !KEY) return response; // Supabase 미설정 시 통과
@@ -29,5 +30,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|img/|.*\\.(?:svg|png|jpg|jpeg|webp|gif|ico)$).*)"],
+  matcher: ["/admin/:path*"],
 };
