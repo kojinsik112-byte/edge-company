@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>힐스테이트 광주곤지암역 스마트 간접조명 옵션 단가표 | ㈜엣지컴퍼니</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #e9ebee; }
+body {
+  font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  color: #1b2330; letter-spacing: -0.01em;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.page {
+  width: 210mm; height: 297mm; margin: 0 auto; background: #fff;
+  padding: 0 14mm 8.5mm; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+@media print { html, body { background: #fff; } .page { margin: 0; } }
+
+/* ── 상단: 간접조명 빛 번짐 모티프 ── */
+.glow {
+  position: absolute; left: 0; right: 0; top: 0; height: 58mm; pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(246, 196, 118, .30) 0%, rgba(246, 196, 118, 0) 62%),
+    radial-gradient(80% 70% at 92% 0%, rgba(250, 226, 186, .35) 0%, rgba(250, 226, 186, 0) 60%);
+}
+.cove { position: absolute; left: 0; right: 0; top: 0; height: 2.2mm;
+  background: linear-gradient(90deg, #e9a64f, #f6cf8d 45%, #fbe9c8 80%, #fff); }
+
+header.hd { position: relative; display: flex; justify-content: space-between; align-items: flex-end;
+  padding-top: 9.5mm; padding-bottom: 4.4mm; border-bottom: 1.4px solid #1b2330; }
+.eyebrow { display: inline-block; font-size: 10.5pt; font-weight: 700; color: #a46a1f;
+  letter-spacing: .02em; margin-bottom: 3mm; }
+.eyebrow i { font-style: normal; color: #c9cdd3; margin: 0 1.6mm; font-weight: 400; }
+h1 { font-size: 25pt; line-height: 1.2; font-weight: 800; letter-spacing: -0.035em; }
+h1 span { color: #a46a1f; }
+.lead { margin-top: 3mm; font-size: 10pt; color: #4d5663; line-height: 1.55; }
+.hd-r { text-align: right; padding-bottom: 1mm; }
+.brand { font-size: 13pt; font-weight: 800; letter-spacing: .16em; }
+.brand-ko { font-size: 9.5pt; font-weight: 600; color: #4d5663; margin-top: .8mm; }
+.stamp { display: inline-block; margin-top: 3mm; font-size: 8.5pt; font-weight: 700; color: #a46a1f;
+  border: 1px solid #e6c28d; background: #fffaf1; border-radius: 20px; padding: 1mm 3.2mm; }
+
+/* ── 비교표 ── */
+.sec-t { display: flex; align-items: baseline; gap: 3mm; margin: 4.4mm 0 4.2mm; }
+.sec-t b { font-size: 12.5pt; font-weight: 800; }
+.sec-t span { font-size: 8.8pt; color: #7a828d; }
+
+table.mx { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+table.mx col.c0 { width: 37%; }
+table.mx col.cp { width: 21%; }
+.mx th, .mx td { text-align: center; vertical-align: middle; }
+
+.mx thead th { padding: 0 1mm; }
+.pk { border: 1px solid #e1e4e8; border-bottom: none; border-radius: 3.2mm 3.2mm 0 0;
+  padding: 4.2mm 1mm 3.4mm !important; background: #fff; position: relative; white-space: nowrap; }
+.pk .no { display: block; font-size: 7.8pt; font-weight: 800; letter-spacing: .14em; color: #a46a1f; }
+.pk .nm { display: block; font-size: 11pt; font-weight: 800; margin-top: 1.2mm; }
+.pk .pr { display: block; font-size: 16.5pt; font-weight: 800; letter-spacing: -0.03em; margin-top: 2.4mm; line-height: 1; }
+.pk .pr small { font-size: 10pt; font-weight: 700; margin-left: .4mm; }
+.pk .dl { display: block; font-size: 8.2pt; color: #7a828d; margin-top: 2mm; font-weight: 500; }
+.pk .dl em { font-style: normal; color: #a46a1f; font-weight: 700; }
+.pk.hl { background: #fff8ec; border-color: #ebcf9f; }
+.pk .tag { position: absolute; top: -3.1mm; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 7.6pt; font-weight: 700; color: #fff; background: #c98a35; border-radius: 10px; padding: .8mm 2.8mm; }
+th.lab { text-align: left; vertical-align: bottom; padding: 0 0 3mm 1mm !important; font-size: 8.8pt; color: #7a828d; font-weight: 500; line-height: 1.6; }
+th.lab b { display: block; color: #1b2330; font-size: 10pt; font-weight: 800; }
+
+.mx tbody td { border-top: 1px solid #eceef1; padding: 1.85mm 1.4mm; }
+.mx tbody tr.gs td { border-top: 1.2px solid #cfd4da; }
+.mx tbody td.cell { background: #fff; border-left: 1px solid #e1e4e8; border-right: 1px solid #e1e4e8; }
+.mx tbody td.cell.hl { background: #fff8ec; border-left-color: #ebcf9f; border-right-color: #ebcf9f; }
+.mx tbody td.cell + td.cell { border-left: none; }
+.mx tbody td.cell.hl, .mx tbody td.cell + td.cell.hl { border-left: 1px solid #ebcf9f; }
+.mx td.it { text-align: left; padding-left: 1mm; }
+.it .t { font-size: 10.2pt; font-weight: 700; line-height: 1.3; }
+.it .d { font-size: 8.4pt; color: #7a828d; margin-top: .5mm; line-height: 1.3; }
+.it .d b { color: #a46a1f; font-weight: 700; }
+tr.grp td { border-top: none !important; padding: 2.6mm 1mm .9mm !important; font-size: 8.3pt; font-weight: 800;
+  color: #a46a1f; letter-spacing: .04em; text-align: left; }
+tr.grp td.cell { padding: 0 !important; }
+.on { display: inline-block; width: 4.2mm; height: 4.2mm; border-radius: 50%; background: #1b2330; }
+.cell.hl .on { background: #b5772a; }
+.off { display: inline-block; width: 3.2mm; height: 1.2px; background: #c3c8cf; vertical-align: middle; }
+.plus { font-size: 9.6pt; font-weight: 700; color: #1b2330; }
+
+/* 합계 줄 */
+.mx tfoot td { padding: 2.8mm 1.4mm; }
+.mx tfoot tr.sum td { border-top: 1.4px solid #1b2330; }
+.mx tfoot tr.sum td.cell { border-left: 1px solid #e1e4e8; border-right: 1px solid #e1e4e8; }
+.mx tfoot tr.sum td.cell + td.cell { border-left: none; }
+.mx tfoot tr.sum td.cell.hl { background: #fff8ec; border-left: 1px solid #ebcf9f; border-right-color: #ebcf9f; }
+.mx tfoot tr.fan td { border-top: 1.4px solid #1b2330; }
+.mx tfoot tr.fan td.cell { border-left: 1px solid #e1e4e8; border-right: 1px solid #e1e4e8; border-bottom: 1px solid #e1e4e8; border-radius: 0 0 3.2mm 3.2mm; }
+.mx tfoot tr.fan td.cell + td.cell { border-left: none; }
+.mx tfoot tr.fan td.cell.hl { background: #fff8ec; border-left: 1px solid #ebcf9f; border-right-color: #ebcf9f; border-bottom-color: #ebcf9f; }
+.mx tfoot td.it .t { font-size: 10.2pt; font-weight: 800; }
+.amt { font-size: 12pt; font-weight: 800; letter-spacing: -0.02em; }
+.amt small { font-size: 8.5pt; font-weight: 700; margin-left: .3mm; }
+.amt.sub { font-size: 11pt; color: #4d5663; }
+
+/* ── 실링팬 추가 옵션 박스 ── */
+.addon { margin-top: 5mm; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4mm;
+  border: 1px solid #e1e4e8; border-left: 1.6mm solid #c98a35; border-radius: 2.4mm; padding: 3.4mm 6mm 3.4mm 5mm; }
+.addon .no { font-size: 7.8pt; font-weight: 800; letter-spacing: .14em; color: #a46a1f; }
+.addon .nm { font-size: 12pt; font-weight: 800; white-space: nowrap; }
+.addon .rw { display: flex; align-items: center; gap: 4mm; margin-top: 1mm; }
+.addon ul { list-style: none; display: flex; flex-wrap: nowrap; gap: 1.4mm; }
+.addon li { font-size: 8.4pt; font-weight: 600; color: #3a4350; background: #f4f5f7; border-radius: 1.4mm; padding: .9mm 2.2mm; white-space: nowrap; }
+.addon .pr { text-align: right; }
+.addon .pr b { font-size: 19pt; font-weight: 800; letter-spacing: -0.03em; }
+.addon .pr b small { font-size: 10.5pt; margin-left: .4mm; }
+.addon .pr span { display: block; font-size: 8.3pt; color: #7a828d; margin-top: 1mm; }
+
+/* ── 안내 + 신청란 ── */
+.bottom { margin-top: 5mm; display: grid; grid-template-columns: 1.08fr 1fr; gap: 6mm; }
+.box-t { font-size: 10pt; font-weight: 800; margin-bottom: 2.2mm; }
+.nbox { background: #f7f8f9; border-radius: 2.4mm; padding: 3.2mm 4.4mm 2.4mm; display: flex; flex-direction: column; }
+.nbox ol.notes { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
+ol.notes { list-style: none; counter-reset: n; }
+ol.notes li { counter-increment: n; position: relative; padding-left: 5mm; font-size: 8.7pt; line-height: 1.6; color: #3a4350; }
+ol.notes li::before { content: counter(n); position: absolute; left: 0; top: .55mm; width: 3.4mm; height: 3.4mm; border-radius: 50%;
+  background: #f1e2c9; color: #8a5714; font-size: 6.6pt; font-weight: 800; text-align: center; line-height: 3.4mm; }
+ol.notes b { color: #1b2330; }
+
+.form { border: 1px solid #d9dde2; border-radius: 2.4mm; padding: 3.2mm 4.4mm 2mm; }
+.f-row { display: flex; align-items: center; gap: 2mm; font-size: 8.8pt; color: #3a4350; padding: 1.6mm 0; line-height: 1.3; border-bottom: 1px solid #eceef1; }
+.f-row:last-child { border-bottom: none; }
+.f-row > b { width: 12mm; flex: none; font-weight: 700; color: #1b2330; }
+.f-row .ln { flex: 1; border-bottom: 1px solid #b9bfc7; height: 4mm; }
+.f-row .u { flex: none; }
+.f-row .b2 { width: auto; margin-left: 2.4mm; }
+.f-row .sign { flex: none; margin-left: 2.4mm; font-weight: 700; color: #1b2330; }
+.f-row .ln.short { flex: .7; }
+.ck { display: inline-flex; align-items: center; gap: 1.2mm; margin-right: 2.6mm; white-space: nowrap; }
+.ck::before { content: ''; width: 3.2mm; height: 3.2mm; border: 1.2px solid #6b737e; border-radius: .6mm; }
+
+/* ── 하단 회사 정보 ── */
+footer { margin-top: auto; padding-top: 3.4mm; border-top: 1px solid #d9dde2; display: flex; justify-content: space-between; align-items: center; }
+.co { font-size: 7.9pt; color: #6b737e; line-height: 1.65; }
+.co b { color: #1b2330; font-size: 8.8pt; font-weight: 800; }
+.co i { font-style: normal; color: #c9cdd3; margin: 0 1.4mm; }
+.tel { text-align: right; }
+.tel span { display: block; font-size: 7.8pt; color: #7a828d; font-weight: 600; }
+.tel b { font-size: 16pt; font-weight: 800; letter-spacing: .01em; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="glow"></div><div class="cove"></div>
+
+  <header class="hd">
+    <div class="hd-l">
+      <div class="eyebrow">힐스테이트 광주곤지암역<i>|</i>입주 옵션</div>
+      <h1>스마트 간접조명 <span>옵션 단가표</span></h1>
+      <p class="lead">블루투스로 밝기를 조절하고 빛의 색을 바꾸는 간접조명.<br>㈜엣지컴퍼니가 직접 계약하고 시공합니다.</p>
+    </div>
+    <div class="hd-r">
+      <div class="brand">EDGE COMPANY</div>
+      <div class="brand-ko">㈜엣지컴퍼니</div>
+      <div class="stamp">2026. 12 기준 · VAT 포함</div>
+    </div>
+  </header>
+
+  <div class="sec-t"><b>패키지 구성 · 금액</b><span>● 포함&nbsp;&nbsp;— 미포함&nbsp;&nbsp;|&nbsp;&nbsp;상위 패키지는 아래 패키지 구성을 모두 포함합니다</span></div>
+
+  <table class="mx">
+    <colgroup><col class="c0"><col class="cp"><col class="cp"><col class="cp"></colgroup>
+    <thead>
+      <tr>
+        <th class="lab"><b>구성 항목</b>패키지를 하나 고르고,<br>실링팬은 원하실 때 더하세요.</th>
+        <th class="pk"><span class="no">PACKAGE 1</span><span class="nm">기본 간접조명 세트</span><span class="pr">1,200,000<small>원</small></span><span class="dl">기본 구성</span></th>
+        <th class="pk"><span class="no">PACKAGE 2</span><span class="nm">우물천장 패키지</span><span class="pr">1,850,000<small>원</small></span><span class="dl">1패키지 <em>+650,000원</em></span></th>
+        <th class="pk hl"><span class="tag">모든 구성 포함</span><span class="no">PACKAGE 3</span><span class="nm">풀 패키지</span><span class="pr">2,450,000<small>원</small></span><span class="dl">2패키지 <em>+600,000원</em></span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="it"><div class="t">간접조명 12구</div><div class="d">거실 · 복도 · 주방</div></td>
+        <td class="cell"><span class="on"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+      </tr>
+      <tr>
+        <td class="it"><div class="t">커튼박스 간접조명</div><div class="d"><b>블루투스</b> 색 변환 · 디밍</div></td>
+        <td class="cell"><span class="on"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+      </tr>
+      <tr>
+        <td class="it"><div class="t">태블릿 스위치</div><div class="d">간접조명 조작용</div></td>
+        <td class="cell"><span class="on"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+      </tr>
+      <tr class="gs">
+        <td class="it"><div class="t">우물천장 간접조명</div><div class="d">목작업 + 필름 시트 마감 · <b>블루투스</b> 색 변환 · 디밍</div></td>
+        <td class="cell"><span class="off"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+      </tr>
+      <tr class="gs">
+        <td class="it"><div class="t">욕실 간접조명</div><div class="d">2곳</div></td>
+        <td class="cell"><span class="off"></span></td><td class="cell"><span class="off"></span></td><td class="cell hl"><span class="on"></span></td>
+      </tr>
+      <tr>
+        <td class="it"><div class="t">현관 센서등</div><div class="d">출입 시 자동 점등</div></td>
+        <td class="cell"><span class="off"></span></td><td class="cell"><span class="off"></span></td><td class="cell hl"><span class="on"></span></td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr class="fan">
+        <td class="it"><div class="t">실링팬 추가 시 합계</div><div class="d">패키지 + 실링팬 추가 옵션 700,000원</div></td>
+        <td class="cell"><span class="amt sub">1,900,000<small>원</small></span></td>
+        <td class="cell"><span class="amt sub">2,550,000<small>원</small></span></td>
+        <td class="cell hl"><span class="amt sub">3,150,000<small>원</small></span></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <section class="addon">
+    <div>
+      <div class="no">ADD-ON · 추가 옵션</div>
+      <div class="rw"><div class="nm">블루투스 실링팬 추가</div>
+      <ul>
+        <li>블루투스 실링팬</li>
+        <li>천장 보강 설치</li>
+        <li>우물천장 안 전체 도배</li>
+      </ul></div>
+    </div>
+    <div class="pr"><b>+700,000<small>원</small></b><span>VAT 포함</span></div>
+  </section>
+
+  <div class="bottom">
+    <div class="nbox">
+      <div class="box-t">안내 사항</div>
+      <ol class="notes">
+        <li>표시 금액은 모두 <b>부가세(VAT) 포함</b>입니다.</li>
+        <li>분양 옵션과 별개로 <b>㈜엣지컴퍼니가 직접 계약·시공</b>합니다.</li>
+        <li>결제는 ㈜엣지컴퍼니 명의, 현금영수증·세금계산서 발행</li>
+        <li>패키지 외 추가 시공은 현장 확인 후 별도 견적입니다.</li>
+        <li>시공 일정은 입주 일정에 맞춰 사전 예약합니다.</li>
+      </ol>
+    </div>
+    <div class="form">
+      <div class="box-t">신청서</div>
+      <div class="f-row"><b>세대</b><span class="ln"></span><span class="u">동</span><span class="ln"></span><span class="u">호</span><b class="b2">성함</b><span class="ln"></span></div>
+      <div class="f-row"><b>연락처</b><span class="ln"></span></div>
+      <div class="f-row"><b>패키지</b><span class="ck">1패키지</span><span class="ck">2패키지</span><span class="ck">3패키지</span></div>
+      <div class="f-row"><b>실링팬</b><span class="ck">추가</span><span class="ck">추가 안 함</span></div>
+      <div class="f-row"><b>합계</b><span class="ln"></span><span class="u">원</span><span class="sign">서명</span><span class="ln short"></span></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="co">
+      <b>㈜엣지컴퍼니</b><i>|</i>대표이사 고진식<i>|</i>사업자등록번호 508-81-42798<br>
+      실내건축공사업 · 전기공사업 등록 (전기공사업 제 울산-00821호)
+    </div>
+    <div class="tel"><span>상담 · 예약</span><b>1533-3210</b></div>
+  </footer>
+</div>
+</body>
+</html>
