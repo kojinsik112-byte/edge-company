@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { getSettings } from "@/lib/settings";
 import ContactForm from "@/components/ContactForm";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: "상담문의 · 쇼룸 예약 — 울산·부산·포항·경주",
   description: "엣지컴퍼니 실링팬·간접조명·센서조명 상담 및 쇼룸 예약. 전화·문자·카카오톡·온라인으로 문의하세요.",

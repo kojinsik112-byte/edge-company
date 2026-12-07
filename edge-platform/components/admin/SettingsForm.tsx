@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { revalidateSite } from "@/lib/revalidate";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadImage, uploadVideo } from "@/lib/upload";
@@ -54,7 +55,7 @@ export default function SettingsForm({ initial }: { initial: Settings }) {
     if (error) setMsg(`오류: ${error.message}`);
     else {
       setMsg(`'${LABEL[key]}' 저장 완료 — 사이트에 반영됩니다.`);
-      router.refresh();
+      revalidateSite(); router.refresh();
     }
   }
 

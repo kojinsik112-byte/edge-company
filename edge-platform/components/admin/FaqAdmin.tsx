@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { revalidateSite } from "@/lib/revalidate";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { FaqRow } from "@/lib/types";
@@ -22,14 +23,14 @@ export default function FaqAdmin({ rows }: { rows: FaqRow[] }) {
     if (!error && data) {
       setList([...list, data as FaqRow]);
       setF({ question: "", answer: "" });
-      router.refresh();
+      revalidateSite(); router.refresh();
     }
   }
   async function del(id: string) {
     if (!confirm("삭제할까요?")) return;
     await supabase.from("faq").delete().eq("id", id);
     setList(list.filter((r) => r.id !== id));
-    router.refresh();
+    revalidateSite(); router.refresh();
   }
 
   const inp = "w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus:border-navy";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { revalidateSite } from "@/lib/revalidate";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadImage } from "@/lib/upload";
@@ -50,7 +51,7 @@ export default function PopupsAdmin({ rows }: { rows: PopupRow[] }) {
       setList([data as PopupRow, ...list]);
       setF(EMPTY);
       setFile(null);
-      router.refresh();
+      revalidateSite(); router.refresh();
     }
   }
 
@@ -85,21 +86,21 @@ export default function PopupsAdmin({ rows }: { rows: PopupRow[] }) {
     if (!error) {
       setList(list.map((x) => (x.id === editId ? ({ ...x, ...rec } as PopupRow) : x)));
       setEditId(null);
-      router.refresh();
+      revalidateSite(); router.refresh();
     }
   }
 
   async function toggle(p: PopupRow) {
     await supabase.from("popups").update({ enabled: !p.enabled }).eq("id", p.id);
     setList(list.map((x) => (x.id === p.id ? { ...x, enabled: !x.enabled } : x)));
-    router.refresh();
+    revalidateSite(); router.refresh();
   }
   async function del(id: string) {
     if (!confirm("삭제할까요?")) return;
     await supabase.from("popups").delete().eq("id", id);
     setList(list.filter((p) => p.id !== id));
     if (editId === id) setEditId(null);
-    router.refresh();
+    revalidateSite(); router.refresh();
   }
 
   const inp = "w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-[14px] outline-none focus:border-navy";

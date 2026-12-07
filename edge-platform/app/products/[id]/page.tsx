@@ -6,9 +6,16 @@ import { getProductById, getProducts } from "@/lib/data";
 import { getSettings } from "@/lib/settings";
 import { FALLBACK_IMAGES } from "@/lib/types";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+// 빌드 때는 비워 두고, 요청 시 생성 후 60초 캐시(ISR) — 새 글도 즉시 열리고 404 없음
+export async function generateStaticParams() {
+  return [];
+}
+export const dynamicParams = true;
+
 type Props = { params: Promise<{ id: string }> };
 
-export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;

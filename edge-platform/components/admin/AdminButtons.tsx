@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { revalidateSite } from "@/lib/revalidate";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -11,7 +12,7 @@ export function LogoutButton() {
       onClick={async () => {
         await createClient().auth.signOut();
         router.push("/admin/login");
-        router.refresh();
+        revalidateSite(); router.refresh();
       }}
       className="text-[13px] font-semibold text-muted hover:text-navy"
     >
@@ -35,7 +36,7 @@ export function DeleteCaseButton({ id }: { id: string }) {
           setBusy(false);
           return;
         }
-        router.refresh();
+        revalidateSite(); router.refresh();
       }}
       className="text-[12.5px] font-semibold text-red-600 disabled:opacity-50"
     >

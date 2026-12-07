@@ -10,8 +10,10 @@ import { getCases } from "@/lib/data";
 import { getSettings } from "@/lib/settings";
 import CaseCard from "@/components/CaseCard";
 
+// 정적 캐시(ISR): 60초마다 최신화 — 방문마다 서버 함수를 돌리지 않는다 (Vercel CPU 절약)
+export const revalidate = 60;
+
 // 관리자에서 등록/수정한 CMS 콘텐츠가 즉시 반영되도록 항상 최신 렌더
-export const dynamic = "force-dynamic";
 
 // 지역×카테고리 = 12개 SEO 페이지 자동 생성
 const COMBOS: { slug: string; region: Region; category: Category }[] = [];

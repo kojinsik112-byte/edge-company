@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { revalidateSite } from "@/lib/revalidate";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadImage } from "@/lib/upload";
@@ -84,7 +85,7 @@ export default function CaseForm({ initial, defaultCategory }: { initial?: CaseR
       }
 
       router.push("/admin");
-      router.refresh();
+      revalidateSite(); router.refresh();
     } catch (err) {
       setMsg(`오류: ${err instanceof Error ? err.message : "저장 실패"}`);
       setBusy(false);

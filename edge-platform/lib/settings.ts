@@ -1,4 +1,4 @@
-import { createClient } from "./supabase/server";
+import { createPublicClient } from "./supabase/public";
 import { SITE } from "./constants";
 
 export interface SiteInfo {
@@ -251,7 +251,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** 모든 설정을 한 번에 읽어 기본값과 병합 (Supabase 미연결/누락 키는 기본값) */
 export async function getSettings(): Promise<Settings> {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const merged: Settings = structuredClone(DEFAULT_SETTINGS);
   if (!supabase) return merged;
   try {
