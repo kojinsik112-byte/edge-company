@@ -68,7 +68,7 @@ table.mx col.cp { width: 21%; }
 th.lab { text-align: left; vertical-align: bottom; padding: 0 0 3mm 1mm !important; font-size: 8.8pt; color: #7a828d; font-weight: 500; line-height: 1.6; }
 th.lab b { display: block; color: #1b2330; font-size: 10pt; font-weight: 800; }
 
-.mx tbody td { border-top: 1px solid #eceef1; padding: 1.85mm 1.4mm; }
+.mx tbody td { border-top: 1px solid #eceef1; padding: 2.8mm 1.4mm; }
 .mx tbody tr.gs td { border-top: 1.2px solid #cfd4da; }
 .mx tbody td.cell { background: #fff; border-left: 1px solid #e1e4e8; border-right: 1px solid #e1e4e8; }
 .mx tbody td.cell.hl { background: #fff8ec; border-left-color: #ebcf9f; border-right-color: #ebcf9f; }
@@ -86,23 +86,12 @@ tr.grp td.cell { padding: 0 !important; }
 .off { display: inline-block; width: 3.2mm; height: 1.2px; background: #c3c8cf; vertical-align: middle; }
 .plus { font-size: 9.6pt; font-weight: 700; color: #1b2330; }
 
-/* 합계 줄 */
-.mx tfoot td { padding: 2.8mm 1.4mm; }
-.mx tfoot tr.sum td { border-top: 1.4px solid #1b2330; }
-.mx tfoot tr.sum td.cell { border-left: 1px solid #e1e4e8; border-right: 1px solid #e1e4e8; }
-.mx tfoot tr.sum td.cell + td.cell { border-left: none; }
-.mx tfoot tr.sum td.cell.hl { background: #fff8ec; border-left: 1px solid #ebcf9f; border-right-color: #ebcf9f; }
-.mx tfoot tr.fan td { border-top: 1.4px solid #1b2330; }
-.mx tfoot tr.fan td.cell { border-left: 1px solid #e1e4e8; border-right: 1px solid #e1e4e8; border-bottom: 1px solid #e1e4e8; border-radius: 0 0 3.2mm 3.2mm; }
-.mx tfoot tr.fan td.cell + td.cell { border-left: none; }
-.mx tfoot tr.fan td.cell.hl { background: #fff8ec; border-left: 1px solid #ebcf9f; border-right-color: #ebcf9f; border-bottom-color: #ebcf9f; }
-.mx tfoot td.it .t { font-size: 10.2pt; font-weight: 800; }
-.amt { font-size: 12pt; font-weight: 800; letter-spacing: -0.02em; }
-.amt small { font-size: 8.5pt; font-weight: 700; margin-left: .3mm; }
-.amt.sub { font-size: 11pt; color: #4d5663; }
+/* 표 마지막 줄: 패키지 칸 아래를 둥글게 닫기 */
+.mx tbody tr:last-child td.cell { border-bottom: 1px solid #e1e4e8; border-radius: 0 0 3.2mm 3.2mm; }
+.mx tbody tr:last-child td.cell.hl { border-bottom-color: #ebcf9f; }
 
 /* ── 실링팬 추가 옵션 박스 ── */
-.addon { margin-top: 5mm; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4mm;
+.addon { margin-top: 6mm; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4mm;
   border: 1px solid #e1e4e8; border-left: 1.6mm solid #c98a35; border-radius: 2.4mm; padding: 3.4mm 6mm 3.4mm 5mm; }
 .addon .no { font-size: 8.6pt; font-weight: 800; letter-spacing: .02em; color: #a46a1f; }
 .addon .nm { font-size: 12pt; font-weight: 800; white-space: nowrap; }
@@ -115,7 +104,7 @@ tr.grp td.cell { padding: 0 !important; }
 .addon .pr span { display: block; font-size: 8.3pt; color: #7a828d; margin-top: 1mm; }
 
 /* ── 안내 + 신청란 ── */
-.bottom { margin-top: 5mm; display: grid; grid-template-columns: 1.08fr 1fr; gap: 6mm; }
+.bottom { margin-top: 5.6mm; display: grid; grid-template-columns: 1.08fr 1fr; gap: 6mm; }
 .box-t { font-size: 10pt; font-weight: 800; margin-bottom: 2.2mm; }
 .nbox { background: #f7f8f9; border-radius: 2.4mm; padding: 3.2mm 4.4mm 2.4mm; display: flex; flex-direction: column; }
 .nbox ol.notes { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
@@ -202,14 +191,6 @@ footer { margin-top: auto; padding-top: 3.4mm; border-top: 1px solid #d9dde2; di
         <td class="cell"><span class="off"></span></td><td class="cell"><span class="off"></span></td><td class="cell hl"><span class="on"></span></td>
       </tr>
     </tbody>
-    <tfoot>
-      <tr class="fan">
-        <td class="it"><div class="t">실링팬 추가 시 합계</div><div class="d">패키지 + 실링팬 추가 옵션 700,000원</div></td>
-        <td class="cell"><span class="amt sub">1,900,000<small>원</small></span></td>
-        <td class="cell"><span class="amt sub">2,550,000<small>원</small></span></td>
-        <td class="cell hl"><span class="amt sub">3,150,000<small>원</small></span></td>
-      </tr>
-    </tfoot>
   </table>
 
   <section class="addon">
