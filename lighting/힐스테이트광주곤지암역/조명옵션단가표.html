@@ -49,16 +49,18 @@ h1 span { color: #a46a1f; }
 .sec-t span { font-size: 8.8pt; color: #7a828d; }
 
 table.mx { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
-table.mx col.c0 { width: 37%; }
-table.mx col.cp { width: 21%; }
+table.mx col.c0 { width: 26.2%; }
+table.mx col.cp { width: 18.3%; }
+table.mx col.csp { width: 1.6%; }
+table.mx col.cf { width: 17.3%; }
 .mx th, .mx td { text-align: center; vertical-align: middle; }
 
 .mx thead th { padding: 0 1mm; }
 .pk { border: 1px solid #e1e4e8; border-bottom: none; border-radius: 3.2mm 3.2mm 0 0;
-  padding: 4.2mm 1mm 3.4mm !important; background: #fff; position: relative; white-space: nowrap; }
+  padding: 5mm 1mm 4mm !important; background: #fff; position: relative; white-space: nowrap; }
 .pk .no { display: block; font-size: 8.6pt; font-weight: 800; letter-spacing: .02em; color: #a46a1f; }
 .pk .nm { display: block; font-size: 11pt; font-weight: 800; margin-top: 1.2mm; }
-.pk .pr { display: block; font-size: 16.5pt; font-weight: 800; letter-spacing: -0.03em; margin-top: 2.4mm; line-height: 1; }
+.pk .pr { display: block; font-size: 15.5pt; font-weight: 800; letter-spacing: -0.03em; margin-top: 2.4mm; line-height: 1; }
 .pk .pr small { font-size: 10pt; font-weight: 700; margin-left: .4mm; }
 .pk .dl { display: block; font-size: 8.2pt; color: #7a828d; margin-top: 2mm; font-weight: 500; }
 .pk .dl em { font-style: normal; color: #a46a1f; font-weight: 700; }
@@ -68,7 +70,7 @@ table.mx col.cp { width: 21%; }
 th.lab { text-align: left; vertical-align: bottom; padding: 0 0 3mm 1mm !important; font-size: 8.8pt; color: #7a828d; font-weight: 500; line-height: 1.6; }
 th.lab b { display: block; color: #1b2330; font-size: 10pt; font-weight: 800; }
 
-.mx tbody td { border-top: 1px solid #eceef1; padding: 2.8mm 1.4mm; }
+.mx tbody td { border-top: 1px solid #eceef1; padding: 4.1mm 1.4mm; }
 .mx tbody tr.gs td { border-top: 1.2px solid #cfd4da; }
 .mx tbody td.cell { background: #fff; border-left: 1px solid #e1e4e8; border-right: 1px solid #e1e4e8; }
 .mx tbody td.cell.hl { background: #fff8ec; border-left-color: #ebcf9f; border-right-color: #ebcf9f; }
@@ -86,25 +88,24 @@ tr.grp td.cell { padding: 0 !important; }
 .off { display: inline-block; width: 3.2mm; height: 1.2px; background: #c3c8cf; vertical-align: middle; }
 .plus { font-size: 9.6pt; font-weight: 700; color: #1b2330; }
 
+/* 실링팬 추가 칸 */
+.mx .sp { border: none !important; background: none !important; padding: 0 !important; }
+.pk.fan { background: #f4f6f8; border-color: #dce1e6; }
+.pk.fan .no { color: #5d6774; }
+.pk.fan .pr { color: #1b2330; }
+.mx tbody td.fanc { background: #f4f6f8; border: 1px solid #dce1e6; border-top: 1px solid #e4e8ec; border-radius: 0 0 3.2mm 3.2mm;
+  vertical-align: middle; padding: 3mm 2.2mm; }
+.fi { background: #fff; border: 1px solid #e1e5ea; border-radius: 2mm; padding: 2.8mm 1.4mm 3mm; margin-bottom: 3.2mm;
+  font-size: 9pt; font-weight: 700; color: #2c3440; line-height: 1.35; }
+.fi::before { content: '+'; display: block; color: #a46a1f; font-size: 12pt; font-weight: 800; line-height: 1; margin-bottom: 1mm; }
+.fn { font-size: 8pt; color: #7a828d; line-height: 1.45; margin-top: 3.4mm; }
+
 /* 표 마지막 줄: 패키지 칸 아래를 둥글게 닫기 */
 .mx tbody tr:last-child td.cell { border-bottom: 1px solid #e1e4e8; border-radius: 0 0 3.2mm 3.2mm; }
 .mx tbody tr:last-child td.cell.hl { border-bottom-color: #ebcf9f; }
 
-/* ── 실링팬 추가 옵션 박스 ── */
-.addon { margin-top: 6mm; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4mm;
-  border: 1px solid #e1e4e8; border-left: 1.6mm solid #c98a35; border-radius: 2.4mm; padding: 3.4mm 6mm 3.4mm 5mm; }
-.addon .no { font-size: 8.6pt; font-weight: 800; letter-spacing: .02em; color: #a46a1f; }
-.addon .nm { font-size: 12pt; font-weight: 800; white-space: nowrap; }
-.addon .rw { display: flex; align-items: center; gap: 4mm; margin-top: 1mm; }
-.addon ul { list-style: none; display: flex; flex-wrap: nowrap; gap: 1.4mm; }
-.addon li { font-size: 8.4pt; font-weight: 600; color: #3a4350; background: #f4f5f7; border-radius: 1.4mm; padding: .9mm 2.2mm; white-space: nowrap; }
-.addon .pr { text-align: right; }
-.addon .pr b { font-size: 19pt; font-weight: 800; letter-spacing: -0.03em; }
-.addon .pr b small { font-size: 10.5pt; margin-left: .4mm; }
-.addon .pr span { display: block; font-size: 8.3pt; color: #7a828d; margin-top: 1mm; }
-
 /* ── 안내 + 신청란 ── */
-.bottom { margin-top: 5.6mm; display: grid; grid-template-columns: 1.08fr 1fr; gap: 6mm; }
+.bottom { margin-top: 8.5mm; display: grid; grid-template-columns: 1.08fr 1fr; gap: 6mm; }
 .box-t { font-size: 10pt; font-weight: 800; margin-bottom: 2.2mm; }
 .nbox { background: #f7f8f9; border-radius: 2.4mm; padding: 3.2mm 4.4mm 2.4mm; display: flex; flex-direction: column; }
 .nbox ol.notes { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
@@ -115,7 +116,7 @@ ol.notes li::before { content: counter(n); position: absolute; left: 0; top: .55
 ol.notes b { color: #1b2330; }
 
 .form { border: 1px solid #d9dde2; border-radius: 2.4mm; padding: 3.2mm 4.4mm 2mm; }
-.f-row { display: flex; align-items: center; gap: 2mm; font-size: 8.8pt; color: #3a4350; padding: 1.6mm 0; line-height: 1.3; border-bottom: 1px solid #eceef1; }
+.f-row { display: flex; align-items: center; gap: 2mm; font-size: 8.8pt; color: #3a4350; padding: 2.1mm 0; line-height: 1.3; border-bottom: 1px solid #eceef1; }
 .f-row:last-child { border-bottom: none; }
 .f-row > b { width: 12mm; flex: none; font-weight: 700; color: #1b2330; }
 .f-row .ln { flex: 1; border-bottom: 1px solid #b9bfc7; height: 4mm; }
@@ -156,55 +157,56 @@ footer { margin-top: auto; padding-top: 3.4mm; border-top: 1px solid #d9dde2; di
   <div class="sec-t"><b>패키지 구성 · 금액</b><span>● 포함&nbsp;&nbsp;— 미포함&nbsp;&nbsp;|&nbsp;&nbsp;상위 패키지는 아래 패키지 구성을 모두 포함합니다</span></div>
 
   <table class="mx">
-    <colgroup><col class="c0"><col class="cp"><col class="cp"><col class="cp"></colgroup>
+    <colgroup><col class="c0"><col class="cp"><col class="cp"><col class="cp"><col class="csp"><col class="cf"></colgroup>
     <thead>
       <tr>
         <th class="lab"><b>구성 항목</b>패키지를 하나 고르고,<br>실링팬은 원하실 때 더하세요.</th>
         <th class="pk"><span class="no">1 패키지</span><span class="nm">기본 간접조명 세트</span><span class="pr">1,200,000<small>원</small></span><span class="dl">기본 구성</span></th>
         <th class="pk"><span class="no">2 패키지</span><span class="nm">우물천장 패키지</span><span class="pr">1,850,000<small>원</small></span><span class="dl">1패키지 <em>+650,000원</em></span></th>
-        <th class="pk hl"><span class="tag">모든 구성 포함</span><span class="no">3 패키지</span><span class="nm">풀 패키지</span><span class="pr">2,450,000<small>원</small></span><span class="dl">2패키지 <em>+600,000원</em></span></th>
+        <th class="pk hl"><span class="tag">조명 모두 포함</span><span class="no">3 패키지</span><span class="nm">풀 패키지</span><span class="pr">2,450,000<small>원</small></span><span class="dl">2패키지 <em>+600,000원</em></span></th>
+        <th class="sp"></th>
+        <th class="pk fan"><span class="no">추가 옵션</span><span class="nm">블루투스 실링팬</span><span class="pr">+700,000<small>원</small></span><span class="dl">원하는 패키지에 추가</span></th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td class="it"><div class="t">간접조명 12구</div><div class="d">거실 · 복도 · 주방</div></td>
         <td class="cell"><span class="on"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+        <td class="sp"></td>
+        <td class="fanc" rowspan="6">
+          <div class="fi">블루투스<br>실링팬</div>
+          <div class="fi">천장 보강<br>설치</div>
+          <div class="fi">우물천장 안<br>전체 도배</div>
+          <div class="fn">1 · 2 · 3 패키지<br>어디에나 추가</div>
+        </td>
       </tr>
       <tr>
         <td class="it"><div class="t">커튼박스 간접조명</div><div class="d"><b>블루투스</b> 색 변환 · 디밍</div></td>
         <td class="cell"><span class="on"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+        <td class="sp"></td>
       </tr>
       <tr>
         <td class="it"><div class="t">태블릿 스위치</div><div class="d">간접조명 조작용</div></td>
         <td class="cell"><span class="on"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+        <td class="sp"></td>
       </tr>
       <tr class="gs">
-        <td class="it"><div class="t">우물천장 간접조명</div><div class="d">목작업 + 필름 시트 마감 · <b>블루투스</b> 색 변환 · 디밍</div></td>
+        <td class="it"><div class="t">우물천장 간접조명</div><div class="d">목작업 + 필름 시트 마감<br><b>블루투스</b> 색 변환 · 디밍</div></td>
         <td class="cell"><span class="off"></span></td><td class="cell"><span class="on"></span></td><td class="cell hl"><span class="on"></span></td>
+        <td class="sp"></td>
       </tr>
       <tr class="gs">
         <td class="it"><div class="t">욕실 간접조명</div><div class="d">2곳</div></td>
         <td class="cell"><span class="off"></span></td><td class="cell"><span class="off"></span></td><td class="cell hl"><span class="on"></span></td>
+        <td class="sp"></td>
       </tr>
       <tr>
         <td class="it"><div class="t">현관 센서등</div><div class="d">출입 시 자동 점등</div></td>
         <td class="cell"><span class="off"></span></td><td class="cell"><span class="off"></span></td><td class="cell hl"><span class="on"></span></td>
+        <td class="sp"></td>
       </tr>
     </tbody>
   </table>
-
-  <section class="addon">
-    <div>
-      <div class="no">추가 옵션</div>
-      <div class="rw"><div class="nm">블루투스 실링팬 추가</div>
-      <ul>
-        <li>블루투스 실링팬</li>
-        <li>천장 보강 설치</li>
-        <li>우물천장 안 전체 도배</li>
-      </ul></div>
-    </div>
-    <div class="pr"><b>+700,000<small>원</small></b><span>부가세 포함</span></div>
-  </section>
 
   <div class="bottom">
     <div class="nbox">
