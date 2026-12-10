@@ -1,4 +1,3 @@
-
-# 효과음 캐시 (Epidemic Sound — 출처는 assets/sfx/sources.json 에 기록, 음원 자체는 커밋 안 함)
-assets/sfx/*.mp3
-assets/sfx/*.wav
+# 효과음 캐시 (Epidemic Sound — 출처는 sfx/sources.json 에 기록, 음원 자체는 커밋 안 함)
+sfx/*.mp3
+sfx/*.wav
