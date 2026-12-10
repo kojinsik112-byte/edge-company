@@ -98,12 +98,22 @@ def _safe_name(name: str) -> str:
 
 
 def _allowed(p: Path) -> bool:
-    try:
-        rp = p.resolve()
-    except Exception:  # noqa: BLE001
-        return False
-    roots = [OUT_ROOT.resolve(), DATA_DIR.resolve(), Path(os.environ.get("TEMP", DATA_DIR)).resolve()]
-    return any(str(rp).lower().startswith(str(r).lower()) for r in roots)
+    """결과·설정·임시 폴더 아래 파일만 내준다.
+
+    절대경로와 resolve() 경로를 둘 다 비교한다 — 샌드박스(MSIX 등)가 %LOCALAPPDATA% 를 다른 실제 경로로
+    돌려놓으면 resolve() 한 파일 경로와 폴더 경로가 서로 다르게 나오기 때문.
+    """
+    def forms(x: Path) -> set:
+        out = {str(x.absolute()).lower().rstrip("\\")}
+        try:
+            out.add(str(x.resolve()).lower().rstrip("\\"))
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    roots = [OUT_ROOT, DATA_DIR, Path(os.environ.get("TEMP", DATA_DIR))]
+    root_forms = {r for root in roots for r in forms(root)}
+    return any(c.startswith(r + "\\") or c == r for c in forms(p) for r in root_forms)
 
 
 # ───────────────────────────── 설정 저장 ─────────────────────────────

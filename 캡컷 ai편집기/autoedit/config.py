@@ -43,7 +43,7 @@ class SubtitleConfig:
 
     enabled: bool = True
     model: str = "small"         # whisper 모델 크기 (tiny/base/small/medium/large-v3). base=빠름·괜찮은 정확도
-    device: str = "cpu"          # "cpu"(권장, 어디서나 동작) 또는 "cuda"(NVIDIA GPU+CUDA 설치 시)
+    device: str = "auto"         # "auto"(GPU 라이브러리가 있으면 cuda, 아니면 cpu) / "cpu" / "cuda"
     language: Optional[str] = "ko"
     burn_in: bool = False        # 화면에 자막 글자 표시 (오타 우려로 기본 끔). 켜려면 true
     dynamic: bool = False        # 말하는 단어가 칠해지는 동적(노래방) 자막 (burn_in 켤 때만)

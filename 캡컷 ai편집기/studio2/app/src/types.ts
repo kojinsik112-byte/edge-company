@@ -1,0 +1,108 @@
+export type EmphKind = 'color' | 'big' | 'marker' | 'red'
+
+export interface Word {
+  start: number
+  end: number
+  text: string
+  prob?: number
+}
+
+/** 서버(API)가 주고받는 자막 한 칸 — 편집본 시간 기준 */
+export interface Caption {
+  start: number
+  end: number
+  text: string
+  words: Word[]
+  emph: Record<string, EmphKind> | null
+  pos: 'bottom' | 'middle' | 'top' | null
+  align: 'left' | 'center' | 'right' | null
+  sfx: string | null
+  zoom: boolean | null
+}
+
+/** 편집실 대본 패널의 문장 — 원본 시간 기준(컷을 다시 해도 흔들리지 않는 기준점) */
+export interface Sentence {
+  id: string
+  srcStart: number
+  srcEnd: number
+  text: string
+  words: Word[]              // 원본 시간
+  emph: Record<number, EmphKind>
+  pos: Caption['pos']
+  align: Caption['align']
+  sfx: string | null
+  zoom: boolean | null
+  off: boolean               // 사람이 끈 문장 (회색·취소선, 영상에서 잘림, 언제든 복원)
+}
+
+export type Seg = [number, number]
+
+export interface CutInfo {
+  source: string
+  keep: Seg[]
+  total: number
+  base_keep?: Seg[]
+}
+
+export interface StepInfo { key: string; label: string; state: 'wait' | 'run' | 'done' | 'skip' }
+
+export interface Job {
+  id: string
+  name: string
+  stage: 'ready' | 'analyzing' | 'review' | 'rendering' | 'done' | 'error'
+  steps: StepInfo[]
+  step: string
+  progress: number
+  detail: string
+  error: string
+  log: string[]
+  elapsed: number
+  clean_video: string | null
+  out_dir: string
+  result: { final?: string | null; shorts?: string[]; thumbnail?: string | null; srt?: string | null; meta?: string; steps?: string[] }
+  duration: number
+  poster: string | null
+  n_captions: number
+  narration: string[]
+  cut: CutInfo | null
+}
+
+export interface StyleInfo {
+  key: string; label: string; desc: string; font_ok: boolean; text: string; active: string | null; keyword: string | null
+  box: boolean; box_color: string; glow: string | null; size: number; size_v: number; max_chars: number; max_chars_v: number
+  outline: number; outline_color: string; font: string; bold: boolean
+}
+
+export interface ProjectCard { dir: string; name: string; saved: string; done: boolean; thumb: string | null; mtime: number }
+
+export interface InitData {
+  settings: Record<string, unknown>
+  api_key: boolean
+  styles: StyleInfo[]
+  emphasis: Record<string, string>
+  sfx: Record<string, string>
+  sfx_desc: Record<string, string>
+  projects: ProjectCard[]
+  genres: { key: string; label: string; desc: string }[]
+  bgm_moods: Record<string, string>
+  bgm_files: string[]
+  out_root: string
+  active: Job | null
+}
+
+export type CutLevel = 'none' | 'gentle' | 'normal' | 'strong'
+export type Accuracy = 'base' | 'small' | 'medium' | 'large-v3'
+
+export interface AnalyzeOptions { cut: CutLevel; accuracy: Accuracy }
+
+export interface StyleSettings {
+  style: string
+  pos: 'bottom' | 'middle' | 'top'
+  align: 'left' | 'center' | 'right'
+  scale: number
+  offset: number
+  punch_zoom: boolean
+  shorts: number
+  shorts_subs: boolean
+  channel: 'edge' | 'acro'
+}

@@ -44,6 +44,22 @@ class Caption:
     zoom: Optional[bool] = None   # 자동 줌인: None=자동(강조·효과음 있으면), True=켬, False=끔
 
 
+def _cuda_dll_dirs() -> List[str]:
+    """pip 'nvidia-*' 패키지의 DLL 폴더를 찾아 로더 경로에 넣는다 (Windows). 없으면 빈 목록."""
+    import glob
+    import os
+    import sys
+
+    dirs = glob.glob(os.path.join(sys.prefix, "Lib", "site-packages", "nvidia", "*", "bin"))
+    for d in dirs:
+        try:
+            os.add_dll_directory(d)  # type: ignore[attr-defined]
+        except Exception:  # noqa: BLE001
+            pass
+        os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+    return dirs
+
+
 def _load_model(cfg: SubtitleConfig):
     try:
         from faster_whisper import WhisperModel  # type: ignore
@@ -53,8 +69,13 @@ def _load_model(cfg: SubtitleConfig):
             "  pip install faster-whisper\n"
             f"(원인: {exc})"
         ) from exc
+    device = cfg.device
+    if device == "auto":
+        # pip 로 설치한 CUDA 라이브러리(nvidia-cublas/cudnn)가 있으면 GPU 를 먼저 시도한다
+        device = "cuda" if _cuda_dll_dirs() else "cpu"
+    cfg.device = device
     logger.info("Whisper 모델 로딩: %s (장치=%s)", cfg.model, cfg.device)
-    # 기본은 CPU(int8). GPU(CUDA) 라이브러리가 없는 PC에서 cublas 오류가 나는 것을 방지.
+    # GPU(CUDA) 라이브러리가 없는 PC에서 cublas 오류가 나는 것을 방지.
     # cfg.device 가 "cuda" 인데 로딩이 안 되면 자동으로 CPU 로 떨어진다.
     try:
         compute = "int8" if cfg.device == "cpu" else "float16"

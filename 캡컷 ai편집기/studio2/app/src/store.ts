@@ -1,0 +1,237 @@
+/** 앱 전역 상태 — 작은 외부 스토어 (useSyncExternalStore). */
+import { useSyncExternalStore } from 'react'
+import { api } from './api'
+import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
+import type { AnalyzeOptions, InitData, Job, Seg, Sentence, StyleSettings } from './types'
+
+export type Screen = 'home' | 'working' | 'room' | 'export'
+
+export interface State {
+  screen: Screen
+  init: InitData | null
+  offline: boolean
+  job: Job | null
+  sentences: Sentence[]
+  cur: string | null              // 선택한 문장 id
+  time: number                    // 편집본 재생 위치
+  playing: boolean
+  analyze: AnalyzeOptions
+  style: StyleSettings
+  dirty: boolean                  // 끈/켠 문장이 서버와 아직 안 맞음
+  syncing: boolean                // 서버에서 컷을 다시 자르는 중
+  toast: string | null
+}
+
+const DEFAULT_STYLE: StyleSettings = {
+  style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, punch_zoom: true,
+  shorts: 3, shorts_subs: true, channel: 'edge',
+}
+
+let state: State = {
+  screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
+  analyze: { cut: 'gentle', accuracy: 'large-v3' },
+  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null,
+}
+const subs = new Set<() => void>()
+function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
+  const p = typeof patch === 'function' ? patch(state) : patch
+  state = { ...state, ...p }
+  subs.forEach((fn) => fn())
+}
+export function useStore<T>(sel: (s: State) => T): T {
+  return useSyncExternalStore((fn) => { subs.add(fn); return () => subs.delete(fn) }, () => sel(state))
+}
+export const getState = () => state
+
+let toastTimer: number | undefined
+export function toast(msg: string) {
+  set({ toast: msg })
+  window.clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => set({ toast: null }), 2600)
+}
+
+// ── 파생값 ─────────────────────────────────────────────────────────────
+export function baseKeep(j: Job | null): Seg[] {
+  if (!j?.cut) return j ? [[0, j.duration]] : []
+  return normalizeKeep((j.cut.base_keep || j.cut.keep) as Seg[], j.cut.total)
+}
+/** 지금 재생 중인 깨끗한 영상(clean)의 컷 */
+export function currentKeep(j: Job | null): Seg[] {
+  if (!j?.cut) return j ? [[0, j.duration]] : []
+  return normalizeKeep(j.cut.keep as Seg[], j.cut.total)
+}
+/** 사람이 끈 문장을 뺀 최종 컷 */
+export function wantedKeep(j: Job | null, sents: Sentence[]): Seg[] {
+  const off: Seg[] = sents.filter((s) => s.off).map((s) => [s.srcStart, s.srcEnd])
+  return subtract(baseKeep(j), off)
+}
+
+const OFF_KEY = (id: string) => `edge.off.${id}`  // id = 프로젝트 폴더 (작업 id 는 열 때마다 바뀜)
+function loadOff(id: string): Sentence[] {
+  try { return JSON.parse(localStorage.getItem(OFF_KEY(id)) || '[]') as Sentence[] } catch { return [] }
+}
+function saveOff(id: string, sents: Sentence[]) {
+  localStorage.setItem(OFF_KEY(id), JSON.stringify(sents.filter((s) => s.off)))
+}
+
+// ── 동작 ───────────────────────────────────────────────────────────────
+export async function boot() {
+  try {
+    const init = await api.init()
+    const saved = init.settings as Partial<StyleSettings & AnalyzeOptions>
+    set({
+      init, offline: false,
+      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'punch_zoom', 'shorts', 'shorts_subs', 'channel']) },
+      analyze: { cut: saved.cut || 'gentle', accuracy: saved.accuracy || 'large-v3' },
+    })
+    if (init.active && (init.active.stage === 'analyzing' || init.active.stage === 'rendering')) {
+      set({ job: init.active, screen: init.active.stage === 'rendering' ? 'export' : 'working' })
+      follow(init.active.id)
+    }
+  } catch {
+    set({ offline: true })
+    window.setTimeout(boot, 1500)
+  }
+}
+function pick<T extends object>(o: Partial<T>, keys: (keyof T)[]): Partial<T> {
+  const r: Partial<T> = {}
+  for (const k of keys) if (o[k] !== undefined) r[k] = o[k]
+  return r
+}
+
+export async function startWithPath(path: string) {
+  try {
+    const job = await api.createJob(path)
+    await startAnalyze(job)
+  } catch (e) { toast((e as Error).message) }
+}
+export async function startWithFile(file: File) {
+  try {
+    toast('영상을 받고 있어요')
+    const job = await api.upload(file)
+    await startAnalyze(job)
+  } catch (e) { toast((e as Error).message) }
+}
+async function startAnalyze(job: Job) {
+  const { analyze, style } = state
+  const j = await api.analyze(job.id, { ...analyze, ...style, smart_edit: true, ai_typo_fix: true, auto_emph: false })
+  set({ job: j, screen: 'working', sentences: [], cur: null, time: 0 })
+  follow(j.id)
+}
+
+let unfollow: (() => void) | null = null
+function follow(id: string) {
+  unfollow?.()
+  unfollow = api.events(id, (j) => set({ job: j }), async () => {
+    unfollow = null
+    const j = await api.job(id).catch(() => null)
+    if (!j) return
+    set({ job: j })
+    if (j.stage === 'review') { if (state.screen !== 'export') await enterRoom(j) }
+    else if (j.stage === 'done') set({ screen: 'export' })
+    else if (j.stage === 'error') toast(j.error || '작업을 끝내지 못했어요')
+  })
+}
+
+export async function openProject(dir: string) {
+  try {
+    const j = await api.openProject(dir)
+    set({ job: j })
+    if (j.stage === 'review' || j.stage === 'done') await enterRoom(j)
+    else { set({ screen: 'working' }); follow(j.id) }
+  } catch (e) { toast((e as Error).message) }
+}
+
+async function enterRoom(j: Job) {
+  const { captions } = await api.captions(j.id)
+  const keep = currentKeep(j)
+  const fresh = sentencesFromCaptions(captions, keep)
+  // 지난번에 끈 문장: 아직 서버 영상에 남아 있으면 '끔' 표시만 되살리고, 이미 잘렸으면 회색 문장으로 되돌려 넣는다
+  const off = loadOff(j.out_dir)
+  const same = (a: Sentence, b: Sentence) => Math.abs(a.srcStart - b.srcStart) < 0.05
+  const merged = [
+    ...fresh.map((f) => (off.some((o) => same(o, f)) ? { ...f, off: true } : f)),
+    ...off.filter((o) => !fresh.some((f) => same(f, o))).map((o) => ({ ...o, off: true })),
+  ].sort((a, b) => a.srcStart - b.srcStart)
+  const dirty = merged.some((s) => s.off && keep.some(([a, b]) => s.srcStart >= a - 0.05 && s.srcEnd <= b + 0.05))
+  set({ job: j, sentences: merged, screen: 'room', cur: merged[0]?.id || null, time: 0, dirty })
+}
+
+export function select(id: string | null) { set({ cur: id }) }
+export function setTime(t: number) { set({ time: t }) }
+export function setPlaying(p: boolean) { set({ playing: p }) }
+export function go(screen: Screen) { set({ screen }) }
+
+export function updateSentence(id: string, patch: Partial<Sentence>) {
+  set((s) => ({ sentences: s.sentences.map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
+}
+
+/** 문장 체크 끄기/켜기. 끄면 바로 미리보기에서 건너뛰고, 서버 컷은 내보내기 전에 맞춘다. */
+export async function toggleSentence(id: string) {
+  const s = state.sentences.find((x) => x.id === id)
+  const j = state.job
+  if (!s || !j) return
+  const nextOff = !s.off
+  updateSentence(id, { off: nextOff })
+  saveOff(j.out_dir, state.sentences)
+  set({ dirty: true })
+  // 이미 서버 영상에서 잘려 있던 문장을 다시 켜면 바로 되살려야 들을 수 있다
+  const inClean = currentKeep(j).some(([a, b]) => s.srcStart >= a - 0.05 && s.srcEnd <= b + 0.05)
+  if (!nextOff && !inClean) await syncCut()
+}
+
+/** 끈 문장을 서버 컷에 반영 (영상 다시 자르기). */
+export async function syncCut(): Promise<boolean> {
+  const j = state.job
+  if (!j || !j.cut) return true
+  if (!state.dirty) return true
+  set({ syncing: true })
+  try {
+    const off: Seg[] = state.sentences.filter((s) => s.off).map((s) => [s.srcStart, s.srcEnd])
+    const res = await api.sentences(j.id, off)
+    const fresh = await api.job(j.id)
+    set({ job: { ...fresh, cut: res.cut, clean_video: res.clean_video }, dirty: false })
+    return true
+  } catch (e) {
+    toast((e as Error).message)
+    return false
+  } finally {
+    set({ syncing: false })
+  }
+}
+
+export function setStyle(patch: Partial<StyleSettings>) {
+  set((s) => ({ style: { ...s.style, ...patch } }))
+  void api.settings({ ...state.style }).catch(() => {})
+}
+export function setAnalyze(patch: Partial<AnalyzeOptions>) {
+  set((s) => ({ analyze: { ...s.analyze, ...patch } }))
+  void api.settings({ ...state.analyze }).catch(() => {})
+}
+
+/** 내보내기: 컷 맞추기 → 자막 저장 → 렌더 */
+export async function startRender() {
+  const j = state.job
+  if (!j) return
+  if (!(await syncCut())) return
+  const job = state.job!
+  const caps = captionsFromSentences(state.sentences, currentKeep(job))
+  try {
+    const st = state.style
+    const r = await api.render(job.id, {
+      ...st, auto_sfx: true, bgm: false, auto_emph: false,
+      shorts: st.shorts, shorts_subs: st.shorts_subs,
+    }, caps)
+    set({ job: r, screen: 'export' })
+    follow(r.id)
+  } catch (e) { toast((e as Error).message) }
+}
+
+export function reset() {
+  unfollow?.(); unfollow = null
+  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false })
+  void api.projects().then((projects) => set((s) => (s.init ? { init: { ...s.init, projects } } : {}))).catch(() => {})
+}
+
+// 개발 모드에서만: 브라우저 콘솔에서 상태 들여다보기
+if (import.meta.env.DEV) (window as unknown as { __edge: unknown }).__edge = { getState }

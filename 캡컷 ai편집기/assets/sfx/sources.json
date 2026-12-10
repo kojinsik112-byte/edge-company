@@ -1,0 +1,36 @@
+{
+ "_license_note": "Epidemic Sound 음원은 다운로드 1회 = 영상 1편 사용. 새 영상마다 download_sound_effect 를 다시 호출해 사용 기록을 남길 것.",
+ "whoosh_soft": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:89724499-5922-4782-883c-918c941346fb",
+  "title": "Swooshes, Whoosh, Airy, Clean, Short, Light, Crisp",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "장면 전환(휙)"
+ },
+ "shutter_phone": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:6c14f9b0-fc31-4527-aa70-7c65fd5417f1",
+  "title": "Communications, Camera, Cell Phone, Take Photos, Quick Shutter Clicks",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "사진·캡처(찰칵)"
+ },
+ "ping_gentle": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:8a7d530f-08e5-40d6-a970-cacf26b52c10",
+  "title": "User Interface, Alert, Notifications, Notification, Ping, Gentle",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "알림·숫자(딩)"
+ },
+ "pop_cute": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:d04f7b98-1a56-4edc-9df8-9f70ea1ea014",
+  "title": "User Interface, Alert, Pops, Digital, Cute, Pops",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "항목 전환·강조(뽁) — 다운로드 실패(서명 오류)로 이번 편집엔 엔진 합성 pop 사용",
+  "status": "download_failed_2026-12-10"
+ }
+}

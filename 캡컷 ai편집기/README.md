@@ -25,6 +25,44 @@
 
 > 효과음은 프로그램이 직접 합성 → 저작권 걱정 없음. 자막 글꼴은 설치 시 무료(OFL) 글꼴을 `assets/fonts` 에 받습니다(없으면 맑은 고딕).
 
+## 🧪 엣지 스튜디오 2.0 (개발 중 · `studio2/`)
+
+마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 1 편집실 코어** 상태.
+
+```
+studio2/app            Tauri 2 + React 19 + TypeScript (홈 → 편집실 → 내보내기)
+studio2/app/src-tauri  Rust 셸: 파이썬 엔진을 사이드카로 띄우고 창을 닫으면 함께 끝냄
+autoedit/api           FastAPI 로컬 서버 (기존 autoedit/studio/server.py 를 API 로 승격, 포트 8818)
+autoedit/procut.py     전문가 컷 도구: HDR→SDR 톤매핑, 2프레임 크로스페이드 컷, 실음원 효과음 믹스, 훅 자막, 음량 마감
+autoedit/thumbs.py     썸네일 3안(A/B/C 레이아웃, Pretendard, 엣지 색)
+assets/sfx/            Epidemic Sound(Higgsfield MCP) 실음원 효과음 + sources.json (출처·라이선스 기록, mp3 는 git 제외)
+```
+
+### 개발 환경 띄우기
+
+```powershell
+# 1) 파이썬 엔진 (한 번 띄워 두면 앱이 그대로 씀)
+.\.venv\Scripts\python.exe -m autoedit.api
+# 2) 앱 (개발 모드: 브라우저 http://localhost:1420 또는 Tauri 창)
+cd studio2\app ; npm install ; npm run dev        # 브라우저로
+cd studio2\app ; npx tauri dev                    # 데스크탑 창으로 (Rust 툴체인 필요)
+```
+
+편집실 동작: 대본 문장을 **클릭 → 그 구간 재생**, **체크 끄기 → 영상에서 빠짐**(회색·취소선으로 남고 다시 켜면 복원), 단어 클릭 → 강조(포인트색·크게·빨강·형광), 문장별 효과음·확대. 내보내기 전에 끈 문장을 서버 컷에 반영하고 렌더한다.
+
+### 이 PC 에 설치한 것 (2026-12-10, Phase 1 작업 중 기록)
+
+| 항목 | 내용 |
+|---|---|
+| Python 가상환경 | `캡컷 ai편집기/.venv` (Python 3.12) — `requirements.txt` + `fastapi uvicorn[standard] python-multipart sse-starlette` |
+| GPU 받아쓰기 | `nvidia-cublas-cu12`, `nvidia-cudnn-cu12` (RTX 5060 Ti, faster-whisper large-v3 가 CUDA 로 돎) |
+| `av` 고정 | `av>=11,<16` (av 19 는 faster-whisper 와 안 맞음) |
+| ffmpeg | `imageio-ffmpeg` 내장 ffmpeg 7.1 (libass·NVENC·zscale 포함), 시스템 설치 없음 |
+| Rust | rustup 으로 cargo/rustc 1.100 (`%USERPROFILE%\.cargo\bin`) |
+| MSVC | Visual Studio 2022 Build Tools + C++ 워크로드 (winget, Tauri 빌드용) |
+| Node | v24 / npm 11 (이미 있었음), `studio2/app` 의존성 `npm install` |
+| Anthropic API 키 | **없음** → AI 스마트 편집·오타 교정은 꺼진 채 동작 (`api_key.txt` 또는 `ANTHROPIC_API_KEY` 를 넣으면 켜짐) |
+
 ## 기능
 
 - **AI 스마트 편집** — Claude가 자막 내용을 이해해 **같은 뜻 반복·비문·꼬인 문장·잡담**을 잘라냄 (Anthropic API 키 필요, 없으면 글자비교 휴리스틱으로 폴백)
