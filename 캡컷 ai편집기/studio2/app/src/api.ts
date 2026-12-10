@@ -38,6 +38,13 @@ export const api = {
     req<{ captions: Caption[]; cut: Job['cut']; clean_video: string; v: number }>(`/api/jobs/${id}/sentences`, {
       method: 'POST', body: JSON.stringify({ off, on }),
     }),
+  /** 미리보기용 ASS — 내보내기와 같은 엔진(styles.build_ass)이 같은 인자로 만든 문서 */
+  ass: async (body: Record<string, unknown>): Promise<string> => {
+    const r = await fetch(`${API_BASE}/api/ass`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    if (!r.ok) throw new Error('자막을 그리지 못했어요')
+    return r.text()
+  },
+  fontUrl: (file: string) => `${API_BASE}/api/fonts/${encodeURIComponent(file)}`,
   settings: (s: Record<string, unknown>) => req<Record<string, unknown>>('/api/settings', { method: 'POST', body: JSON.stringify(s) }),
   open: (path: string) => req<{ ok: boolean }>('/api/open', { method: 'POST', body: JSON.stringify({ path }) }),
 

@@ -66,7 +66,7 @@ function Row({ s, isCur, keep, time }: { s: Sentence; isCur: boolean; keep: [num
   return (
     <div
       className={`sent ${isCur ? 'cur' : ''} ${s.off ? 'off' : ''}`}
-      onClick={() => { select(s.id); if (inClean) setTime(snap(s.srcStart + 0.01, keep)) }}
+      onClick={() => { select(s.id); if (inClean) setTime(snap(s.srcStart + 0.01, keep) + 0.15) /* 자막 등장 애니메이션(120ms) 뒤 프레임에 멈춰 자막이 바로 보이게 */ }}
       onDoubleClick={() => { setDraft(s.text); setEditing(true) }}
     >
       <button

@@ -15,6 +15,20 @@ DEFAULT_VOCAB = [
     "엣지리브커튼", "전동커튼", "블라인드", "스마트스토어", "BLDC", "블루투스",
 ]
 
+
+def load_glossary() -> List[str]:
+    """assets/glossary_ko.txt (한 줄에 한 단어, # 주석) + 기본 고유명사. 음성인식 힌트·오타 교정·강조에 쓴다."""
+    words = list(DEFAULT_VOCAB)
+    p = Path(__file__).resolve().parent.parent / "assets" / "glossary_ko.txt"
+    try:
+        for ln in p.read_text(encoding="utf-8").splitlines():
+            ln = ln.split("#", 1)[0].strip()
+            if ln and ln not in words:
+                words.append(ln)
+    except OSError:
+        pass
+    return words
+
 try:
     import yaml  # type: ignore
 except Exception:  # PyYAML 미설치 환경에서도 기본값으로 동작
@@ -58,7 +72,7 @@ class SubtitleConfig:
     margin_v: int = 60           # 화면 하단 여백 (px)
     max_line_chars: int = 28     # SRT 파일 줄바꿈 기준 (번인은 자동 줄바꿈)
     style: str = "pop"           # 자막 디자인 (pop/clean/box/variety/neon/edge/cinema, classic=예전 방식)
-    vocab: List[str] = field(default_factory=lambda: list(DEFAULT_VOCAB))  # 자주 쓰는 고유명사 (오타 감소)
+    vocab: List[str] = field(default_factory=load_glossary)  # 용어집(assets/glossary_ko.txt) + 기본 고유명사
     ai_typo_fix: bool = True     # AI가 문맥으로 음성인식 오타 교정 (API 키 있을 때)
     pos: str = "bottom"          # 자막 기본 위치 bottom/middle/top (자막마다 따로 지정 가능)
     align: str = "center"        # 자막 기본 정렬 left/center/right
@@ -68,6 +82,7 @@ class SubtitleConfig:
     auto_sfx: bool = False       # 강조 단어(크게/형광펜/빨강)에 효과음 자동
     punch_zoom: bool = False     # 강조 순간 화면 살짝 확대(펀치인) — 기본 끔
     auto_emph: bool = False      # 숫자·핵심어 자동 색칠 — 기본 끔 (직접 고른 강조만)
+    anim: str = "auto"           # 단어 애니메이션 auto(프리셋 기본)/pop/bounce/typing/sweep/none
     zoom_strength: float = 1.08  # 확대 정도 (1.05~1.15)
 
 

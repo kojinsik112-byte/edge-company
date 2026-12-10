@@ -1,6 +1,6 @@
 import { api } from '../api'
 import { setStyle, updateSentence, useStore } from '../store'
-import type { EmphKind } from '../types'
+import type { AnimKind, EmphKind } from '../types'
 
 const CYCLE: (EmphKind | null)[] = [null, 'color', 'big', 'red', 'marker']
 const CHANNELS = [
@@ -45,6 +45,14 @@ export default function StylePanel() {
             <div className="seg">{(['left', 'center', 'right'] as const).map((a) => <button key={a} className={style.align === a ? 'on' : ''} onClick={() => setStyle({ align: a })}>{{ left: '왼쪽', center: '중앙', right: '오른쪽' }[a]}</button>)}</div>
           </div>
           <label className="row small muted">크기 <input type="range" min={70} max={140} value={style.scale} onChange={(e) => setStyle({ scale: Number(e.target.value) })} /> {style.scale}%</label>
+          <div className="row small muted" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6 }}>
+            <span>단어 움직임</span>
+            <div className="seg wrap">
+              {(Object.entries(init?.anims || {}) as [AnimKind, string][]).map(([k, d]) => (
+                <button key={k} className={style.anim === k ? 'on' : ''} title={d} onClick={() => setStyle({ anim: k })}>{d.split(' — ')[0]}</button>
+              ))}
+            </div>
+          </div>
         </div>
         <div className="section">
           <h4>이 문장</h4>

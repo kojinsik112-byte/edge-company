@@ -137,7 +137,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "color_fix": False,
     "stabilize": False,
     "punch_zoom": False,
-    "auto_emph": False,
+    "auto_emph": True,
+    "anim": "auto",
     "speed": 1.0,
     "short_frame": "auto",
     "wm_on": True,
@@ -211,6 +212,7 @@ def build_config(opts: Dict[str, Any]) -> Config:
     cfg.subtitle.sfx_volume = float(opts.get("sfx_volume", 0.5))
     cfg.subtitle.punch_zoom = bool(opts.get("punch_zoom", False))
     cfg.subtitle.auto_emph = bool(opts.get("auto_emph", False))
+    cfg.subtitle.anim = opts.get("anim", "auto") or "auto"
     cfg.video.color = bool(opts.get("color_fix", True))
     cfg.video.stabilize = bool(opts.get("stabilize", False))
     cfg.output.speed = float(opts.get("speed", 1.0) or 1.0)

@@ -126,7 +126,7 @@ def init():
     from ..bgm import MOODS, user_tracks
     from ..director import GENRES
     from ..sfx import SFX_LIST
-    from ..styles import EMPHASIS, STYLES, font_available
+    from ..styles import ANIMS, EMPHASIS, STYLES, font_available
 
     return {
         "settings": st.load_settings(),
@@ -135,9 +135,12 @@ def init():
             {"key": s.key, "label": s.label, "desc": s.desc, "font_ok": font_available(s.font), "text": s.text,
              "active": s.active, "keyword": s.keyword, "box": s.box, "box_color": s.box_color, "glow": s.glow,
              "size": s.size, "size_v": s.size_v, "max_chars": s.max_chars, "max_chars_v": s.max_chars_v,
-             "outline": s.outline, "outline_color": s.outline_color, "font": s.font, "bold": s.bold}
+             "outline": s.outline, "outline_color": s.outline_color, "font": s.font, "bold": s.bold,
+             "anim": s.anim}
             for s in STYLES.values()
         ],
+        "anims": ANIMS,
+        "fonts": font_files(),
         "emphasis": EMPHASIS,
         "sfx": {k: v[0] for k, v in SFX_LIST.items()},
         "sfx_desc": {k: v[1] for k, v in SFX_LIST.items()},
@@ -564,6 +567,40 @@ def bgm(mood: str):
 @app.get("/api/brand/{name}")
 def brand(name: str):
     return FileResponse(st._brand_file(name))
+
+
+def font_files() -> List[Dict[str, str]]:
+    """assets/fonts 의 글꼴 파일 목록 — 미리보기(libass WASM)가 내려받아 렌더와 같은 글꼴을 쓴다."""
+    from ..styles import fonts_dir
+
+    d = fonts_dir()
+    if not d.exists():
+        return []
+    return [{"file": p.name, "url": f"/api/fonts/{p.name}"} for p in sorted(d.iterdir())
+            if p.suffix.lower() in (".ttf", ".otf", ".woff2", ".woff")]
+
+
+@app.get("/api/fonts")
+def fonts_list():
+    return font_files()
+
+
+@app.post("/api/ass")
+def ass_text(body: Dict[str, Any] = Body(...)):
+    """편집실 미리보기용 ASS — 내보내기(subtitles.burn_subtitles)와 같은 build_ass 를 같은 인자로 부른다.
+
+    body = {captions: [...편집본 시간 자막...], style, pos, align, scale, offset, anim, width, height, keywords?}
+    미리보기 = 결과물: 같은 ASS 문서를 libass(WASM)가 그리므로 글꼴·줄바꿈·애니메이션이 픽셀 단위로 같다.
+    """
+    from ..styles import Layout, build_ass
+    from ..transcribe import captions_from_json
+
+    caps = captions_from_json(body.get("captions") or [])
+    w, h = int(body.get("width") or 1920), int(body.get("height") or 1080)
+    lay = Layout.from_dict(body)
+    style = body.get("style") or "pop"
+    text = build_ass(caps, style, w, h, keywords=set(body.get("keywords") or []), layout=lay, auto_emph=False)
+    return Response(content=text, media_type="text/x-ssa; charset=utf-8")
 
 
 @app.get("/api/fonts/{name}")

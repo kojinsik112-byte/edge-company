@@ -23,7 +23,7 @@ export interface State {
 }
 
 const DEFAULT_STYLE: StyleSettings = {
-  style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, punch_zoom: true,
+  style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, anim: 'auto', punch_zoom: true,
   shorts: 3, shorts_subs: true, channel: 'edge',
 }
 
@@ -81,7 +81,7 @@ export async function boot() {
     const saved = init.settings as Partial<StyleSettings & AnalyzeOptions>
     set({
       init, offline: false,
-      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'punch_zoom', 'shorts', 'shorts_subs', 'channel']) },
+      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel']) },
       analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
     if (init.active && (init.active.stage === 'analyzing' || init.active.stage === 'rendering')) {
@@ -114,7 +114,8 @@ export async function startWithFile(file: File) {
 }
 async function startAnalyze(job: Job) {
   const { analyze, style } = state
-  const j = await api.analyze(job.id, { ...analyze, ...style, smart_edit: true, ai_typo_fix: true, auto_emph: false })
+  // auto_emph: 분석 때 문장당 핵심어 1~2개를 미리 강조(숫자·가격·제품명=포인트색, 감정=크게, 경고=빨강) → 편집실에서 단어마다 바꿀 수 있다
+  const j = await api.analyze(job.id, { ...analyze, ...style, smart_edit: true, ai_typo_fix: true, auto_emph: true })
   set({ job: j, screen: 'working', sentences: [], cur: null, time: 0 })
   follow(j.id)
 }

@@ -88,7 +88,12 @@ export interface StyleInfo {
   key: string; label: string; desc: string; font_ok: boolean; text: string; active: string | null; keyword: string | null
   box: boolean; box_color: string; glow: string | null; size: number; size_v: number; max_chars: number; max_chars_v: number
   outline: number; outline_color: string; font: string; bold: boolean
+  anim: AnimKind
 }
+
+/** 단어 애니메이션 — 엔진(styles.ANIMS)과 같은 키 */
+export type AnimKind = 'auto' | 'pop' | 'bounce' | 'typing' | 'sweep' | 'none'
+
 
 export interface ProjectCard { dir: string; name: string; saved: string; done: boolean; thumb: string | null; mtime: number }
 
@@ -96,6 +101,8 @@ export interface InitData {
   settings: Record<string, unknown>
   api_key: boolean
   styles: StyleInfo[]
+  anims: Record<AnimKind, string>
+  fonts: { file: string; url: string }[]
   emphasis: Record<string, string>
   sfx: Record<string, string>
   sfx_desc: Record<string, string>
@@ -118,6 +125,7 @@ export interface StyleSettings {
   align: 'left' | 'center' | 'right'
   scale: number
   offset: number
+  anim: AnimKind
   punch_zoom: boolean
   shorts: number
   shorts_subs: boolean

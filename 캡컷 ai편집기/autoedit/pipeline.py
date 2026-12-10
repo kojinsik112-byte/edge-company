@@ -488,10 +488,32 @@ def process(
             except SmartEditUnavailable as exc:
                 logger.info("AI 오타 교정 건너뜀: %s", exc)
         if captions and config.subtitle.auto_emph:
-            # 숫자·핵심 단어에 자동 강조 (옵션) → 편집 화면에서 사람이 켜고 끌 수 있게 미리 표시
+            # 자동 강조: API 키가 있으면 Claude가 문장당 핵심어 1~2개(숫자·가격·제품명=포인트색, 감정=크게, 경고=빨강),
+            # 없으면 같은 규칙의 휴리스틱. 편집실에서 단어마다 바꿀 수 있다.
             from .styles import auto_emphasis
 
-            auto_emphasis(captions, keywords)
+            done = False
+            if config.smart_edit.enabled:
+                from .smart_edit import SmartEditUnavailable
+
+                try:
+                    from .bgm import MOODS
+                    from .director import GENRES, ai_direct
+                    from .sfx import SFX_LIST
+
+                    caps2, _, _ = ai_direct(
+                        captions, GENRES["promo"], list(config.subtitle.vocab), config.smart_edit,
+                        {k: v[0] for k, v in SFX_LIST.items()}, {k: v[0] for k, v in MOODS.items()},
+                    )
+                    if len(caps2) == len(captions):
+                        for c, c2 in zip(captions, caps2):
+                            c.emph = dict(c2.emph or {})
+                        done = True
+                        result.steps.append("AI 강조")
+                except SmartEditUnavailable as exc:
+                    logger.info("AI 강조 건너뜀(규칙 사용): %s", exc)
+            if not done:
+                auto_emphasis(captions, keywords | set(config.subtitle.vocab))
         result.captions = captions
         result.keywords = keywords
 

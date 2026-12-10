@@ -177,6 +177,8 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .preview .stage { position: relative; max-width: 100%; max-height: 100%; display: grid; place-items: center; }
 .preview video { max-width: 100%; max-height: calc(100vh - 44px - 210px - 70px); display: block; background: #000; border-radius: 6px; }
 .caption-layer { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: center; }
+.preview .stage canvas { position: absolute; pointer-events: none; border-radius: 6px; }
+.seg.wrap { flex-wrap: wrap; }
 .cap { position: absolute; left: 6%; right: 6%; text-align: center; font-weight: 700; line-height: 1.25; text-shadow: 0 2px 6px rgba(0,0,0,0.5); }
 .cap.bottom { bottom: 8.5%; }
 .cap.middle { top: 50%; transform: translateY(-50%); }

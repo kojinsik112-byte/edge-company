@@ -51,7 +51,7 @@ export default function Timeline() {
           <div className="track"><div className="lbl">자막</div>
             {subs.map(({ s, a, b }) => (
               <div key={s.id} className={`blk sub ${s.off ? 'off' : ''} ${s.id === cur ? 'cur' : ''}`} style={{ left: X(a), width: Math.max(4, (b - a) * pps) }}
-                onClick={(e) => { e.stopPropagation(); select(s.id); setTime(a) }} title={s.text}>{s.text.replace('\n', ' ')}</div>
+                onClick={(e) => { e.stopPropagation(); select(s.id); setTime(a + 0.15) }} title={s.text}>{s.text.replace('\n', ' ')}</div>
             ))}
           </div>
           <div className="track"><div className="lbl">효과음</div>
