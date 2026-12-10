@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BgmTrack, Caption, InitData, Job, Seg, SoundPlan } from './types'
+import type { BgmTrack, Caption, InitData, Job, Seg, SoundPlan, ChannelPreset } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -64,6 +64,7 @@ export const api = {
     ? `${API_BASE}/api/bgm-file/${encodeURIComponent(choice.slice(5))}`
     : choice.startsWith('mood:') ? `${API_BASE}/api/bgm/${choice.slice(5)}.wav` : '',
   bgmLibrary: () => req<{ files: BgmTrack[] }>('/api/bgm-library'),
+  channels: () => req<{ channels: ChannelPreset[] }>('/api/channels'),
   /** 사운드 계획 — 완성본과 같은 규칙으로 효과음 자리·BGM 더킹 곡선을 계산 */
   soundPlan: (captions: Caption[], total: number, auto_sfx: boolean) =>
     req<SoundPlan>('/api/sound-plan', { method: 'POST', body: JSON.stringify({ captions, total, auto_sfx }) }),

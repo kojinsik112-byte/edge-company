@@ -27,7 +27,7 @@
 
 ## 🧪 엣지 스튜디오 2.0 (개발 중 · `studio2/`)
 
-마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 4 사운드**까지 끝난 상태.
+마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 5 숏츠·메타**까지 끝난 상태.
 
 ```
 studio2/app            Tauri 2 + React 19 + TypeScript (홈 → 편집실 → 내보내기)
@@ -37,7 +37,11 @@ autoedit/procut.py     전문가 컷 도구: HDR→SDR 톤매핑, render_cut_pro
 autoedit/cutpoints.py  컷 지점 결정(Phase 2): 컷 강도 프로필 3단, 오디오 에너지 곡선, 호흡 기반 경계 보정, 더듬·잡담 판정, 컷 검증
 autoedit/styles.py     자막 엔진(Phase 3): 7개 프리셋, 한국어 줄바꿈(wrap_ko), 단어 애니메이션 5종, 자동 강조, ASS 생성(build_ass) — 미리보기·내보내기 공용
 autoedit/sound.py      사운드 엔진(Phase 4): 효과음 트리거 규칙·밀도 한도, 실음원 믹스(-14dBFS), BGM 더킹 곡선(amultiply), -16 LUFS 마감·볼륨 튐 검사
-autoedit/thumbs.py     썸네일 3안(A/B/C 레이아웃, Pretendard, 엣지 색)
+autoedit/thumbs.py     썸네일 3안(A/B/C 레이아웃, Pretendard) + plan_specs(표정 피크·선명 프레임 + 훅 문구 자동 기획)
+autoedit/highlights.py 숏츠 하이라이트(Phase 5): 훅 강도(질문·숫자·반전) + 말 밀도 + 완결성으로 15~45초 창 N개
+autoedit/faces.py      얼굴(Phase 5): mediapipe Tasks 검출·블렌드셰이프 표정 점수(없으면 OpenCV), 펀치인 앵커, 표정 피크·선명 프레임
+autoedit/channels.py   채널 프리셋 2개(엣지컴퍼니 / 아크로): 썸네일 칩·포인트색·기본 태그·명함 회사명
+assets/models/         mediapipe 얼굴 모델 2개 — 첫 실행 때 자동 내려받음 (git 제외)
 assets/glossary_ko.txt 용어집(한 줄 한 단어): 음성인식 힌트·오타 교정·제품명 자동 강조에 쓴다
 assets/sfx/            Epidemic Sound(Higgsfield MCP) 실음원 효과음 6종 + sources.json (출처·라이선스 기록, mp3 는 git 제외)
 assets/bgm/            로열티프리 BGM(Epidemic Sound) + sources.json — 자동 작곡 없음, 라이브러리만 (mp3 는 git 제외)
@@ -68,6 +72,16 @@ assets/bgm/            로열티프리 BGM(Epidemic Sound) + sources.json — �
 - **마감** — 효과음·BGM 을 섞은 최종 파일을 **통합 -16 LUFS / 트루피크 -1.5dBTP** 로 정규화(2패스 측정, `procut.normalize_loudness`)하고 측정값을 `result.audio.master` 에 남긴다. 노이즈 제거(afftdn)는 분석 단계 `normalize_source` 에서 이미 적용. `level_jumps` 가 ebur128 단기 라우드니스로 **1초에 8dB 넘는 '볼륨 튐'** 횟수를 센다. 숏츠도 같은 효과음·마감을 거친다.
 - **편집실** — 타임라인 4트랙(영상·자막·효과음·배경음악): 효과음 자리는 서버가 완성본과 같은 규칙으로 계산해(`/api/sound-plan`) 이름·이유(숫자·가격 / 장면 전환…)와 함께 표시, 배경음악 트랙엔 더킹 곡선. 재생하면 효과음은 Web Audio 로 그 시각에 예약 재생(같은 mp3·같은 -14dB 기준), 배경음악은 곡선대로 게인이 움직인다. 내보내기 화면엔 측정 리포트(LUFS·트루피크·볼륨 튐·효과음 밀도·더킹 설정).
 - **검증 방법** — `_edited.mp4` 를 `sound.measure_loudness`/`level_jumps` 로 재측정: 통합 라우드니스 -16±1 LUFS, 볼륨 튐 0건, 효과음 10초당 2개 이하(`density_report`). BGM 더킹은 말하는 구간과 쉬는 구간의 BGM 레벨 차 ≈ 10dB 를 믹스 전 bed 와 비교해 확인.
+
+### Phase 5 · 숏츠·썸네일·업로드 정보가 하는 일 (`highlights.py` · `faces.py` · `thumbs.plan_specs` · `metadata.py` · `channels.py`)
+
+- **숏츠 선정** — 문장 경계로만 15~45초 창을 만들고 점수 = 0.45×훅 강도(첫 문장의 질문·숫자·반전) + 0.3×말 밀도(초당 글자) + 0.25×완결성(종결어미·뒤에 숨). 서로 50% 넘게 겹치지 않게 N개. **말이 있는 구간 길이로 몇 개까지 되는지 먼저 계산**(`how_many_fit`)해서 40초짜리 영상에 3개를 억지로 만들지 않는다 — 결과 화면과 `_업로드정보.txt` 에 구간·훅·이유가 적힌다.
+- **세로 리프레임** — 가로 원본은 `track.face_track`(이제 `faces.py` 기반)으로 얼굴을 따라 9:16 을 자른다. 세로 원본은 그대로. 숏츠 자막은 세로 전용 크기·위치(`size_v`·`pos_v`, 폰 UI 피함).
+- **펀치인 얼굴 앵커** — 전문가 컷의 펀치인 구간은 얼굴이 보이면 얼굴 중심으로 확대, 없으면 화면 중앙·위 40%.
+- **썸네일 3안** — 프레임: 얼굴이 있으면 표정 피크(블렌드셰이프 웃음·입 벌림·눈썹) 3장, 없으면 **선명도(라플라시안 분산) + 노출 + 대비 − 카메라 움직임** 상위 3장. 문구: 훅 점수 높은 실제 대사 3개(2줄 이내, 숫자는 포인트색). 과장 문구는 만들지 않는다. 대표 `_썸네일.png` = A안.
+- **업로드 정보** — 제목 5안(훅 문장 2 + 키워드 템플릿 3), 설명란(요약·타임스탬프·채널 서명·해시태그), 태그(채널 기본 태그 + 키워드; 서술어 꼴 토큰 제외), 챕터. `_업로드정보.txt` + `.json`(편집실이 프로젝트를 다시 열 때 읽음). 내보내기 화면에서 제목 클릭 = 복사.
+- **채널 프리셋** — 엣지컴퍼니 / 아크로 ARCO. 썸네일 칩·포인트색·기본 해시태그·명함 회사명·로고가 한 번에 바뀐다 (`GET /api/channels`).
+- **검증 방법** — 숏츠: 1080×1920, 15~45초, -16±1 LUFS, 자막이 하단 안전영역 안. 썸네일: 3장 모두 다른 시각·선명한 프레임·문구가 대사 그대로. 제목·태그에 '최고·유일·100%·완벽' 없음.
 
 ### 개발 환경 띄우기
 

@@ -23,48 +23,10 @@ def _detectors():
 
 
 def face_track(video: Path, start: float, end: float, step: float = 0.25) -> List[Tuple[float, Optional[float]]]:
-    """[(구간 기준 시각, 얼굴 중심 x 비율 0~1 또는 None)]"""
-    try:
-        cv2, front, prof = _detectors()
-    except Exception as exc:  # noqa: BLE001
-        logger.info("얼굴 인식 불가(OpenCV 없음) → 가운데로 자름: %s", exc)
-        return []
-    import subprocess
+    """[(구간 기준 시각, 얼굴 중심 x 비율 0~1 또는 None)] — faces.py(mediapipe, 없으면 OpenCV)."""
+    from .faces import face_samples
 
-    import numpy as np
-
-    from .ffmpeg import probe_dimensions
-
-    dims = probe_dimensions(video)
-    if not dims:
-        return []
-    W, H = 480, int(round(480 * dims[1] / dims[0] / 2)) * 2
-    # ffmpeg 가 작게 줄인 흑백 프레임을 4장/초로 한 번에 흘려 준다 (한 장씩 찾아가는 것보다 수십 배 빠름)
-    proc = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}",
-         "-i", str(video), "-vf", f"fps={1 / step:.3f},scale={W}:{H},format=gray", "-f", "rawvideo", "-"],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-    )
-    buf = proc.stdout
-    n = len(buf) // (W * H)
-    out: List[Tuple[float, Optional[float]]] = []
-    for k in range(n):
-        gray = cv2.equalizeHist(np.frombuffer(buf, np.uint8, W * H, k * W * H).reshape(H, W))
-        small = gray
-        t = start + k * step
-        min_size = (int(small.shape[0] * 0.12),) * 2
-        faces = list(front.detectMultiScale(gray, 1.15, 5, minSize=min_size))
-        if not faces:
-            faces = list(prof.detectMultiScale(gray, 1.15, 5, minSize=min_size))
-            if not faces:  # 반대쪽 옆얼굴
-                flipped = cv2.flip(gray, 1)
-                faces = [(small.shape[1] - x - fw, y, fw, fh) for x, y, fw, fh in prof.detectMultiScale(flipped, 1.15, 5, minSize=min_size)]
-        if faces:
-            x, y, fw, fh = max(faces, key=lambda f: f[2] * f[3])  # 가장 큰 얼굴
-            out.append((t - start, float((x + fw / 2) / small.shape[1])))
-        else:
-            out.append((t - start, None))
-    return out
+    return [(t, f.cx if f else None) for t, f in face_samples(video, start, end, step)]
 
 
 def crop_x_expr(

@@ -22,6 +22,8 @@ class Highlight:
     start: float
     end: float
     score: float
+    hook: str = ""                 # 첫 문장 = 숏츠 제목 후보
+    why: Optional[List[str]] = None
 
     @property
     def duration(self) -> float:
@@ -64,10 +66,15 @@ def _select_non_overlapping(
 def pick_highlights(
     video: Path, captions: Optional[List[Caption]], cfg: ShortsConfig
 ) -> List[Highlight]:
-    """하이라이트 구간을 고른다. 자막이 없으면 균등 분할로 대체."""
+    """하이라이트 구간을 고른다 (훅 강도 + 말 밀도 + 완결성, highlights.py). 자막이 없으면 균등 분할로 대체."""
     if captions:
-        windows = _score_windows(captions, cfg)
-        chosen = _select_non_overlapping(windows, cfg.count)
+        from .highlights import how_many_fit, pick
+
+        total = probe_duration(video)
+        want = how_many_fit(captions, cfg.count, cfg.min_duration)
+        if want < cfg.count:
+            logger.info("숏츠: 말이 있는 구간이 짧아 %d개까지만 (요청 %d개 · 영상 %s)", want, cfg.count, fmt_duration(total))
+        chosen = [Highlight(h.start, h.end, h.score, h.hook, h.why) for h in pick(captions, total, want)]
         if chosen:
             return chosen
         logger.warning("자막 기반 하이라이트를 못 찾아 균등 분할로 대체합니다.")
@@ -211,8 +218,9 @@ def make_shorts(
     stem: str,
     keywords: Optional[Set[str]] = None,
     overlays: Optional[List[dict]] = None,
+    report: Optional[List[dict]] = None,
 ) -> List[Path]:
-    """숏츠 여러 개를 만들어 경로 목록을 반환한다."""
+    """숏츠 여러 개를 만들어 경로 목록을 반환한다. report 에 구간·훅·이유를 남긴다."""
     highlights = pick_highlights(video, captions, cfg)
     if not highlights:
         logger.warning("숏츠로 만들 구간이 없습니다.")
@@ -234,6 +242,9 @@ def make_shorts(
             video, h, out_path, cfg, out_cfg, captions, sub_cfg, work_dir, i, keywords, overlays
         )
         results.append(out_path)
+        if report is not None:
+            report.append({"file": str(out_path), "start": round(h.start, 2), "end": round(h.end, 2),
+                           "duration": round(h.duration, 1), "hook": h.hook, "why": h.why or [], "score": h.score})
     return results
 
 

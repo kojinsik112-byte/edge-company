@@ -4,3 +4,7 @@ sfx/*.wav
 bgm/*.mp3
 bgm/*.wav
 bgm/*.m4a
+
+# 얼굴 모델 (첫 실행 때 자동 내려받음)
+models/*.tflite
+models/*.task

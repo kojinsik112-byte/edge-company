@@ -567,6 +567,14 @@ def sfx_file(name: str):
     return FileResponse(f)
 
 
+@app.get("/api/channels")
+def channels():
+    """채널 프리셋 목록 (엣지컴퍼니 / 아크로)."""
+    from ..channels import public
+
+    return {"channels": public()}
+
+
 @app.get("/api/bgm-library")
 def bgm_library():
     """assets/bgm 로열티프리 음원 목록 + 출처."""

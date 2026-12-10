@@ -76,7 +76,7 @@ export interface Job {
   elapsed: number
   clean_video: string | null
   out_dir: string
-  result: { final?: string | null; shorts?: string[]; thumbnail?: string | null; srt?: string | null; meta?: string; steps?: string[]; audio?: AudioReport }
+  result: { final?: string | null; shorts?: string[]; shorts_info?: ShortInfo[]; thumbnail?: string | null; thumbnails?: string[]; srt?: string | null; meta?: string; steps?: string[]; audio?: AudioReport; upload?: UploadInfo; channel?: string }
   duration: number
   poster: string | null
   n_captions: number
@@ -147,6 +147,11 @@ export interface SoundPlan {
   count: number; max_per_10s: number; min_gap: number | null
 }
 export interface BgmTrack { name: string; stem: string; title: string; note: string }
+/** 숏츠 한 개 — 어디를 왜 골랐는지 */
+export interface ShortInfo { file: string; start: number; end: number; duration: number; hook: string; why: string[]; score: number }
+/** 업로드 정보 — 제목 5안·설명·태그·챕터 (복사해서 바로 붙여넣기) */
+export interface UploadInfo { titles: string[]; description: string; hashtags: string[]; tags: string[]; keywords: string[]; chapters: [number, string][] }
+export interface ChannelPreset { key: string; name: string; chip: string; accent: string; tags: string[]; note: string }
 export interface AudioReport {
   sfx?: { count: number; real: number; voice_tp: number; target_peak_db: number; max_per_10s: number; min_gap: number | null; cues: SoundCue[] }
   bgm?: { track: string; speech_sec: number; speech_ratio: number; segments: number; speech_db: number; gap_db: number; edge_db: number; fade_ms: number }

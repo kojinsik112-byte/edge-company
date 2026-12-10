@@ -131,6 +131,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "offset": 0,
     "shorts": 0,
     "shorts_subs": True,
+    "channel": "edge",       # 채널 프리셋 edge / acro
     "bgm": False,
     "bgm_choice": "",  # mood:<분위기> / file:<내 음악> / ""
     "genre": "promo",
@@ -248,6 +249,16 @@ def build_config(opts: Dict[str, Any]) -> Config:
     cfg.shorts.enabled = n > 0
     cfg.shorts.count = max(1, n)
     cfg.shorts.burn_subtitles = bool(opts.get("shorts_subs", True)) and style != "none"
+    # 채널 프리셋 — 썸네일 칩·포인트색, 기본 해시태그, 명함 회사명, 로고(지정 안 했을 때)
+    from ..channels import get as _channel
+
+    ch = _channel(str(opts.get("channel", "edge")))
+    cfg.thumbnail.chip, cfg.thumbnail.accent = ch.chip, ch.accent
+    cfg.metadata.brand_tags, cfg.metadata.channel_name = list(ch.tags), ch.name
+    if not opts.get("card_company"):
+        cc.company = ch.company
+    if wm.enabled and not wm.path:
+        wm.path = str(_brand_file(ch.logo))
     cfg.branding.enabled = True
     from ..bgm import resolve as bgm_resolve
 
@@ -272,7 +283,8 @@ RENDER_STEPS = [
     ("bgm", "배경음악 더킹"),
     ("brand", "인트로 · 아웃트로"),
     ("master", "음량 마감 (-16 LUFS)"),
-    ("thumb", "썸네일"),
+    ("meta", "제목 · 설명 · 태그"),
+    ("thumb", "썸네일 3안"),
 ]
 
 
@@ -377,6 +389,7 @@ class JobLog(logging.Handler):
         (r"배경음악 더킹", "bgm", 72),
         (r"인트로|브랜딩|BGM", "brand", 78),
         (r"음량 마감", "master", 86),
+        (r"업로드 정보", "meta", 91),
         (r"썸네일", "thumb", 93),
     ]
 
@@ -485,10 +498,14 @@ def _run_render(job: Job, opts: Dict[str, Any]):
             job.result = {
                 "final": str(res.final_video) if res.final_video else None,
                 "shorts": [str(s) for s in res.shorts],
+                "shorts_info": res.shorts_info,
                 "thumbnail": str(res.thumbnail) if res.thumbnail else None,
+                "thumbnails": [str(t) for t in res.thumbnails],
                 "srt": str(res.srt) if res.srt else None,
                 "steps": res.steps,
                 "audio": res.audio,
+                "upload": res.meta,
+                "channel": str(opts.get("channel", "edge")),
             }
             meta = job.out_dir / f"{job.name}_업로드정보.txt"
             if meta.exists():
@@ -603,7 +620,17 @@ def open_project(dir_path: Path) -> Job:
             "final": str(final),
             "shorts": [str(s) for s in shorts],
             "thumbnail": str(thumb) if thumb.exists() else None,
+            "thumbnails": [str(t) for t in sorted(dir_path.glob(f"{name}_썸네일_*.png"))],
         }
+        meta = dir_path / f"{name}_업로드정보.txt"
+        if meta.exists():
+            job.result["meta"] = meta.read_text(encoding="utf-8")[:4000]
+        mj = dir_path / f"{name}_업로드정보.json"
+        if mj.exists():
+            try:
+                job.result.update(json.loads(mj.read_text(encoding="utf-8")))
+            except Exception:  # noqa: BLE001
+                pass
     JOBS[job.id] = job
     return job
 

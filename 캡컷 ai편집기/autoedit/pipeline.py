@@ -71,6 +71,9 @@ class PipelineResult:
     captions: Optional[List[Caption]] = None
     keywords: Set[str] = field(default_factory=set)
     audio: dict = field(default_factory=dict)   # 사운드 리포트 {sfx, bgm, master, jumps}
+    thumbnails: List[Path] = field(default_factory=list)  # 썸네일 3안 (A/B/C)
+    shorts_info: List[dict] = field(default_factory=list)  # 숏츠별 구간·훅·이유
+    meta: dict = field(default_factory=dict)    # 제목 5안·설명·태그·챕터
 
 
 def _remove_fillers(
@@ -320,6 +323,7 @@ def _finish(
             stem,
             keywords,
             overlays,
+            report=result.shorts_info,
         )
         if result.shorts:
             result.steps.append(f"숏츠 {len(result.shorts)}개")
@@ -720,28 +724,46 @@ def render_final(
             result.srt = write_srt(
                 captions, output_dir / f"{stem}.srt", config.subtitle.max_line_chars
             )
-        title = None
-        if captions and config.metadata.enabled:
-            # 사람이 고친 자막 기준으로 제목·설명·해시태그를 다시 만든다
-            meta_out = output_dir / f"{stem}_업로드정보.txt"
-            _, meta = write_metadata(captions, meta_out, config.metadata)
-            result.metadata_file = meta_out
-            title = meta["titles"][0] if meta and meta.get("titles") else None
-        result.title = title
         _finish(
             clean_video, captions, stem, output_dir, work_dir, config, assets_dir,
             result, keywords, overlays,
         )
+        title = None
+        if captions and config.metadata.enabled:
+            # 사람이 고친 자막 기준으로 제목·설명·해시태그를 다시 만든다 (숏츠 훅 문장을 제목 후보에)
+            logger.info("업로드 정보 (제목 5안·설명·태그·챕터)")
+            meta_out = output_dir / f"{stem}_업로드정보.txt"
+            hooks = [sh.get("hook", "") for sh in result.shorts_info if sh.get("hook")]
+            _, meta = write_metadata(captions, meta_out, config.metadata, hooks=hooks, shorts=result.shorts_info)
+            result.metadata_file = meta_out
+            result.meta = meta
+            # 편집실이 프로젝트를 다시 열 때도 제목 5안·숏츠 정보를 보여주도록 JSON 으로도 남긴다
+            import json as _json
+
+            (output_dir / f"{stem}_업로드정보.json").write_text(
+                _json.dumps({"upload": meta, "shorts_info": result.shorts_info}, ensure_ascii=False, indent=1), encoding="utf-8")
+            title = meta["titles"][0] if meta and meta.get("titles") else None
+        result.title = title
         if config.thumbnail.enabled:
-            logger.info("[5/5] 썸네일 생성")
-            thumb_out = output_dir / f"{stem}_썸네일.png"
+            logger.info("썸네일 3안 (표정·선명도 기준 프레임 + 훅 문구)")
             try:
-                make_thumbnail(
-                    clean_video, thumb_out, work_dir, captions, config.thumbnail,
-                    probe_duration(clean_video), title=title,
+                from .styles import fonts_dir
+                from .thumbs import make_thumbnails, plan_specs
+
+                specs = plan_specs(
+                    clean_video, captions or [], probe_duration(clean_video), title=title,
+                    vocab=list(config.subtitle.vocab or []), count=max(1, config.thumbnail.count),
+                    chip=config.thumbnail.chip, accent=config.thumbnail.accent,
                 )
-                result.thumbnail = thumb_out
-                result.steps.append("썸네일")
+                result.thumbnails = make_thumbnails(clean_video, specs, output_dir, work_dir, fonts_dir(), stem)
+                if result.thumbnails:
+                    # 대표 썸네일(_썸네일.png) = A안 — 프로젝트 카드·예전 경로 호환
+                    import shutil
+
+                    thumb_out = output_dir / f"{stem}_썸네일.png"
+                    shutil.copyfile(result.thumbnails[0], thumb_out)
+                    result.thumbnail = thumb_out
+                    result.steps.append(f"썸네일 {len(result.thumbnails)}안")
             except Exception as exc:  # noqa: BLE001
                 logger.warning("썸네일 생성 건너뜀: %s", exc)
         return result

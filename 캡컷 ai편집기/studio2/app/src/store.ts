@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
 import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
-import type { AnalyzeOptions, BgmTrack, InitData, Job, Seg, Sentence, SoundPlan, StyleSettings } from './types'
+import type { AnalyzeOptions, BgmTrack, ChannelPreset, InitData, Job, Seg, Sentence, SoundPlan, StyleSettings } from './types'
 
 export type Screen = 'home' | 'working' | 'room' | 'export'
 
@@ -22,6 +22,7 @@ export interface State {
   toast: string | null
   sound: SoundPlan | null         // 효과음 자리·BGM 더킹 곡선 (서버 계산, 문장·설정 바뀌면 갱신)
   bgmTracks: BgmTrack[]           // assets/bgm 로열티프리 음원
+  channels: ChannelPreset[]       // 채널 프리셋 (엣지컴퍼니 / 아크로)
 }
 
 const DEFAULT_STYLE: StyleSettings = {
@@ -33,7 +34,7 @@ const DEFAULT_STYLE: StyleSettings = {
 let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
-  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [],
+  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [],
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -230,6 +231,7 @@ export function refreshSound() {
 }
 export async function loadBgmTracks() {
   try { set({ bgmTracks: (await api.bgmLibrary()).files }) } catch { set({ bgmTracks: [] }) }
+  try { set({ channels: (await api.channels()).channels }) } catch { set({ channels: [] }) }
 }
 
 export function setStyle(patch: Partial<StyleSettings>) {

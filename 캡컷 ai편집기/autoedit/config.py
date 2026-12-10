@@ -93,8 +93,8 @@ class ShortsConfig:
 
     enabled: bool = True
     count: int = 3               # 만들 숏츠 개수
-    min_duration: float = 20.0   # 숏츠 최소 길이 (초)
-    max_duration: float = 58.0   # 숏츠 최대 길이 (초, 60초 미만 권장)
+    min_duration: float = 15.0   # 숏츠 최소 길이 (초)
+    max_duration: float = 45.0   # 숏츠 최대 길이 (초) — 훅·밀도·완결성으로 15~45초 창을 고른다
     width: int = 1080
     height: int = 1920
     burn_subtitles: bool = False  # 숏츠에 자막 글자 표시 (오타 우려로 기본 끔)
@@ -194,6 +194,9 @@ class ThumbnailConfig:
     primary_color: str = "&H0000FFFF"   # 노란색 (눈에 띔)
     outline_color: str = "&H00000000"
     outline: int = 6
+    chip: str = "엣지컴퍼니"      # 브랜드 칩 글자 (채널 프리셋)
+    accent: str = "#F28C28"      # 포인트색 (채널 프리셋)
+    count: int = 3               # 썸네일 안 개수 (A/B/C)
 
 
 @dataclass
@@ -204,6 +207,8 @@ class MetadataConfig:
     num_titles: int = 5          # 제목 후보 개수
     num_hashtags: int = 12
     min_chapter_gap: float = 40.0  # 챕터 최소 간격(초)
+    brand_tags: List[str] = field(default_factory=list)  # 채널 기본 해시태그 (앞에 붙음)
+    channel_name: str = ""       # 설명란 서명
 
 
 @dataclass

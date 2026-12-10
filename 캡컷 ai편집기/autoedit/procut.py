@@ -462,7 +462,7 @@ def render_cut_pro(
     컷마다
       · 크로스페이드 fade_frames 프레임 — 겹치는 재료는 잘라낸 틈에서 가져온다(앞 구간 끝 f/2 + 뒤 구간 앞 f/2)
       · J컷 — 뒤 구간의 소리는 정시에, 영상은 jcut 초 늦게 바뀐다(앞 구간의 영상이 그만큼 더 보임). 문장 사이 컷에만.
-      · 펀치인 — 구간마다 1.0 ↔ punch 배율을 번갈아 써서 점프컷을 의도된 줌처럼 보이게 (얼굴 앵커는 Phase 5)
+      · 펀치인 — 구간마다 1.0 ↔ punch 배율을 번갈아 써서 점프컷을 의도된 줌처럼 보이게. 얼굴이 보이면 얼굴 중심으로 확대
     틈이 너무 짧으면(2프레임 미만) 그 컷은 하드컷으로 잇는다.
     """
     total = probe_duration(video)
@@ -511,8 +511,19 @@ def render_cut_pro(
         chain = f"[0:v]trim=start={va:.4f}:end={vb:.4f},setpts=PTS-STARTPTS,fps={fps}"
         if z > 1.0 and dims:
             W, H = dims
+            # 얼굴 앵커(Phase 5): 얼굴이 보이면 그 자리를 중심으로 확대 — 없으면 화면 중앙·위 40%
+            fx, fy = 0.5, 0.4
+            try:
+                from .faces import anchor as _face_anchor
+
+                fa = _face_anchor(video, (a + b) / 2)
+                if fa:
+                    fx, fy = min(max(fa[0], 0.0), 1.0), min(max(fa[1], 0.0), 1.0)
+                    rep.detail_face = getattr(rep, "detail_face", 0) + 1
+            except Exception:  # noqa: BLE001
+                pass
             chain += (
-                f",crop=floor(iw/{z:.3f}/2)*2:floor(ih/{z:.3f}/2)*2:(iw-ow)/2:(ih-oh)*0.4"
+                f",crop=floor(iw/{z:.3f}/2)*2:floor(ih/{z:.3f}/2)*2:(iw-ow)*{fx:.3f}:(ih-oh)*{fy:.3f}"
                 f",scale={W}:{H}:flags=lanczos"
             )
             rep.punch_in += 1
