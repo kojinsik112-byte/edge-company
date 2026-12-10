@@ -76,7 +76,7 @@ export interface Job {
   elapsed: number
   clean_video: string | null
   out_dir: string
-  result: { final?: string | null; shorts?: string[]; thumbnail?: string | null; srt?: string | null; meta?: string; steps?: string[] }
+  result: { final?: string | null; shorts?: string[]; thumbnail?: string | null; srt?: string | null; meta?: string; steps?: string[]; audio?: AudioReport }
   duration: number
   poster: string | null
   n_captions: number
@@ -130,4 +130,26 @@ export interface StyleSettings {
   shorts: number
   shorts_subs: boolean
   channel: 'edge' | 'acro'
+  // ── 사운드 (Phase 4) ──
+  auto_sfx: boolean          // 규칙 효과음 (숫자→딩, 반전→두둥, 항목→뽁, 전환→휙, 결론→반짝)
+  sfx_level: -6 | 0 | 4      // 효과음 세기 보정(dB). 기준 피크 -14dBFS
+  bgm_choice: string         // '' | 'file:<이름>.mp3' | 'mood:<분위기>'
+  bgm_level: -4 | 0 | 3      // 더킹 곡선 보정(dB)
+}
+
+/** 서버가 계산한 사운드 계획 — 타임라인·미리듣기가 그대로 쓴다 (완성본과 같은 규칙) */
+export interface SoundCue { at: number; name: string; label: string; why: string; prio: number; source: 'manual' | 'auto' | 'overlay' }
+export interface SoundPlan {
+  cues: SoundCue[]
+  speech: [number, number][]
+  duck: [number, number][]           // (t, dB) 0.1초 간격 목표 곡선
+  levels: { speech: number; gap: number; edge: number; fade_ms: number }
+  count: number; max_per_10s: number; min_gap: number | null
+}
+export interface BgmTrack { name: string; stem: string; title: string; note: string }
+export interface AudioReport {
+  sfx?: { count: number; real: number; voice_tp: number; target_peak_db: number; max_per_10s: number; min_gap: number | null; cues: SoundCue[] }
+  bgm?: { track: string; speech_sec: number; speech_ratio: number; segments: number; speech_db: number; gap_db: number; edge_db: number; fade_ms: number }
+  master?: { lufs: number; tp: number; lra: number; target: number }
+  jumps?: { jumps: number; where: [number, number][]; threshold_db: number }
 }

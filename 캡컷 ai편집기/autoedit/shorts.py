@@ -247,18 +247,25 @@ def _finish_short(
     highlight: "Highlight",
 ) -> None:
     """숏츠에도 같은 로고·효과음을 넣는다 (제자리 교체)."""
+    from .ffmpeg import has_audio
     from .overlays import apply_overlays, sfx_cues, shift, valid
-    from .sfx import apply_sfx
+    from .sound import MASTER_LUFS, master, mix_sfx, plan_sfx
 
     ovs = shift(valid(overlays), highlight.start, highlight.end)
     if ovs:
         tmp = work_dir / f"{clip.stem}_ov.mp4"
         if apply_overlays(clip, ovs, tmp, out_cfg) != clip:
             tmp.replace(clip)
-    tmp = work_dir / f"{clip.stem}_sfx.mp4"
-    out = apply_sfx(
-        clip, caps, tmp, work_dir, volume=sub_cfg.sfx_volume, auto=sub_cfg.auto_sfx,
-        extra=sfx_cues(ovs),
-    )
-    if out != clip:
-        out.replace(clip)
+    cues = plan_sfx(caps, auto=sub_cfg.auto_sfx, extra=sfx_cues(ovs))
+    if cues:
+        tmp = work_dir / f"{clip.stem}_sfx.mp4"
+        out, _ = mix_sfx(clip, cues, tmp, out_cfg, level_db=sub_cfg.sfx_gain_db)
+        if out != clip:
+            out.replace(clip)
+    if has_audio(clip):
+        try:
+            tmp = work_dir / f"{clip.stem}_master.mp4"
+            master(clip, tmp, out_cfg, lufs=MASTER_LUFS)
+            tmp.replace(clip)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("숏츠 음량 마감 건너뜀: %s", exc)

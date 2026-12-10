@@ -21,6 +21,7 @@ export default function Preview() {
   const playing = useStore((s) => s.playing)
   const style = useStore((s) => s.style)
   const init = useStore((s) => s.init)
+  const sound = useStore((s) => s.sound)
   const vref = useRef<HTMLVideoElement>(null)
   const [dims, setDims] = useState({ w: 0, h: 0 })
   const keep = useMemo(() => currentKeep(job), [job])
@@ -105,10 +106,79 @@ export default function Preview() {
     return () => clearTimeout(t)
   }, [assKey, subsReady, dims.w])
 
+  // ── 사운드 미리듣기 = 완성본과 같은 계획(store.sound). 효과음은 Web Audio 로 정확한 시각에 예약,
+  //    배경음악은 더킹 곡선(말할 때 -18 / 쉴 때 -8 dB)을 게인 노드에 실시간 반영한다.
+  const actx = useRef<AudioContext | null>(null)
+  const bufs = useRef<Map<string, { buf: AudioBuffer; peak: number }>>(new Map())
+  const live = useRef<AudioBufferSourceNode[]>([])
+  const bgmEl = useRef<HTMLAudioElement | null>(null)
+  const bgmGain = useRef<GainNode | null>(null)
+  const ctx = () => (actx.current ||= new AudioContext())
+  const stopSfx = () => { live.current.forEach((n) => { try { n.stop() } catch { /* 이미 끝남 */ } }); live.current = [] }
+  const loadSfx = async (name: string) => {
+    const have = bufs.current.get(name)
+    if (have) return have
+    const ab = await (await fetch(api.sfxUrl(name))).arrayBuffer()
+    const buf = await ctx().decodeAudioData(ab)
+    let peak = 0
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 8) peak = Math.max(peak, Math.abs(d[i])) }
+    const rec = { buf, peak: peak || 1 }
+    bufs.current.set(name, rec)
+    return rec
+  }
+  // 재생 시작·탐색 때: 현재 위치 뒤의 효과음을 예약 (피크 -14dBFS + 세기 보정 → 엔진과 같은 레벨)
+  const scheduleSfx = async () => {
+    const v = vref.current
+    stopSfx()
+    if (!v || v.paused || !sound?.cues.length) return
+    const c = ctx(); if (c.state === 'suspended') await c.resume()
+    const t0 = v.currentTime, base = c.currentTime
+    const target = Math.pow(10, (-14 + style.sfx_level) / 20)
+    for (const cue of sound.cues) {
+      if (cue.at < t0 - 0.05) continue
+      const rec = await loadSfx(cue.name).catch(() => null)
+      if (!rec || vref.current?.paused) continue
+      const src = c.createBufferSource(); src.buffer = rec.buf
+      const g = c.createGain(); g.gain.value = target / rec.peak
+      src.connect(g).connect(c.destination)
+      src.start(base + Math.max(0, cue.at - t0))
+      live.current.push(src)
+    }
+  }
+  useEffect(() => { void scheduleSfx(); return stopSfx }, [playing, sound, style.sfx_level])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 배경음악: 선택한 곡을 반복 재생하고 게인을 더킹 곡선에 맞춘다. (엔진은 곡을 -16 LUFS 로 맞추고 곱한다 — 미리듣기는 근사)
+  useEffect(() => {
+    const url = style.bgm_choice ? api.bgmUrl(style.bgm_choice) : ''
+    bgmEl.current?.pause(); bgmEl.current = null
+    if (!url) return
+    const el = new Audio(); el.crossOrigin = 'anonymous'; el.loop = true; el.src = url; el.preload = 'auto'
+    const c = ctx(); const g = c.createGain(); g.gain.value = 0
+    c.createMediaElementSource(el).connect(g).connect(c.destination)
+    bgmEl.current = el; bgmGain.current = g
+    return () => { el.pause(); el.src = '' }
+  }, [style.bgm_choice])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const el = bgmEl.current, v = vref.current
+    if (!el || !v) return
+    if (playing) { if (el.duration) el.currentTime = v.currentTime % el.duration; void ctx().resume(); void el.play().catch(() => {}) } else el.pause()
+  }, [playing, style.bgm_choice])
+  const duckAt = (t: number) => {
+    const d = sound?.duck; if (!d?.length) return -8
+    const i = Math.min(d.length - 1, Math.max(0, Math.round(t / 0.1)))
+    return d[i][1]
+  }
+  const applyDuck = (t: number) => {
+    const g = bgmGain.current; if (!g) return
+    const db = duckAt(t) + style.bgm_level - 3
+    g.gain.setTargetAtTime(Math.pow(10, db / 20), ctx().currentTime, 0.1)
+  }
+
   const onTime = () => {
     const v = vref.current
     if (!v) return
     const t = v.currentTime
+    applyDuck(t)
     // 끈 문장은 건너뛴다 (되돌리기 가능: 체크를 켜면 그대로 돌아온다)
     const hit = ranges.find((r) => r.s.off && t >= r.a && t < r.b - 0.05)
     if (hit) { v.currentTime = hit.b; return }
@@ -127,6 +197,7 @@ export default function Preview() {
             ref={vref} src={src} preload="auto"
             onLoadedMetadata={(e) => setDims({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })}
             onTimeUpdate={onTime} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+            onSeeked={() => { void scheduleSfx(); const el = bgmEl.current; if (el?.duration && vref.current) el.currentTime = vref.current.currentTime % el.duration }}
             onClick={() => setPlaying(!playing)}
           />
         </div>

@@ -27,7 +27,7 @@
 
 ## 🧪 엣지 스튜디오 2.0 (개발 중 · `studio2/`)
 
-마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 3 자막 엔진**까지 끝난 상태.
+마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 4 사운드**까지 끝난 상태.
 
 ```
 studio2/app            Tauri 2 + React 19 + TypeScript (홈 → 편집실 → 내보내기)
@@ -36,9 +36,11 @@ autoedit/api           FastAPI 로컬 서버 (기존 autoedit/studio/server.py �
 autoedit/procut.py     전문가 컷 도구: HDR→SDR 톤매핑, render_cut_pro(크로스페이드·J컷·펀치인), 실음원 효과음 믹스, 훅 자막, 음량 마감
 autoedit/cutpoints.py  컷 지점 결정(Phase 2): 컷 강도 프로필 3단, 오디오 에너지 곡선, 호흡 기반 경계 보정, 더듬·잡담 판정, 컷 검증
 autoedit/styles.py     자막 엔진(Phase 3): 7개 프리셋, 한국어 줄바꿈(wrap_ko), 단어 애니메이션 5종, 자동 강조, ASS 생성(build_ass) — 미리보기·내보내기 공용
+autoedit/sound.py      사운드 엔진(Phase 4): 효과음 트리거 규칙·밀도 한도, 실음원 믹스(-14dBFS), BGM 더킹 곡선(amultiply), -16 LUFS 마감·볼륨 튐 검사
 autoedit/thumbs.py     썸네일 3안(A/B/C 레이아웃, Pretendard, 엣지 색)
 assets/glossary_ko.txt 용어집(한 줄 한 단어): 음성인식 힌트·오타 교정·제품명 자동 강조에 쓴다
-assets/sfx/            Epidemic Sound(Higgsfield MCP) 실음원 효과음 + sources.json (출처·라이선스 기록, mp3 는 git 제외)
+assets/sfx/            Epidemic Sound(Higgsfield MCP) 실음원 효과음 6종 + sources.json (출처·라이선스 기록, mp3 는 git 제외)
+assets/bgm/            로열티프리 BGM(Epidemic Sound) + sources.json — 자동 작곡 없음, 라이브러리만 (mp3 는 git 제외)
 ```
 
 ### Phase 2 · 전문가 컷이 하는 일 (`autoedit/cutpoints.py` + `procut.render_cut_pro`)
@@ -57,6 +59,15 @@ assets/sfx/            Epidemic Sound(Higgsfield MCP) 실음원 효과음 + sour
 - **자동 강조** — 분석 때 문장당 최대 2개: 부정·경고(절대·주의·하지 마…)=**빨강** > 숫자 > 가격말(원·할인·무료…) > 용어집 제품명 =**포인트색** > 감정어(진짜·대박·완전…)=**크게**. Anthropic API 키가 있으면 Claude(`director.ai_direct`)가 고르고 없으면 같은 규칙의 휴리스틱. 편집실에서 단어를 눌러 바꿀 수 있고, 사람이 고친 문장은 다시 건드리지 않는다.
 - **세로 숏츠** — 세로 해상도면 글자 크기 `size_v`(폭 기준, 더 크게)·위치 `pos_v`(아래에서 30%, 폰 UI 안전영역 위)로 따로 배치한다.
 - **검증 방법** — 편집실에서 문장을 클릭한 프레임(캔버스)과 내보낸 `_edited.mp4` 의 같은 시각 프레임을 나란히 비교. 둘 다 같은 ASS 를 libass 가 그린 결과라 글꼴·줄바꿈·색·위치가 같아야 한다.
+
+### Phase 4 · 사운드가 하는 일 (`autoedit/sound.py` + `POST /api/sound-plan` + 편집실 미리듣기)
+
+- **효과음 트리거(규칙 + AI 연출)** — 문장을 읽어 숫자·가격→**딩**(ping), 반전·놀람(놀랍게도·무려·알고 보니…)→**두둥**(boom), 항목 전환(첫째·다음으로·마지막으로…)→**뽁**(pop), 장면 전환(앞 자막과 0.9초 이상 틈)·줌인→**휙**(whoosh), 결론·강조(핵심·추천·드디어·감사합니다…)→**반짝**(sparkle). 사람이 문장에 고른 효과음(`cap.sfx`)이 항상 우선. **문장당 1개, 10초 창 2개, 0.8초 안 중복 금지, '휙'은 15초에 한 번** (`plan_sfx`·`thin_by_priority`). 우선순위 높은 것부터 받아들이므로 밀도 때문에 빠지는 건 항상 덜 중요한 쪽.
+- **실음원 믹스** — `assets/sfx` 의 로열티프리 음원(없으면 엔진 합성음)을 `mix_sfx_files` 로 섞는다. 레벨은 파일마다 피크를 측정해 **피크 -14dBFS**, 단 **음성 트루피크보다 6dB 이상 아래**로 자동 보정(스타일 패널 '효과음 세기' -6/0/+4dB).
+- **BGM 더킹** — 곡을 영상 길이만큼 반복·-16 LUFS 로 통일한 뒤, 자막 시간으로 만든 '말하는 구간'(0.7초 미만 숨은 합침)에 맞춘 게인 곡선을 WAV 로 써서 `amultiply` 로 곱한다: **말할 때 -18dB · 침묵/전환부 -8dB · 인트로/아웃트로 -5dB · 300ms 램프**, 처음 1초 페이드인·끝 2초 페이드아웃. 사이드체인 컴프레서가 아니라 곡선이라 미리보기와 결과가 같고 재현된다.
+- **마감** — 효과음·BGM 을 섞은 최종 파일을 **통합 -16 LUFS / 트루피크 -1.5dBTP** 로 정규화(2패스 측정, `procut.normalize_loudness`)하고 측정값을 `result.audio.master` 에 남긴다. 노이즈 제거(afftdn)는 분석 단계 `normalize_source` 에서 이미 적용. `level_jumps` 가 ebur128 단기 라우드니스로 **1초에 8dB 넘는 '볼륨 튐'** 횟수를 센다. 숏츠도 같은 효과음·마감을 거친다.
+- **편집실** — 타임라인 4트랙(영상·자막·효과음·배경음악): 효과음 자리는 서버가 완성본과 같은 규칙으로 계산해(`/api/sound-plan`) 이름·이유(숫자·가격 / 장면 전환…)와 함께 표시, 배경음악 트랙엔 더킹 곡선. 재생하면 효과음은 Web Audio 로 그 시각에 예약 재생(같은 mp3·같은 -14dB 기준), 배경음악은 곡선대로 게인이 움직인다. 내보내기 화면엔 측정 리포트(LUFS·트루피크·볼륨 튐·효과음 밀도·더킹 설정).
+- **검증 방법** — `_edited.mp4` 를 `sound.measure_loudness`/`level_jumps` 로 재측정: 통합 라우드니스 -16±1 LUFS, 볼륨 튐 0건, 효과음 10초당 2개 이하(`density_report`). BGM 더킹은 말하는 구간과 쉬는 구간의 BGM 레벨 차 ≈ 10dB 를 믹스 전 bed 와 비교해 확인.
 
 ### 개발 환경 띄우기
 

@@ -235,3 +235,22 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .results .r video, .results .r img { width: 100%; display: block; background: #000; aspect-ratio: 16/9; object-fit: contain; }
 .results .r .meta { padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--bg-3); border: 1px solid var(--line-2); padding: 10px 16px; border-radius: 12px; box-shadow: var(--shadow); animation: fadeIn 200ms var(--ease) both; z-index: 50; }
+
+/* ── 사운드 트랙 (Phase 4) ── */
+.tl .lbl em { font-style: normal; margin-left: 5px; padding: 0 5px; border-radius: 999px; background: rgba(92,242,194,0.14); color: var(--ok); font-size: 10px; }
+.tl .blk.sfx { display: inline-flex; align-items: center; gap: 5px; border-left: 2px solid var(--ok); border-radius: 0 6px 6px 0; }
+.tl .blk.sfx.manual { background: rgba(255,164,59,0.16); color: var(--accent); border-left-color: var(--accent); }
+.tl .blk.sfx .why { font-size: 10px; opacity: 0.7; }
+.tl .blk.none { background: transparent; color: var(--text-3); cursor: default; }
+.tl .blk.bgm { overflow: hidden; }
+.tl .blk.bgm .name { position: absolute; left: 8px; top: 0; line-height: 24px; font-size: 11px; color: #e9d8ff; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.sound .opt { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.sound .opt > span { font-size: 12px; color: var(--text-2); }
+.sound .opt .hint { font-size: 11px; color: var(--text-3); }
+.sound select { height: 30px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--line); color: var(--text); padding: 0 8px; max-width: 100%; }
+.report { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.report .kpi { padding: 10px 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); }
+.report .kpi b { display: block; font-size: 18px; margin-top: 2px; }
+.report .kpi small { color: var(--text-3); font-size: 11px; }
+.report .kpi.ok b { color: var(--ok); }
+.report .kpi.warn b { color: var(--warn); }

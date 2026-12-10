@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { api } from './api'
 import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
-import type { AnalyzeOptions, InitData, Job, Seg, Sentence, StyleSettings } from './types'
+import type { AnalyzeOptions, BgmTrack, InitData, Job, Seg, Sentence, SoundPlan, StyleSettings } from './types'
 
 export type Screen = 'home' | 'working' | 'room' | 'export'
 
@@ -20,17 +20,20 @@ export interface State {
   dirty: boolean                  // 끈/켠 문장이 서버와 아직 안 맞음
   syncing: boolean                // 서버에서 컷을 다시 자르는 중
   toast: string | null
+  sound: SoundPlan | null         // 효과음 자리·BGM 더킹 곡선 (서버 계산, 문장·설정 바뀌면 갱신)
+  bgmTracks: BgmTrack[]           // assets/bgm 로열티프리 음원
 }
 
 const DEFAULT_STYLE: StyleSettings = {
   style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, anim: 'auto', punch_zoom: true,
   shorts: 3, shorts_subs: true, channel: 'edge',
+  auto_sfx: true, sfx_level: 0, bgm_choice: '', bgm_level: 0,
 }
 
 let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
-  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null,
+  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [],
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -81,7 +84,7 @@ export async function boot() {
     const saved = init.settings as Partial<StyleSettings & AnalyzeOptions>
     set({
       init, offline: false,
-      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel']) },
+      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level']) },
       analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
     if (init.active && (init.active.stage === 'analyzing' || init.active.stage === 'rendering')) {
@@ -115,6 +118,8 @@ export async function startWithFile(file: File) {
 async function startAnalyze(job: Job) {
   const { analyze, style } = state
   // auto_emph: 분석 때 문장당 핵심어 1~2개를 미리 강조(숫자·가격·제품명=포인트색, 감정=크게, 경고=빨강) → 편집실에서 단어마다 바꿀 수 있다
+  // 새로 분석하면 예전 분석에서 끈 문장 목록은 버린다 (시간이 우연히 같아 새 문장이 꺼진 채 열리는 것 방지)
+  localStorage.removeItem(OFF_KEY(job.out_dir))
   const j = await api.analyze(job.id, { ...analyze, ...style, smart_edit: true, ai_typo_fix: true, auto_emph: true })
   set({ job: j, screen: 'working', sentences: [], cur: null, time: 0 })
   follow(j.id)
@@ -210,6 +215,23 @@ export async function syncCut(): Promise<boolean> {
   }
 }
 
+/** 사운드 계획 갱신 — 문장(켬/끔·효과음 선택)·자동 효과음 설정이 바뀔 때. 살짝 모아서 요청. */
+let soundTimer: number | undefined
+export function refreshSound() {
+  window.clearTimeout(soundTimer)
+  soundTimer = window.setTimeout(async () => {
+    const j = state.job
+    if (!j) { set({ sound: null }); return }
+    const keep = currentKeep(j)
+    const caps = captionsFromSentences(state.sentences, keep)
+    const total = keep.reduce((a, [x, y]) => a + (y - x), 0)
+    try { set({ sound: await api.soundPlan(caps, total, state.style.auto_sfx) }) } catch { /* 다음 변경 때 */ }
+  }, 150)
+}
+export async function loadBgmTracks() {
+  try { set({ bgmTracks: (await api.bgmLibrary()).files }) } catch { set({ bgmTracks: [] }) }
+}
+
 export function setStyle(patch: Partial<StyleSettings>) {
   set((s) => ({ style: { ...s.style, ...patch } }))
   void api.settings({ ...state.style }).catch(() => {})
@@ -229,7 +251,8 @@ export async function startRender() {
   try {
     const st = state.style
     const r = await api.render(job.id, {
-      ...st, auto_sfx: true, bgm: false, auto_emph: false,
+      ...st, auto_emph: false,
+      bgm: !!st.bgm_choice, bgm_choice: st.bgm_choice,
       shorts: st.shorts, shorts_subs: st.shorts_subs,
     }, caps)
     set({ job: r, screen: 'export' })

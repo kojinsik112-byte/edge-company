@@ -30,7 +30,22 @@
   "title": "User Interface, Alert, Pops, Digital, Cute, Pops",
   "via": "Higgsfield MCP download_sound_effect",
   "downloaded": "2026-12-10",
-  "note": "항목 전환·강조(뽁) — 다운로드 실패(서명 오류)로 이번 편집엔 엔진 합성 pop 사용",
-  "status": "download_failed_2026-12-10"
+  "note": "항목 전환(뽁)"
+ },
+ "boom_deep": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:2f0a40ab-f23a-4927-a911-1d70459d52e7",
+  "title": "Designed, Boom, Cinematic, Deep, Boom, Impact",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "반전·놀람(두둥)"
+ },
+ "sparkle_short": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:980c6e9c-4825-4a48-9cbe-b2d389869046",
+  "title": "Magic, Shimmer, Spell, Cast, Dispel Magic, Cleanse, Twinkle, Glimmer, Short 01",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "결론·강조(반짝)"
  }
 }

@@ -20,7 +20,7 @@ from .audio import enhance_audio
 from .branding import apply_branding
 from .config import Config
 from .fillers import find_filler_ranges, remap_captions
-from .ffmpeg import ensure_ffmpeg, probe_dimensions, probe_duration, probe_fps
+from .ffmpeg import has_audio, ensure_ffmpeg, probe_dimensions, probe_duration, probe_fps
 from .metadata import write_metadata
 from .silence import cut_silence, render_cut
 from .subtitles import burn_subtitles
@@ -70,6 +70,7 @@ class PipelineResult:
     cut: Optional[dict] = None   # {"source", "keep", "total"} 컷 타임라인
     captions: Optional[List[Caption]] = None
     keywords: Set[str] = field(default_factory=set)
+    audio: dict = field(default_factory=dict)   # 사운드 리포트 {sfx, bgm, master, jumps}
 
 
 def _remove_fillers(
@@ -288,16 +289,22 @@ def _finish(
             result.steps.append(f"로고 {len(overlays)}개")
 
     if captions or overlays:
-        from .sfx import apply_sfx
+        from .sound import mix_sfx, plan_sfx
 
-        with_sfx = apply_sfx(
-            main, captions or [], work_dir / "sfx.mp4", work_dir,
-            volume=config.subtitle.sfx_volume, auto=config.subtitle.auto_sfx,
-            extra=sfx_cues(overlays),
-        )
-        if with_sfx != main:
-            main = with_sfx
-            result.steps.append("효과음")
+        cues = plan_sfx(captions or [], auto=config.subtitle.auto_sfx, extra=sfx_cues(overlays))
+        if cues:
+            logger.info("효과음 %d개 배치 (%s)", len(cues),
+                        ", ".join(f"{c.at:.1f}s {c.name}·{c.why}" for c in cues[:8]) + (" …" if len(cues) > 8 else ""))
+            with_sfx, info = mix_sfx(
+                main, cues, work_dir / "sfx.mp4", config.output, assets_dir,
+                level_db=config.subtitle.sfx_gain_db,
+            )
+            result.audio["sfx"] = info
+            if with_sfx != main:
+                main = with_sfx
+                result.steps.append(f"효과음 {len(cues)}개")
+        else:
+            logger.info("효과음: 넣을 자리 없음")
 
     # 숏츠 — 항상 '자막 안 구운' clean 영상에서 생성 (이중 자막 방지)
     if config.shorts.enabled:
@@ -342,6 +349,21 @@ def _finish(
         )
         result.steps.append("오프닝·엔딩 카드")
 
+    # 배경음악 — 말하는 구간에 맞춰 더킹 (sound.py). 브랜딩 단계의 구형 BGM 믹스는 쓰지 않는다.
+    if branding.enabled and branding.bgm and Path(branding.bgm).exists():
+        from dataclasses import replace as _rep
+
+        from .sound import mix_bgm
+
+        with_bgm, info = mix_bgm(
+            main, captions or [], Path(branding.bgm), work_dir / "bgm.mp4", work_dir, config.output,
+            level_db=branding.bgm_gain_db,
+        )
+        result.audio["bgm"] = info
+        main = with_bgm
+        branding = _rep(branding, bgm=None)
+        result.steps.append("배경음악 더킹")
+
     # 브랜딩
     final_out = output_dir / f"{stem}_edited.mp4"
     if branding.enabled:
@@ -359,6 +381,21 @@ def _finish(
     else:
         logger.info("[4/4] 브랜딩 건너뜀 (비활성화)")
         shutil.copy2(main, final_out)
+
+    # 음량 마감 — 통합 -16 LUFS / -1.5 dBTP (유튜브 기준). 측정값을 리포트에 남긴다.
+    if config.audio.master and has_audio(final_out):
+        from .sound import level_jumps, master
+
+        try:
+            mastered = work_dir / "master.mp4"
+            result.audio["master"] = master(final_out, mastered, config.output, lufs=config.audio.master_lufs)
+            shutil.move(str(mastered), str(final_out))
+            result.audio["jumps"] = level_jumps(final_out)
+            result.steps.append(f"음량 {config.audio.master_lufs:g} LUFS")
+            logger.info("음량 마감 결과: %s LUFS · %s dBTP · 볼륨 튐 %d건",
+                        result.audio["master"]["lufs"], result.audio["master"]["tp"], result.audio["jumps"]["jumps"])
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("음량 마감 건너뜀: %s", exc)
     result.final_video = final_out
 
 

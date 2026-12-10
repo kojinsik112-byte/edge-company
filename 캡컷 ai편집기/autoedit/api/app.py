@@ -555,6 +555,52 @@ def sfx(name: str):
     return FileResponse(sample_path(name), media_type="audio/wav")
 
 
+@app.get("/api/sfx-file/{name}")
+def sfx_file(name: str):
+    """효과음 실제 음원 (없으면 합성 WAV) — 편집실 미리듣기용. 완성본과 같은 파일."""
+    from ..sfx import SFX_LIST
+    from ..sound import sample_file
+
+    if name not in SFX_LIST:
+        raise HTTPException(404, "없는 효과음")
+    f, _ = sample_file(name, st.APP_ROOT / "assets")
+    return FileResponse(f)
+
+
+@app.get("/api/bgm-library")
+def bgm_library():
+    """assets/bgm 로열티프리 음원 목록 + 출처."""
+    from ..bgm import user_tracks
+
+    d = st.APP_ROOT / "assets" / "bgm"
+    src = d / "sources.json"
+    sources = json.loads(src.read_text(encoding="utf-8")) if src.exists() else {}
+    files = user_tracks(st.APP_ROOT / "assets")
+    return {"files": [{"name": p.name, "stem": p.stem, "title": (sources.get(p.stem) or {}).get("title", p.stem),
+                       "note": (sources.get(p.stem) or {}).get("note", "")} for p in files]}
+
+
+@app.get("/api/bgm-file/{name}")
+def bgm_file(name: str):
+    from ..bgm import resolve as bgm_resolve
+
+    f = bgm_resolve("file:" + name, st.APP_ROOT / "assets")
+    if not f:
+        raise HTTPException(404, "없는 배경음악")
+    return FileResponse(f)
+
+
+@app.post("/api/sound-plan")
+def sound_plan(body: Dict[str, Any] = Body(...)):
+    """편집실 표시용 사운드 계획: 효과음 큐(규칙 적용·밀도 한도) + BGM 더킹 곡선 + 말하는 구간."""
+    from ..sound import sound_plan_public
+    from ..transcribe import captions_from_json
+
+    caps = captions_from_json(body.get("captions") or [])
+    total = float(body.get("total") or (max((c.end for c in caps), default=0.0) + 1.0))
+    return sound_plan_public(caps, total, auto=bool(body.get("auto_sfx", True)))
+
+
 @app.get("/api/bgm/{mood}.wav")
 def bgm(mood: str):
     from ..bgm import MOODS, mood_path

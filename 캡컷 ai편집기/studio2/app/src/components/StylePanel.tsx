@@ -1,5 +1,6 @@
 import { api } from '../api'
-import { setStyle, updateSentence, useStore } from '../store'
+import { useEffect } from 'react'
+import { loadBgmTracks, setStyle, updateSentence, useStore } from '../store'
 import type { AnimKind, EmphKind } from '../types'
 
 const CYCLE: (EmphKind | null)[] = [null, 'color', 'big', 'red', 'marker']
@@ -15,7 +16,11 @@ export default function StylePanel() {
   const cur = useStore((s) => s.cur)
   const sents = useStore((s) => s.sentences)
   const s = sents.find((x) => x.id === cur)
+  const sound = useStore((x) => x.sound)
+  const tracks = useStore((x) => x.bgmTracks)
+  useEffect(() => { void loadBgmTracks() }, [])
   const q = { pos: style.pos, align: style.align, scale: style.scale, offset: style.offset }
+  const playBgm = (choice: string) => { const u = api.bgmUrl(choice); if (u) { const a = new Audio(u); a.volume = 0.5; void a.play().catch(() => {}); setTimeout(() => a.pause(), 6000) } }
 
   return (
     <div className="pane style">
@@ -52,6 +57,34 @@ export default function StylePanel() {
                 <button key={k} className={style.anim === k ? 'on' : ''} title={d} onClick={() => setStyle({ anim: k })}>{d.split(' — ')[0]}</button>
               ))}
             </div>
+          </div>
+        </div>
+        <div className="section sound">
+          <h4>사운드</h4>
+          <div className="opt">
+            <span>자동 효과음 <span className="hint">· 숫자→딩 · 반전→두둥 · 항목→뽁 · 전환→휙 · 결론→반짝 (10초에 2개까지)</span></span>
+            <div className="row">
+              <div className="seg"><button className={style.auto_sfx ? 'on' : ''} onClick={() => setStyle({ auto_sfx: true })}>켜기</button><button className={!style.auto_sfx ? 'on' : ''} onClick={() => setStyle({ auto_sfx: false })}>끄기</button></div>
+              {sound && <span className="chip ok" style={{ height: 22 }}>{sound.count}개 · 10초 최대 {sound.max_per_10s}</span>}
+            </div>
+          </div>
+          <div className="opt">
+            <span>효과음 세기 <span className="hint">· 기준 -14dB, 목소리보다 항상 아래</span></span>
+            <div className="seg">{([[-6, '작게'], [0, '보통'], [4, '크게']] as const).map(([v, l]) => <button key={v} className={style.sfx_level === v ? 'on' : ''} onClick={() => setStyle({ sfx_level: v })}>{l}</button>)}</div>
+          </div>
+          <div className="opt">
+            <span>배경음악 <span className="hint">· 말할 때 -18dB로 내려가고 쉴 때 -8dB로 올라와요 (300ms)</span></span>
+            <div className="row">
+              <select value={style.bgm_choice} onChange={(e) => setStyle({ bgm_choice: e.target.value })}>
+                <option value="">없음</option>
+                {tracks.map((t) => <option key={t.name} value={`file:${t.name}`}>{t.note || t.title}</option>)}
+                {Object.entries(init?.bgm_moods || {}).map(([k, l]) => <option key={k} value={`mood:${k}`}>{l} (엔진 합성)</option>)}
+              </select>
+              {style.bgm_choice && <button className="btn sm ghost" onClick={() => playBgm(style.bgm_choice)}>듣기</button>}
+            </div>
+            {style.bgm_choice && (
+              <div className="seg">{([[-4, '조용히'], [0, '보통'], [3, '크게']] as const).map(([v, l]) => <button key={v} className={style.bgm_level === v ? 'on' : ''} onClick={() => setStyle({ bgm_level: v })}>{l}</button>)}</div>
+            )}
           </div>
         </div>
         <div className="section">

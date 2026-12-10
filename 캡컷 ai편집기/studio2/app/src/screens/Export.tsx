@@ -1,6 +1,7 @@
 import { api } from '../api'
 import { go, reset, setStyle, startRender, useStore } from '../store'
 import { fmtDur } from '../timemap'
+import type { AudioReport } from '../types'
 
 export default function Export() {
   const job = useStore((s) => s.job)
@@ -51,6 +52,7 @@ export default function Export() {
               <button className="btn" onClick={() => go('room')}>다시 손보기</button>
               <button className="btn ghost" onClick={() => reset()}>새 영상</button>
             </div>
+            {r.audio && <SoundReport a={r.audio} />}
             {r.meta && <textarea className="input" readOnly rows={12} value={r.meta} />}
           </div>
         )}
@@ -65,6 +67,22 @@ export default function Export() {
         )}
         {!done && job.poster && <img src={api.media(job.poster)} alt="" style={{ width: '100%', borderRadius: 16, opacity: busy ? 0.6 : 1 }} />}
       </div>
+    </div>
+  )
+}
+
+/** 사운드 리포트 — 측정값 그대로 (부풀리지 않음). 기준: 효과음 10초 2개 이하 · -16 LUFS ±1 · 볼륨 튐 0건 */
+function SoundReport({ a }: { a: AudioReport }) {
+  const m = a.master; const j = a.jumps; const s = a.sfx; const b = a.bgm
+  const lufsOk = m ? Math.abs(m.lufs - m.target) <= 1 : false
+  return (
+    <div className="report">
+      {m && <div className={`kpi ${lufsOk ? 'ok' : 'warn'}`}><small>음량 (목표 {m.target} LUFS)</small><b>{m.lufs} LUFS</b><small>트루피크 {m.tp} dBTP · 범위 {m.lra} LU</small></div>}
+      {j && <div className={`kpi ${j.jumps === 0 ? 'ok' : 'warn'}`}><small>볼륨 튐 (1초에 {j.threshold_db}dB 넘게)</small><b>{j.jumps}건</b></div>}
+      {s && <div className={`kpi ${s.max_per_10s <= 2 ? 'ok' : 'warn'}`}><small>효과음 {s.real}/{s.count}개 실음원</small><b>{s.count}개</b><small>10초 최대 {s.max_per_10s}개 · 피크 {s.target_peak_db}dB</small></div>}
+      {s && !s.count && <div className="kpi"><small>효과음</small><b>0개</b><small>넣을 자리가 없었어요</small></div>}
+      {b ? <div className="kpi ok"><small>배경음악 더킹</small><b>{b.track.replace(/\.[^.]+$/, '')}</b><small>말할 때 {b.speech_db}dB · 쉴 때 {b.gap_db}dB · {b.fade_ms}ms</small></div>
+         : <div className="kpi"><small>배경음악</small><b>없음</b><small>스타일 패널에서 고를 수 있어요</small></div>}
     </div>
   )
 }

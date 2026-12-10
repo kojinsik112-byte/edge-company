@@ -161,6 +161,9 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "card_qr": "",
     "auto_sfx": False,
     "sfx_volume": 0.5,
+    "sfx_level": 0,
+    "bgm_level": 0,
+    "master": True,
 }
 
 
@@ -210,6 +213,9 @@ def build_config(opts: Dict[str, Any]) -> Config:
     cfg.subtitle.offset = float(opts.get("offset", 0))
     cfg.subtitle.auto_sfx = bool(opts.get("auto_sfx", True))
     cfg.subtitle.sfx_volume = float(opts.get("sfx_volume", 0.5))
+    cfg.subtitle.sfx_gain_db = float(opts.get("sfx_level", 0) or 0)   # -6 작게 / 0 보통 / +4 크게
+    cfg.branding.bgm_gain_db = float(opts.get("bgm_level", 0) or 0)   # -4 조용히 / 0 보통 / +3 크게
+    cfg.audio.master = bool(opts.get("master", True))
     cfg.subtitle.punch_zoom = bool(opts.get("punch_zoom", False))
     cfg.subtitle.auto_emph = bool(opts.get("auto_emph", False))
     cfg.subtitle.anim = opts.get("anim", "auto") or "auto"
@@ -263,7 +269,9 @@ RENDER_STEPS = [
     ("burn", "자막 입히기"),
     ("sfx", "효과음"),
     ("shorts", "숏츠 만들기"),
-    ("brand", "인트로 · 배경음악"),
+    ("bgm", "배경음악 더킹"),
+    ("brand", "인트로 · 아웃트로"),
+    ("master", "음량 마감 (-16 LUFS)"),
     ("thumb", "썸네일"),
 ]
 
@@ -366,8 +374,10 @@ class JobLog(logging.Handler):
         (r"자막 번인", "burn", 5),
         (r"효과음", "sfx", 35),
         (r"숏츠", "shorts", 40),
-        (r"인트로|브랜딩|BGM", "brand", 75),
-        (r"썸네일", "thumb", 92),
+        (r"배경음악 더킹", "bgm", 72),
+        (r"인트로|브랜딩|BGM", "brand", 78),
+        (r"음량 마감", "master", 86),
+        (r"썸네일", "thumb", 93),
     ]
 
     def __init__(self, job: Job, table):
@@ -478,6 +488,7 @@ def _run_render(job: Job, opts: Dict[str, Any]):
                 "thumbnail": str(res.thumbnail) if res.thumbnail else None,
                 "srt": str(res.srt) if res.srt else None,
                 "steps": res.steps,
+                "audio": res.audio,
             }
             meta = job.out_dir / f"{job.name}_업로드정보.txt"
             if meta.exists():

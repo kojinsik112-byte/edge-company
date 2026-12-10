@@ -78,7 +78,8 @@ class SubtitleConfig:
     align: str = "center"        # 자막 기본 정렬 left/center/right
     scale: int = 100             # 자막 글자 크기 (%)
     offset: float = 0.0          # 위아래 미세조정 (화면 높이 %, +면 위로)
-    sfx_volume: float = 0.5      # 효과음 크기 (0~1)
+    sfx_volume: float = 0.5      # 효과음 크기 (0~1) — 구형 합성음 경로
+    sfx_gain_db: float = 0.0     # 효과음 레벨 보정(dB). 기준: 피크 -14dBFS, 음성 피크-6dB 아래 (sound.py)
     auto_sfx: bool = False       # 강조 단어(크게/형광펜/빨강)에 효과음 자동
     punch_zoom: bool = False     # 강조 순간 화면 살짝 확대(펀치인) — 기본 끔
     auto_emph: bool = False      # 숫자·핵심어 자동 색칠 — 기본 끔 (직접 고른 강조만)
@@ -113,7 +114,8 @@ class BrandingConfig:
     intro: Optional[str] = None  # 인트로 영상 경로 (assets/intro.mp4 등)
     outro: Optional[str] = None
     bgm: Optional[str] = None    # 배경음악 경로
-    bgm_volume: float = 0.12     # 본 음성 대비 BGM 볼륨 (0~1)
+    bgm_volume: float = 0.12     # 본 음성 대비 BGM 볼륨 (0~1) — 구형 경로
+    bgm_gain_db: float = 0.0     # 더킹 곡선 전체 보정(dB). 말할 때 -18 / 쉴 때 -8 / 인트로·아웃트로 -5 (sound.py)
 
 
 @dataclass
@@ -139,7 +141,9 @@ class AudioConfig:
     enabled: bool = True
     denoise: bool = True         # 잡음 제거 (afftdn)
     loudnorm: bool = True        # 음량 정규화
-    target_lufs: float = -14.0   # 유튜브 표준 음량
+    target_lufs: float = -14.0   # (구형 경로) 분석 단계 정규화
+    master: bool = True          # 완성본 마감: 통합 -16 LUFS / -1.5 dBTP 로 맞추고 측정값 보고
+    master_lufs: float = -16.0
 
 
 @dataclass
