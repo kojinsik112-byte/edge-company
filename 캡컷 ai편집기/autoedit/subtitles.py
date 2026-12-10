@@ -121,6 +121,7 @@ def burn_subtitles(
                 "align": sub_cfg.align,
                 "scale": sub_cfg.scale,
                 "offset": sub_cfg.offset,
+                "anim": getattr(sub_cfg, "anim", "auto"),
             }
         )
         ass = write_styled_ass(

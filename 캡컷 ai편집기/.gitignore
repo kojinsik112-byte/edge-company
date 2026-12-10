@@ -35,3 +35,9 @@ assets/fonts/
 
 # 제품 사진 라이브러리 (회장님 실제 사진 — 용량 커서 깃 제외)
 assets/products/
+studio2/app/node_modules/
+studio2/app/dist/
+studio2/app/src-tauri/target/
+studio2/app/src-tauri/gen/
+.venv/
+.claude/

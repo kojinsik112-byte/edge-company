@@ -15,6 +15,20 @@ DEFAULT_VOCAB = [
     "엣지리브커튼", "전동커튼", "블라인드", "스마트스토어", "BLDC", "블루투스",
 ]
 
+
+def load_glossary() -> List[str]:
+    """assets/glossary_ko.txt (한 줄에 한 단어, # 주석) + 기본 고유명사. 음성인식 힌트·오타 교정·강조에 쓴다."""
+    words = list(DEFAULT_VOCAB)
+    p = Path(__file__).resolve().parent.parent / "assets" / "glossary_ko.txt"
+    try:
+        for ln in p.read_text(encoding="utf-8").splitlines():
+            ln = ln.split("#", 1)[0].strip()
+            if ln and ln not in words:
+                words.append(ln)
+    except OSError:
+        pass
+    return words
+
 try:
     import yaml  # type: ignore
 except Exception:  # PyYAML 미설치 환경에서도 기본값으로 동작
@@ -26,9 +40,10 @@ class SilenceConfig:
     """무음 구간 자동 컷 설정."""
 
     enabled: bool = True
+    level: str = "normal"        # 컷 강도 gentle(가볍게)/normal(보통)/strong(세게) — 수치는 cutpoints.PROFILES
     speech_only: bool = True     # 말하는 구간만 남기고 나머지(준비·응시·무음) 전부 컷 (가장 과감)
-    speech_pad: float = 0.08     # 말 앞뒤로 남길 여유(초). 작을수록 더 과감/타이트
-    bridge_gap: float = 0.18     # 말 사이 이보다 짧은 틈만 유지(초). 작을수록 더 많이 컷
+    speech_pad: float = 0.08     # 단어 경계 여유(초) = 스펙 +80ms. 프로필 기본값과 다르면 프로필을 덮는다
+    bridge_gap: float = 0.35     # 말 사이 이보다 짧은 틈은 유지(초). 프로필 기본값과 다르면 프로필을 덮는다
     noise_db: float = -30.0      # (dB 방식 대비용) 이 값보다 조용하면 무음
     min_silence: float = 0.4     # (dB 방식) 잘라낼 무음 최소 길이(초)
     keep_pad: float = 0.07       # (dB 방식) 말 앞뒤 여유(초)
@@ -43,7 +58,7 @@ class SubtitleConfig:
 
     enabled: bool = True
     model: str = "small"         # whisper 모델 크기 (tiny/base/small/medium/large-v3). base=빠름·괜찮은 정확도
-    device: str = "cpu"          # "cpu"(권장, 어디서나 동작) 또는 "cuda"(NVIDIA GPU+CUDA 설치 시)
+    device: str = "auto"         # "auto"(GPU 라이브러리가 있으면 cuda, 아니면 cpu) / "cpu" / "cuda"
     language: Optional[str] = "ko"
     burn_in: bool = False        # 화면에 자막 글자 표시 (오타 우려로 기본 끔). 켜려면 true
     dynamic: bool = False        # 말하는 단어가 칠해지는 동적(노래방) 자막 (burn_in 켤 때만)
@@ -57,16 +72,18 @@ class SubtitleConfig:
     margin_v: int = 60           # 화면 하단 여백 (px)
     max_line_chars: int = 28     # SRT 파일 줄바꿈 기준 (번인은 자동 줄바꿈)
     style: str = "pop"           # 자막 디자인 (pop/clean/box/variety/neon/edge/cinema, classic=예전 방식)
-    vocab: List[str] = field(default_factory=lambda: list(DEFAULT_VOCAB))  # 자주 쓰는 고유명사 (오타 감소)
+    vocab: List[str] = field(default_factory=load_glossary)  # 용어집(assets/glossary_ko.txt) + 기본 고유명사
     ai_typo_fix: bool = True     # AI가 문맥으로 음성인식 오타 교정 (API 키 있을 때)
     pos: str = "bottom"          # 자막 기본 위치 bottom/middle/top (자막마다 따로 지정 가능)
     align: str = "center"        # 자막 기본 정렬 left/center/right
     scale: int = 100             # 자막 글자 크기 (%)
     offset: float = 0.0          # 위아래 미세조정 (화면 높이 %, +면 위로)
-    sfx_volume: float = 0.5      # 효과음 크기 (0~1)
+    sfx_volume: float = 0.5      # 효과음 크기 (0~1) — 구형 합성음 경로
+    sfx_gain_db: float = 0.0     # 효과음 레벨 보정(dB). 기준: 피크 -14dBFS, 음성 피크-6dB 아래 (sound.py)
     auto_sfx: bool = False       # 강조 단어(크게/형광펜/빨강)에 효과음 자동
     punch_zoom: bool = False     # 강조 순간 화면 살짝 확대(펀치인) — 기본 끔
     auto_emph: bool = False      # 숫자·핵심어 자동 색칠 — 기본 끔 (직접 고른 강조만)
+    anim: str = "auto"           # 단어 애니메이션 auto(프리셋 기본)/pop/bounce/typing/sweep/none
     zoom_strength: float = 1.08  # 확대 정도 (1.05~1.15)
 
 
@@ -76,8 +93,8 @@ class ShortsConfig:
 
     enabled: bool = True
     count: int = 3               # 만들 숏츠 개수
-    min_duration: float = 20.0   # 숏츠 최소 길이 (초)
-    max_duration: float = 58.0   # 숏츠 최대 길이 (초, 60초 미만 권장)
+    min_duration: float = 15.0   # 숏츠 최소 길이 (초)
+    max_duration: float = 45.0   # 숏츠 최대 길이 (초) — 훅·밀도·완결성으로 15~45초 창을 고른다
     width: int = 1080
     height: int = 1920
     burn_subtitles: bool = False  # 숏츠에 자막 글자 표시 (오타 우려로 기본 끔)
@@ -97,7 +114,8 @@ class BrandingConfig:
     intro: Optional[str] = None  # 인트로 영상 경로 (assets/intro.mp4 등)
     outro: Optional[str] = None
     bgm: Optional[str] = None    # 배경음악 경로
-    bgm_volume: float = 0.12     # 본 음성 대비 BGM 볼륨 (0~1)
+    bgm_volume: float = 0.12     # 본 음성 대비 BGM 볼륨 (0~1) — 구형 경로
+    bgm_gain_db: float = 0.0     # 더킹 곡선 전체 보정(dB). 말할 때 -18 / 쉴 때 -8 / 인트로·아웃트로 -5 (sound.py)
 
 
 @dataclass
@@ -123,7 +141,9 @@ class AudioConfig:
     enabled: bool = True
     denoise: bool = True         # 잡음 제거 (afftdn)
     loudnorm: bool = True        # 음량 정규화
-    target_lufs: float = -14.0   # 유튜브 표준 음량
+    target_lufs: float = -14.0   # (구형 경로) 분석 단계 정규화
+    master: bool = True          # 완성본 마감: 통합 -16 LUFS / -1.5 dBTP 로 맞추고 측정값 보고
+    master_lufs: float = -16.0
 
 
 @dataclass
@@ -174,6 +194,9 @@ class ThumbnailConfig:
     primary_color: str = "&H0000FFFF"   # 노란색 (눈에 띔)
     outline_color: str = "&H00000000"
     outline: int = 6
+    chip: str = "엣지컴퍼니"      # 브랜드 칩 글자 (채널 프리셋)
+    accent: str = "#F28C28"      # 포인트색 (채널 프리셋)
+    count: int = 3               # 썸네일 안 개수 (A/B/C)
 
 
 @dataclass
@@ -184,6 +207,8 @@ class MetadataConfig:
     num_titles: int = 5          # 제목 후보 개수
     num_hashtags: int = 12
     min_chapter_gap: float = 40.0  # 챕터 최소 간격(초)
+    brand_tags: List[str] = field(default_factory=list)  # 채널 기본 해시태그 (앞에 붙음)
+    channel_name: str = ""       # 설명란 서명
 
 
 @dataclass

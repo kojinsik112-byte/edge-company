@@ -1,0 +1,10 @@
+# 효과음 캐시 (Epidemic Sound — 출처는 sfx/sources.json 에 기록, 음원 자체는 커밋 안 함)
+sfx/*.mp3
+sfx/*.wav
+bgm/*.mp3
+bgm/*.wav
+bgm/*.m4a
+
+# 얼굴 모델 (첫 실행 때 자동 내려받음)
+models/*.tflite
+models/*.task

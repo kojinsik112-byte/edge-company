@@ -98,12 +98,22 @@ def _safe_name(name: str) -> str:
 
 
 def _allowed(p: Path) -> bool:
-    try:
-        rp = p.resolve()
-    except Exception:  # noqa: BLE001
-        return False
-    roots = [OUT_ROOT.resolve(), DATA_DIR.resolve(), Path(os.environ.get("TEMP", DATA_DIR)).resolve()]
-    return any(str(rp).lower().startswith(str(r).lower()) for r in roots)
+    """결과·설정·임시 폴더 아래 파일만 내준다.
+
+    절대경로와 resolve() 경로를 둘 다 비교한다 — 샌드박스(MSIX 등)가 %LOCALAPPDATA% 를 다른 실제 경로로
+    돌려놓으면 resolve() 한 파일 경로와 폴더 경로가 서로 다르게 나오기 때문.
+    """
+    def forms(x: Path) -> set:
+        out = {str(x.absolute()).lower().rstrip("\\")}
+        try:
+            out.add(str(x.resolve()).lower().rstrip("\\"))
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    roots = [OUT_ROOT, DATA_DIR, Path(os.environ.get("TEMP", DATA_DIR))]
+    root_forms = {r for root in roots for r in forms(root)}
+    return any(c.startswith(r + "\\") or c == r for c in forms(p) for r in root_forms)
 
 
 # ───────────────────────────── 설정 저장 ─────────────────────────────
@@ -121,13 +131,15 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "offset": 0,
     "shorts": 0,
     "shorts_subs": True,
+    "channel": "edge",       # 채널 프리셋 edge / acro
     "bgm": False,
     "bgm_choice": "",  # mood:<분위기> / file:<내 음악> / ""
     "genre": "promo",
     "color_fix": False,
     "stabilize": False,
     "punch_zoom": False,
-    "auto_emph": False,
+    "auto_emph": True,
+    "anim": "auto",
     "speed": 1.0,
     "short_frame": "auto",
     "wm_on": True,
@@ -150,6 +162,9 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "card_qr": "",
     "auto_sfx": False,
     "sfx_volume": 0.5,
+    "sfx_level": 0,
+    "bgm_level": 0,
+    "master": True,
 }
 
 
@@ -179,10 +194,13 @@ def has_api_key() -> bool:
 def build_config(opts: Dict[str, Any]) -> Config:
     cfg_path = APP_ROOT / "config.yaml"
     cfg = Config.load(cfg_path if cfg_path.exists() else None)
-    cut = opts.get("cut", "gentle")
-    pad, gap = {"gentle": (0.25, 0.6), "normal": (0.12, 0.3), "strong": (0.08, 0.18)}.get(cut, (0.25, 0.6))
+    cut = opts.get("cut", "normal")
+    from ..cutpoints import profile as _cut_profile
+
+    prof = _cut_profile(cut if cut != "none" else "normal")
     cfg.silence.enabled = cut != "none"  # 안 자름 = 자막·효과음만
-    cfg.silence.speech_pad, cfg.silence.bridge_gap = pad, gap
+    cfg.silence.level = prof.key
+    cfg.silence.speech_pad, cfg.silence.bridge_gap = prof.pad, prof.bridge_gap
     cfg.subtitle.model = opts.get("accuracy", "small")
     cfg.subtitle.ai_typo_fix = bool(opts.get("ai_typo_fix", True))
     cfg.subtitle.vocab = [v for v in opts.get("vocab", DEFAULT_VOCAB) if str(v).strip()]
@@ -196,8 +214,12 @@ def build_config(opts: Dict[str, Any]) -> Config:
     cfg.subtitle.offset = float(opts.get("offset", 0))
     cfg.subtitle.auto_sfx = bool(opts.get("auto_sfx", True))
     cfg.subtitle.sfx_volume = float(opts.get("sfx_volume", 0.5))
+    cfg.subtitle.sfx_gain_db = float(opts.get("sfx_level", 0) or 0)   # -6 작게 / 0 보통 / +4 크게
+    cfg.branding.bgm_gain_db = float(opts.get("bgm_level", 0) or 0)   # -4 조용히 / 0 보통 / +3 크게
+    cfg.audio.master = bool(opts.get("master", True))
     cfg.subtitle.punch_zoom = bool(opts.get("punch_zoom", False))
     cfg.subtitle.auto_emph = bool(opts.get("auto_emph", False))
+    cfg.subtitle.anim = opts.get("anim", "auto") or "auto"
     cfg.video.color = bool(opts.get("color_fix", True))
     cfg.video.stabilize = bool(opts.get("stabilize", False))
     cfg.output.speed = float(opts.get("speed", 1.0) or 1.0)
@@ -227,6 +249,16 @@ def build_config(opts: Dict[str, Any]) -> Config:
     cfg.shorts.enabled = n > 0
     cfg.shorts.count = max(1, n)
     cfg.shorts.burn_subtitles = bool(opts.get("shorts_subs", True)) and style != "none"
+    # 채널 프리셋 — 썸네일 칩·포인트색, 기본 해시태그, 명함 회사명, 로고(지정 안 했을 때)
+    from ..channels import get as _channel
+
+    ch = _channel(str(opts.get("channel", "edge")))
+    cfg.thumbnail.chip, cfg.thumbnail.accent = ch.chip, ch.accent
+    cfg.metadata.brand_tags, cfg.metadata.channel_name = list(ch.tags), ch.name
+    if not opts.get("card_company"):
+        cc.company = ch.company
+    if wm.enabled and not wm.path:
+        wm.path = str(_brand_file(ch.logo))
     cfg.branding.enabled = True
     from ..bgm import resolve as bgm_resolve
 
@@ -241,15 +273,18 @@ ANALYZE_STEPS = [
     ("prep", "영상 준비 · 음질 개선"),
     ("asr", "음성 인식 (자막 받아쓰기)"),
     ("smart", "AI 편집 판단 (반복·잡담 찾기)"),
-    ("cut", "컷 편집 (무음·추임새 제거)"),
+    ("cut", "전문가 컷 (호흡·더듬·반복 정리)"),
     ("typo", "AI 오타 교정 · 핵심 단어"),
 ]
 RENDER_STEPS = [
     ("burn", "자막 입히기"),
     ("sfx", "효과음"),
     ("shorts", "숏츠 만들기"),
-    ("brand", "인트로 · 배경음악"),
-    ("thumb", "썸네일"),
+    ("bgm", "배경음악 더킹"),
+    ("brand", "인트로 · 아웃트로"),
+    ("master", "음량 마감 (-16 LUFS)"),
+    ("meta", "제목 · 설명 · 태그"),
+    ("thumb", "썸네일 3안"),
 ]
 
 
@@ -344,15 +379,18 @@ class JobLog(logging.Handler):
         (r"음질|입력 영상|화면 밝기|손떨림", "prep", 3),
         (r"Whisper 모델|음성 분석|음성 인식 시작", "asr", 8),
         (r"AI 스마트 편집", "smart", 48),
-        (r"과감한 컷|무음 구간", "cut", 55),
+        (r"전문가 컷|과감한 컷|무음 구간", "cut", 55),
         (r"오타 교정|메타데이터", "typo", 85),
     ]
     RENDER = [
         (r"자막 번인", "burn", 5),
         (r"효과음", "sfx", 35),
         (r"숏츠", "shorts", 40),
-        (r"인트로|브랜딩|BGM", "brand", 75),
-        (r"썸네일", "thumb", 92),
+        (r"배경음악 더킹", "bgm", 72),
+        (r"인트로|브랜딩|BGM", "brand", 78),
+        (r"음량 마감", "master", 86),
+        (r"업로드 정보", "meta", 91),
+        (r"썸네일", "thumb", 93),
     ]
 
     def __init__(self, job: Job, table):
@@ -460,9 +498,14 @@ def _run_render(job: Job, opts: Dict[str, Any]):
             job.result = {
                 "final": str(res.final_video) if res.final_video else None,
                 "shorts": [str(s) for s in res.shorts],
+                "shorts_info": res.shorts_info,
                 "thumbnail": str(res.thumbnail) if res.thumbnail else None,
+                "thumbnails": [str(t) for t in res.thumbnails],
                 "srt": str(res.srt) if res.srt else None,
                 "steps": res.steps,
+                "audio": res.audio,
+                "upload": res.meta,
+                "channel": str(opts.get("channel", "edge")),
             }
             meta = job.out_dir / f"{job.name}_업로드정보.txt"
             if meta.exists():
@@ -577,7 +620,17 @@ def open_project(dir_path: Path) -> Job:
             "final": str(final),
             "shorts": [str(s) for s in shorts],
             "thumbnail": str(thumb) if thumb.exists() else None,
+            "thumbnails": [str(t) for t in sorted(dir_path.glob(f"{name}_썸네일_*.png"))],
         }
+        meta = dir_path / f"{name}_업로드정보.txt"
+        if meta.exists():
+            job.result["meta"] = meta.read_text(encoding="utf-8")[:4000]
+        mj = dir_path / f"{name}_업로드정보.json"
+        if mj.exists():
+            try:
+                job.result.update(json.loads(mj.read_text(encoding="utf-8")))
+            except Exception:  # noqa: BLE001
+                pass
     JOBS[job.id] = job
     return job
 

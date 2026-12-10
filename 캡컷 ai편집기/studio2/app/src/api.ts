@@ -1,0 +1,101 @@
+/** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
+import type { BgmTrack, Caption, InitData, Job, Seg, SoundPlan, ChannelPreset } from './types'
+
+declare global {
+  interface Window { __TAURI_INTERNALS__?: unknown }
+}
+
+export const isTauri = (): boolean => typeof window !== 'undefined' && !!window.__TAURI_INTERNALS__
+
+export const API_BASE = isTauri() ? 'http://127.0.0.1:8818' : ''
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(API_BASE + path, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    const msg = (data && (data.detail || data.error)) || `요청에 실패했어요 (${r.status})`
+    throw Object.assign(new Error(typeof msg === 'string' ? msg : JSON.stringify(msg)), { status: r.status, data })
+  }
+  return data as T
+}
+
+export const api = {
+  init: () => req<InitData>('/api/init'),
+  ping: () => req<{ ok: boolean; version: string }>('/api/ping?alive=1'),
+  projects: () => req<InitData['projects']>('/api/projects'),
+  openProject: (dir: string) => req<Job>('/api/projects/open', { method: 'POST', body: JSON.stringify({ dir }) }),
+  createJob: (path: string) => req<Job>('/api/jobs', { method: 'POST', body: JSON.stringify({ path }) }),
+  pick: () => req<Job | { cancelled: true }>('/api/pick', { method: 'POST', body: '{}' }),
+  job: (id: string) => req<Job>(`/api/jobs/${id}`),
+  analyze: (id: string, options: Record<string, unknown>) =>
+    req<Job>(`/api/jobs/${id}/analyze`, { method: 'POST', body: JSON.stringify({ options }) }),
+  render: (id: string, options: Record<string, unknown>, captions: Caption[]) =>
+    req<Job>(`/api/jobs/${id}/render`, { method: 'POST', body: JSON.stringify({ options, captions }) }),
+  captions: (id: string) => req<{ captions: Caption[]; keywords: string[]; cut: Job['cut'] }>(`/api/jobs/${id}/captions`),
+  saveCaptions: (id: string, captions: Caption[]) =>
+    req<{ ok: boolean; saved: string }>(`/api/jobs/${id}/captions`, { method: 'POST', body: JSON.stringify({ captions }) }),
+  sentences: (id: string, off: Seg[], on: Seg[] = []) =>
+    req<{ captions: Caption[]; cut: Job['cut']; clean_video: string; v: number }>(`/api/jobs/${id}/sentences`, {
+      method: 'POST', body: JSON.stringify({ off, on }),
+    }),
+  /** 미리보기용 ASS — 내보내기와 같은 엔진(styles.build_ass)이 같은 인자로 만든 문서 */
+  ass: async (body: Record<string, unknown>): Promise<string> => {
+    const r = await fetch(`${API_BASE}/api/ass`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    if (!r.ok) throw new Error('자막을 그리지 못했어요')
+    return r.text()
+  },
+  fontUrl: (file: string) => `${API_BASE}/api/fonts/${encodeURIComponent(file)}`,
+  settings: (s: Record<string, unknown>) => req<Record<string, unknown>>('/api/settings', { method: 'POST', body: JSON.stringify(s) }),
+  open: (path: string) => req<{ ok: boolean }>('/api/open', { method: 'POST', body: JSON.stringify({ path }) }),
+
+  async upload(file: File): Promise<Job> {
+    const r = await fetch(`${API_BASE}/api/upload?name=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file })
+    if (!r.ok) throw new Error('영상을 올리지 못했어요')
+    return (await r.json()) as Job
+  },
+
+  media: (p: string, v?: number) => `${API_BASE}/api/media?p=${encodeURIComponent(p)}${v ? `&v=${v}` : ''}`,
+  preview: (style: string, jobId: string | undefined, q: Record<string, string | number>) => {
+    const qs = new URLSearchParams({ ...(jobId ? { job: jobId } : {}), ...Object.fromEntries(Object.entries(q).map(([k, v]) => [k, String(v)])) })
+    return `${API_BASE}/api/preview/${style}.jpg?${qs}`
+  },
+  sfxUrl: (name: string) => `${API_BASE}/api/sfx-file/${name}`,
+  bgmUrl: (choice: string) => choice.startsWith('file:')
+    ? `${API_BASE}/api/bgm-file/${encodeURIComponent(choice.slice(5))}`
+    : choice.startsWith('mood:') ? `${API_BASE}/api/bgm/${choice.slice(5)}.wav` : '',
+  bgmLibrary: () => req<{ files: BgmTrack[] }>('/api/bgm-library'),
+  channels: () => req<{ channels: ChannelPreset[] }>('/api/channels'),
+  /** 사운드 계획 — 완성본과 같은 규칙으로 효과음 자리·BGM 더킹 곡선을 계산 */
+  soundPlan: (captions: Caption[], total: number, auto_sfx: boolean) =>
+    req<SoundPlan>('/api/sound-plan', { method: 'POST', body: JSON.stringify({ captions, total, auto_sfx }) }),
+  frame: (id: string, t: number) => `${API_BASE}/api/jobs/${id}/frame.jpg?t=${t.toFixed(1)}`,
+
+  /** SSE 구독: 상태가 바뀔 때마다 Job 전체. 끝나면 onEnd. */
+  events(id: string, onJob: (j: Job) => void, onEnd: () => void): () => void {
+    const es = new EventSource(`${API_BASE}/api/jobs/${id}/events`)
+    es.onmessage = (e) => { try { onJob(JSON.parse(e.data) as Job) } catch { /* ignore */ } }
+    es.addEventListener('end', () => { es.close(); onEnd() })
+    es.onerror = () => { es.close(); onEnd() }
+    return () => es.close()
+  },
+}
+
+/** Tauri 창에 파일을 끌어다 놓으면 '경로'를 준다. 브라우저에서는 File 객체. */
+export async function listenFileDrop(onPaths: (paths: string[]) => void, onHover: (over: boolean) => void): Promise<() => void> {
+  if (!isTauri()) return () => {}
+  const { getCurrentWebview } = await import('@tauri-apps/api/webview')
+  const un = await getCurrentWebview().onDragDropEvent((ev) => {
+    const p = ev.payload
+    if (p.type === 'enter' || p.type === 'over') onHover(true)
+    else if (p.type === 'leave') onHover(false)
+    else if (p.type === 'drop') { onHover(false); onPaths(p.paths) }
+  })
+  return un
+}
+
+export async function pickVideoNative(): Promise<string | null> {
+  if (!isTauri()) return null
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  const r = await open({ multiple: false, filters: [{ name: '영상', extensions: ['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'] }] })
+  return typeof r === 'string' ? r : null
+}

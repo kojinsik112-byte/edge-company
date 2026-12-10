@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from .config import MetadataConfig
 from .transcribe import Caption
@@ -87,6 +87,21 @@ _STOPWORDS = {
 }
 
 _WORD_RE = re.compile(r"[가-힣A-Za-z0-9]+")
+# 서술어(동사·형용사) 꼴은 키워드가 아니다 — '찍어', '했는데', '뭐라던데' 같은 토큰 제외
+_VERB_END = ("어", "아", "해", "요", "죠", "네", "다", "까", "지", "고", "서", "면", "니", "데", "라", "자", "게", "든", "래", "세",
+             "줘", "봐", "온", "냐", "나", "된", "한", "난", "본", "간", "을", "습니다", "는데", "하고", "하는", "되는", "있는", "없는", "같은", "해서", "라고", "던데", "잖아", "거든")
+_SPOKEN_STOP = {"지금", "마지막", "잠시만", "거기", "여기", "어디", "얼마", "하나", "나한테", "우리", "저희", "제가", "오늘", "내일",
+                "그거", "저거", "이것", "그것", "뒤에", "앞에", "위에", "안에", "밖에", "옆에", "사실", "다시", "계속", "먼저", "한번", "일단", "그냥", "많이", "되게", "너무", "진짜"}
+
+
+def _noun_like(token: str, vocab) -> bool:
+    if token in vocab:
+        return True
+    if token in _SPOKEN_STOP or len(token) < 2:
+        return False
+    if re.fullmatch(r"\d+", token):          # 숫자만 있는 건 제외 ('9억'처럼 단위가 붙으면 통과)
+        return False
+    return not any(token.endswith(e) for e in _VERB_END if len(token) > len(e))
 
 
 def _strip_particle(token: str) -> str:
@@ -108,7 +123,7 @@ def extract_keywords(captions: List[Caption], top_n: int = 12) -> List[str]:
             if len(raw) < 2:
                 continue
             token = next((v for v in vocab if raw.startswith(v)), None) or _strip_particle(raw)
-            if len(token) < 2 or token in _STOPWORDS:
+            if len(token) < 2 or token in _STOPWORDS or not _noun_like(token, vocab):
                 continue
             counter[token] += 1
     return [w for w, _ in counter.most_common(top_n)]
@@ -145,10 +160,15 @@ def build_chapters(
     return chapters
 
 
-def suggest_titles(keywords: List[str], n: int = 5) -> List[str]:
-    """키워드 기반 제목 후보(초안)를 만든다."""
+def suggest_titles(keywords: List[str], n: int = 5, hooks: Optional[List[str]] = None) -> List[str]:
+    """제목 후보: 훅 문장(실제 대사의 질문·숫자) 기반 + 키워드 템플릿. 과장 표현은 쓰지 않는다."""
     kw = keywords + ["", "", ""]
-    templates = [
+    templates: List[str] = []
+    for h in (hooks or [])[:2]:
+        h = re.sub(r"\s+", " ", h).strip().rstrip(".,")
+        if 4 <= len(h) <= 32:
+            templates.append(f"{h} | {kw[0]}".strip(" |") if kw[0] and kw[0] not in h else h)
+    templates += [
         # (표시광고법: '완벽·최고·이거 모르면 손해' 같은 과장·낚시 표현은 쓰지 않는다)
         f"{kw[0]} {kw[1]} 한눈에 정리".strip(),
         f"{kw[0]}, 핵심만 알려드립니다",
@@ -170,13 +190,15 @@ def suggest_titles(keywords: List[str], n: int = 5) -> List[str]:
 
 
 def generate_metadata(
-    captions: List[Caption], cfg: MetadataConfig
+    captions: List[Caption], cfg: MetadataConfig, *, hooks: Optional[List[str]] = None, shorts: Optional[List[dict]] = None,
 ) -> Tuple[str, dict]:
-    """메타데이터 텍스트와 구조(dict)를 반환한다."""
+    """메타데이터 텍스트와 구조(dict)를 반환한다. hooks = 숏츠 훅 문장(제목 후보에 씀)."""
     keywords = extract_keywords(captions, cfg.num_hashtags)
-    titles = suggest_titles(keywords, cfg.num_titles)
+    titles = suggest_titles(keywords, cfg.num_titles, hooks)
     chapters = build_chapters(captions, cfg.min_chapter_gap)
-    hashtags = [f"#{k}" for k in keywords[: cfg.num_hashtags]]
+    brand = [t for t in (cfg.brand_tags or []) if t]
+    hashtags = [f"#{k}" for k in brand] + [f"#{k}" for k in keywords[: cfg.num_hashtags] if k not in brand]
+    hashtags = hashtags[: cfg.num_hashtags + len(brand)]
 
     summary = " ".join(c.text for c in captions[:3]).strip()
     if len(summary) > 180:
@@ -196,24 +218,39 @@ def generate_metadata(
         for ts, title in chapters:
             lines.append(f"{_fmt_ts(ts)} {title}")
         lines.append("")
+    if cfg.channel_name:
+        lines.append(f"— {cfg.channel_name}")
+        lines.append("")
     if hashtags:
         lines.append(" ".join(hashtags))
     lines.append("")
     lines.append("=== 태그 (쉼표로 구분) ===")
-    lines.append(", ".join(keywords))
+    tags = list(brand) + [k for k in keywords if k not in brand]
+    lines.append(", ".join(tags))
+    if shorts:
+        lines.append("")
+        lines.append("=== 숏츠 ===")
+        for i, sh in enumerate(shorts, 1):
+            lines.append(f"{i}. {_fmt_ts(sh.get('start', 0))}~{_fmt_ts(sh.get('end', 0))} ({sh.get('duration', 0):.0f}초) · {sh.get('hook', '')}")
 
     text = "\n".join(lines)
+    desc_lines = ([summary, ""] if summary else []) + ([ "⏱️ 타임스탬프"] + [f"{_fmt_ts(ts)} {t}" for ts, t in chapters] + [""] if chapters else []) \
+        + ([f"— {cfg.channel_name}", ""] if cfg.channel_name else []) + [" ".join(hashtags)]
     return text, {
         "titles": titles,
-        "chapters": chapters,
+        "chapters": [[ts, t] for ts, t in chapters],
         "hashtags": hashtags,
         "keywords": keywords,
+        "tags": tags,
+        "description": "\n".join(desc_lines).strip(),
+        "shorts": shorts or [],
     }
 
 
-def write_metadata(captions: List[Caption], out_path: Path, cfg: MetadataConfig):
+def write_metadata(captions: List[Caption], out_path: Path, cfg: MetadataConfig, *, hooks: Optional[List[str]] = None,
+                   shorts: Optional[List[dict]] = None):
     """메타데이터를 텍스트 파일로 저장하고 (텍스트, 구조)를 반환한다."""
-    text, data = generate_metadata(captions, cfg)
+    text, data = generate_metadata(captions, cfg, hooks=hooks, shorts=shorts)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(text, encoding="utf-8")
     return text, data

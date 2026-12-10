@@ -1,0 +1,19 @@
+{
+ "_license_note": "Epidemic Sound 음원은 다운로드 1회 = 영상 1편 사용. 새 영상마다 download_sound_effect 를 다시 호출해 사용 기록을 남길 것. mp3 는 깃에 올리지 않는다.",
+ "bright_xylophone_happy": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:84ff1b47-fe01-46ba-9142-8b79917e6236",
+  "title": "Musical, Loop, Xylophone, Strings, Melody, Happy",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "밝은 · 제품 소개·브이로그 (22초 루프)"
+ },
+ "calm_bossanova_piano": {
+  "provider": "epidemic_sound",
+  "id": "epidemic_sound:cbc87c49-0ee7-44cd-954f-a8820044ec9e",
+  "title": "Musical, Loop, Jazz, Bossanova, Piano",
+  "via": "Higgsfield MCP download_sound_effect",
+  "downloaded": "2026-12-10",
+  "note": "잔잔한 · 설명·인터뷰 (50초 루프)"
+ }
+}

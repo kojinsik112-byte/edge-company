@@ -53,6 +53,7 @@ class SubStyle:
     spacing: float = 0.0         # 자간 (글자 크기 대비)
     strip_punct: bool = True     # 마침표·쉼표 숨기기 (캡컷식 깔끔한 자막)
     preview_bg: str = "#2B3440"  # 미리보기 카드 배경
+    anim: str = "pop"            # 단어 애니메이션 pop(팝업)/bounce(바운스)/typing(타이핑)/sweep(하이라이트 스윕)/none
 
 
 STYLES: Dict[str, SubStyle] = {
@@ -69,6 +70,7 @@ STYLES: Dict[str, SubStyle] = {
             keyword="#FFE14D",
             outline=0.11,
             shadow=0.05,
+            anim="pop",
         ),
         SubStyle(
             key="clean",
@@ -86,6 +88,7 @@ STYLES: Dict[str, SubStyle] = {
             keyword="#8FE3FF",
             pop_in=False,
             fade_ms=120,
+            anim="none",
         ),
         SubStyle(
             key="box",
@@ -101,6 +104,7 @@ STYLES: Dict[str, SubStyle] = {
             outline=0.28,           # 박스 모드에선 외곽선 = 박스 여백
             active="#5CF2C2",
             keyword="#5CF2C2",
+            anim="typing",
         ),
         SubStyle(
             key="variety",
@@ -121,6 +125,7 @@ STYLES: Dict[str, SubStyle] = {
             active="#FFFFFF",
             active_scale=118,
             keyword="#FF6B3D",
+            anim="bounce",
         ),
         SubStyle(
             key="neon",
@@ -135,6 +140,7 @@ STYLES: Dict[str, SubStyle] = {
             active_scale=110,
             keyword="#FF5CF0",
             preview_bg="#0E1726",
+            anim="sweep",
         ),
         SubStyle(
             key="edge",
@@ -150,7 +156,9 @@ STYLES: Dict[str, SubStyle] = {
             box_alpha=0x10,
             outline=0.30,
             active="#FFA43B",
+            active_scale=108,
             keyword="#FFA43B",
+            anim="pop",
         ),
         SubStyle(
             key="cinema",
@@ -169,11 +177,22 @@ STYLES: Dict[str, SubStyle] = {
             pop_in=False,
             fade_ms=300,
             pos=0.07,
+            anim="none",
         ),
     ]
 }
 
 DEFAULT_STYLE = "pop"
+ANIMS = {
+    "auto": "프리셋 기본",
+    "pop": "팝업 — 말하는 단어가 톡 커져요",
+    "bounce": "바운스 — 커졌다 돌아와요",
+    "typing": "타이핑 — 말하는 순서대로 나타나요",
+    "sweep": "스윕 — 말한 단어가 차례로 물들어요",
+    "none": "없음 — 문장만 또렷하게",
+}
+MAX_LINE_CHARS = 14   # 한 줄 최대 글자 수 (스펙)
+MAX_LINES = 2         # 한 화면 최대 줄 수 (스펙)
 
 
 def get_style(key: Optional[str]) -> SubStyle:
@@ -258,6 +277,9 @@ def _esc(text: str) -> str:
 _PUNCT_TAIL = re.compile(r"[.,…·]+$")
 _SENT_END = re.compile(r"[.?!…]$")
 _NUMERIC = re.compile(r"\d")
+_PRICE_WORD = re.compile(r"(원|억|만원|천원|할인|무료|공짜|특가|세일|혜택|가격)$|^(가격|무료|할인|특가)")
+_EMOTION = re.compile(r"^(진짜|완전|대박|미쳤|엄청|놀라|감동|행복|좋아|최고|신기|소름|역대급|강력|핵심|중요|꼭|반드시|확실)")
+_NEGATIVE = re.compile(r"^(안\s?돼|절대|주의|위험|금지|문제|실패|조심|경고|하지\s?마|불량|고장|사고|손해|후회|망)")
 
 EMPHASIS = {
     "color": "포인트색",
@@ -295,6 +317,60 @@ def wrap_balanced(text: str, max_line: int) -> str:
             cur.append(tk)
     lines.append(" ".join(cur))
     return "\n".join(lines)
+
+
+# 줄 머리에 혼자 오면 어색한 의존명사·보조 어절 — 앞 줄에 붙인다 (조사·의존명사에서 끊기지 않게)
+_DEP_TOKENS = {"게", "거", "건", "걸", "것", "수", "중", "등", "때", "뿐", "및", "데", "지", "줄", "척", "만", "도", "는", "은", "이", "가", "를", "을", "에", "의", "와", "과", "로"}
+# 줄 끝에 혼자 남으면 어색한 어절(부정 부사·관형사·수관형사) — 다음 줄로 내린다
+_LEAD_TOKENS = {"안", "못", "잘", "더", "덜", "그", "이", "저", "한", "두", "세", "네", "몇", "새", "헌", "온", "각", "매", "약", "총"}
+
+
+def wrap_ko(text: str, max_line: int = MAX_LINE_CHARS) -> List[str]:
+    """한 문장을 어절(띄어쓰기) 경계에서만 끊어 줄 길이가 고른 줄들로 나눈다.
+
+    · 한 줄 max_line 자 이내(공백 포함) · 조사·의존명사 어절이 줄 머리에 오지 않게 · 줄 길이를 고르게.
+    어절 하나가 max_line 보다 길면 그 어절은 혼자 한 줄.
+    """
+    toks = " ".join(text.split()).split()
+    if not toks:
+        return []
+    flat = " ".join(toks)
+    if len(flat) <= max_line or len(toks) == 1:
+        return [flat]
+    n_lines = max(1, -(-len(flat) // max_line))
+    best: Optional[List[str]] = None
+    # 줄 수를 늘려 가며 '모든 줄이 max_line 이내'가 되는 가장 고른 분할을 찾는다
+    for n in range(n_lines, len(toks) + 1):
+        target = len(flat) / n
+        lines: List[List[str]] = []
+        cur: List[str] = []
+        for tk in toks:
+            cand = " ".join(cur + [tk])
+            if cur and len(cand) > max_line:
+                lines.append(cur); cur = [tk]
+            elif cur and len(cand) > target + 1 and len(lines) < n - 1:
+                lines.append(cur); cur = [tk]
+            else:
+                cur.append(tk)
+        if cur:
+            lines.append(cur)
+        # 조사·의존명사가 줄 머리에 왔으면 앞 줄 끝으로 올린다 (앞 줄이 넘치지 않을 때만)
+        for i in range(1, len(lines)):
+            if lines[i] and _PUNCT_TAIL.sub("", lines[i][0]) in _DEP_TOKENS and lines[i - 1]:
+                if len(" ".join(lines[i - 1] + [lines[i][0]])) <= max_line:
+                    lines[i - 1].append(lines[i].pop(0))
+        # '안/못/그/한' 같은 어절이 줄 끝에 남았으면 다음 줄 머리로 내린다 (뒷말과 붙어야 뜻이 산다)
+        for i in range(len(lines) - 1):
+            if len(lines[i]) > 1 and lines[i][-1] in _LEAD_TOKENS and lines[i + 1]:
+                if len(" ".join([lines[i][-1]] + lines[i + 1])) <= max_line:
+                    lines[i + 1].insert(0, lines[i].pop())
+        lines = [ln for ln in lines if ln]
+        if all(len(" ".join(ln)) <= max_line for ln in lines):
+            best = [" ".join(ln) for ln in lines]
+            break
+    if best is None:
+        best = [" ".join(ln) for ln in lines]
+    return best
 
 
 def line_breaks_of(text: str) -> Set[int]:
@@ -350,15 +426,24 @@ def auto_emphasis(captions: List[Caption], keywords: Optional[Set[str]] = None) 
     """
     kw = {k.strip() for k in (keywords or set()) if len(k.strip()) >= 2}
     for cap in captions:
-        if cap.emph is not None:
+        if cap.emph:
             continue
-        emph: Dict[int, str] = {}
-        for i, tok in enumerate(tokens_of(cap.text)):
+        toks = tokens_of(cap.text)
+        # 우선순위: 빨강(부정·경고) > 숫자 > 가격말 > 제품명·핵심어 > 감정어(크게). 문장당 최대 2개.
+        scored: List[tuple] = []
+        for i, tok in enumerate(toks):
             bare = _PUNCT_TAIL.sub("", tok)
-            if _NUMERIC.search(bare) or any(k in bare for k in kw):
-                emph[i] = "color"
-            if len(emph) >= 2:
-                break
+            if _NEGATIVE.search(bare):
+                scored.append((0, i, "red"))
+            elif _NUMERIC.search(bare):
+                scored.append((1, i, "color"))
+            elif _PRICE_WORD.search(bare):
+                scored.append((2, i, "color"))
+            elif any(k in bare for k in kw):
+                scored.append((3, i, "color"))
+            elif _EMOTION.search(bare):
+                scored.append((4, i, "big"))
+        emph: Dict[int, str] = {i: kind for _, i, kind in sorted(scored)[:2]}
         cap.emph = emph
 
 
@@ -374,14 +459,14 @@ class Phrase:
     scale: float = 1.0   # 아주 긴 문장은 한 화면에 담으려고 글자를 살짝 줄임
 
 
-def make_phrases(captions: List[Caption], max_chars: int, max_lines: int = 3) -> List[Phrase]:
-    """자막을 화면에 띄울 단위로 만든다 — 방송 자막식: 한 자막(=한 문장)은 끝날 때까지 한 화면.
+def make_phrases(captions: List[Caption], max_chars: int, max_lines: int = MAX_LINES) -> List[Phrase]:
+    """자막을 화면에 띄울 단위로 만든다 — 한 줄 max_chars(≤14)자, 한 화면 max_lines(2)줄.
 
-    - 사람이 줄바꿈(Enter)을 넣은 자막 → 그 모양 그대로
-    - 긴 자막 → 문장 중간에서 다음 화면으로 넘기지 않고 '보기 좋은 여러 줄'로 줄바꿈
-    - 정말 길어서 max_lines 를 넘으면 그때만 줄 단위로 화면을 나눈다
+    - 사람이 줄바꿈(Enter)을 넣은 자막 → 그 모양 그대로 (줄이 길어도 사람 뜻을 존중)
+    - 그 밖엔 wrap_ko: 어절 경계·조사 보호·고른 줄 길이
+    - 2줄을 넘으면 글자를 줄이지 않고 줄 단위로 다음 화면으로 넘긴다 (단어 타이밍 그대로)
     """
-    line_len = max_chars + 4
+    line_len = min(max_chars, MAX_LINE_CHARS)
     phrases: List[Phrase] = []
     for cap in captions:
         words = words_for(cap)
@@ -390,14 +475,8 @@ def make_phrases(captions: List[Caption], max_chars: int, max_lines: int = 3) ->
         emph = dict(cap.emph or {})
         text = cap.text.strip()
         shrink = 1.0
-        if "\n" not in text and len(" ".join(text.split())) > line_len:
-            text = wrap_balanced(text, line_len)
-            # 그래도 max_lines 를 넘으면 화면을 나누지 말고 글자를 줄여(최대 75%) 한 화면에
-            for sc in (0.88, 0.8, 0.75):
-                if text.count("\n") + 1 <= max_lines:
-                    break
-                shrink = sc
-                text = wrap_balanced(cap.text, int(line_len / sc))
+        if "\n" not in text:
+            text = "\n".join(wrap_ko(text, line_len))
         lines = [ln.split() for ln in text.split("\n") if ln.strip()]
         # 줄 → 단어 번호 범위
         groups: List[List[int]] = []
@@ -438,6 +517,7 @@ class Layout:
     align: str = "center"     # left / center / right
     scale: int = 100          # 글자 크기 (%)
     offset: float = 0.0       # 위아래 미세조정 (화면 높이 %, +면 위로)
+    anim: str = "auto"        # 단어 애니메이션 (auto = 프리셋 기본)
 
     @classmethod
     def from_dict(cls, d: Optional[dict]) -> "Layout":
@@ -447,6 +527,7 @@ class Layout:
             align=d.get("align") if d.get("align") in ALIGNS else "center",
             scale=int(d.get("scale") or 100),
             offset=float(d.get("offset") or 0.0),
+            anim=d.get("anim") if d.get("anim") in ANIMS else "auto",
         )
 
 
@@ -457,8 +538,13 @@ def _render_text(
     *,
     mode: str = "main",  # main / glow / marker
     outline: float = 0.0,
+    anim: str = "pop",
 ) -> str:
-    """구절 → ASS 텍스트. 지금 말하는 단어·강조 단어에 태그를 붙인다."""
+    """구절 → ASS 텍스트. 지금 말하는 단어·강조 단어에 태그를 붙인다.
+
+    anim: pop(말하는 단어 톡 커짐) / bounce(커졌다 돌아옴) / typing(아직 안 말한 단어는 숨김)
+          / sweep(말한 단어들이 차례로 물듦) / none(단어 애니메이션 없음)
+    """
     base = _c(st.text)
     accent = st.keyword or MARKER_COLOR
     parts: List[str] = []
@@ -468,17 +554,24 @@ def _render_text(
             text = _PUNCT_TAIL.sub("", text) or text
         text = _esc(text)
         kind = ph.emph.get(i)
-        is_active = active is not None and i == active and bool(st.active)
+        is_active = active is not None and i == active and bool(st.active) and anim != "none"
+        swept = anim == "sweep" and active is not None and i < active and bool(st.active)
+        hidden = anim == "typing" and active is not None and i > active
 
         # 크기 태그는 모든 레이어가 똑같이 써야 형광펜 박스와 글자가 정확히 겹친다.
         scale = 130 if kind == "big" else 100
         target = scale
-        if is_active and st.active_scale != 100:
+        if is_active and anim in ("pop", "bounce", "typing", "sweep") and st.active_scale != 100:
             target = int(scale * st.active_scale / 100)
         size_tag = f"\\fscx{scale}\\fscy{scale}"
         if target != scale:
-            size_tag += f"\\t(0,90,\\fscx{target}\\fscy{target})"
-        reset = "\\fscx100\\fscy100"
+            if anim == "bounce":
+                size_tag += f"\\t(0,70,\\fscx{target}\\fscy{target})\\t(70,170,\\fscx{scale}\\fscy{scale})"
+            else:
+                size_tag += f"\\t(0,90,\\fscx{target}\\fscy{target})"
+        if hidden:
+            size_tag += "\\alpha&HFF&"
+        reset = "\\fscx100\\fscy100" + ("\\alpha&H00&" if hidden else "")
 
         if mode == "glow":
             parts.append(f"{{{size_tag}}}{text}{{{reset}}}")
@@ -503,7 +596,7 @@ def _render_text(
             else:
                 color = "#111111"
                 extra, undo = "\\bord0\\shad0", f"\\bord{outline:.1f}\\shad{st.shadow:.2f}"
-        if is_active:
+        if is_active or swept:
             color = "#111111" if kind == "marker" and not st.box else st.active
         tags = size_tag + (f"\\c{_c(color)}" if color else "") + extra
         parts.append(f"{{{tags}}}{text}{{{reset}\\c{base}{undo}}}")
@@ -535,6 +628,14 @@ def build_ass(
     """자막 → 완성된 ASS 문서 문자열."""
     lay = layout or Layout()
     st = resolve_font(get_style(style_key))
+    anim = lay.anim if lay.anim in ANIMS and lay.anim != "auto" else st.anim
+    if anim != "none" and not st.active:
+        # 프리셋엔 말하는 단어 색이 없지만 애니메이션을 켰다 → 포인트색으로
+        st = replace(st, active=st.keyword or MARKER_COLOR)
+    if anim in ("pop", "bounce") and st.active_scale == 100:
+        st = replace(st, active_scale=108)  # 팝업·바운스는 크기 변화가 본체
+    if anim == "typing":
+        st = replace(st, pop_in=False)  # 줄 전체 알파 애니메이션과 단어 숨김이 겹치지 않게
     vertical = height > width
     fs = int(round((width * st.size_v) if vertical else (height * st.size)) * lay.scale / 100)
     max_chars = st.max_chars_v if vertical else st.max_chars
@@ -600,7 +701,7 @@ def build_ass(
     lines: List[str] = [header]
     # 한 줄 글자 수 = 화면 폭(여백 제외) ÷ 글자 크기 → 4:3·세로 영상에서도 글자가 화면 밖으로 안 넘침
     fit_chars = max(6, int(width * 0.86 / (fs * 1.0)))
-    for ph in make_phrases(caps, fit_chars - 4):
+    for ph in make_phrases(caps, min(max_chars, fit_chars), MAX_LINES):
         pos = ph.pos if ph.pos in POSITIONS else lay.pos
         align = ph.align if ph.align in ALIGNS else lay.align
         an = _an(pos, align)
@@ -611,7 +712,7 @@ def build_ass(
             "top": int(height * 0.08) if not vertical else int(height * 0.16),
         }[pos] - off
 
-        if st.active:
+        if st.active and anim != "none":
             segs = []
             for i, w in enumerate(ph.words):
                 s = ph.start if i == 0 else w.start
@@ -636,16 +737,16 @@ def build_ass(
                 lead += f"\\pos({x},{y})"
             if st.fade_ms and (first or last):
                 lead += f"\\fad({st.fade_ms if first else 0},{st.fade_ms if last else 0})"
-            body = _render_text(ph, st, active, outline=outline)
+            body = _render_text(ph, st, active, outline=outline, anim=anim)
             lines.append(f"Dialogue: 2,{_t(s)},{_t(e)},Main,,0,0,0,,{{{lead}}}{body}\n")
             if has_marker:
                 mlead = lead.replace("\\alpha&HFF&\\t(0,90,\\alpha&H00&)", "")
-                mbody = _render_text(ph, st, active, mode="marker")
+                mbody = _render_text(ph, st, active, mode="marker", anim=anim)
                 lines.append(
                     f"Dialogue: 1,{_t(s)},{_t(e)},Marker,,0,0,0,,{{{mlead}\\3a&HFF&}}{mbody}\n"
                 )
             if st.glow:
-                gbody = _render_text(ph, st, active, mode="glow")
+                gbody = _render_text(ph, st, active, mode="glow", anim=anim)
                 lines.append(
                     f"Dialogue: 0,{_t(s)},{_t(e)},Glow,,0,0,0,,{{{lead}\\blur{max(4, fs // 9)}}}{gbody}\n"
                 )

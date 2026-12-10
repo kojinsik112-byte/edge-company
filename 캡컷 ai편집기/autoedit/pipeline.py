@@ -14,13 +14,13 @@ import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Set
+from typing import Dict, List, Optional, Set
 
 from .audio import enhance_audio
 from .branding import apply_branding
 from .config import Config
 from .fillers import find_filler_ranges, remap_captions
-from .ffmpeg import ensure_ffmpeg, probe_dimensions, probe_duration, probe_fps
+from .ffmpeg import has_audio, ensure_ffmpeg, probe_dimensions, probe_duration, probe_fps
 from .metadata import write_metadata
 from .silence import cut_silence, render_cut
 from .subtitles import burn_subtitles
@@ -70,6 +70,10 @@ class PipelineResult:
     cut: Optional[dict] = None   # {"source", "keep", "total"} 컷 타임라인
     captions: Optional[List[Caption]] = None
     keywords: Set[str] = field(default_factory=set)
+    audio: dict = field(default_factory=dict)   # 사운드 리포트 {sfx, bgm, master, jumps}
+    thumbnails: List[Path] = field(default_factory=list)  # 썸네일 3안 (A/B/C)
+    shorts_info: List[dict] = field(default_factory=list)  # 숏츠별 구간·훅·이유
+    meta: dict = field(default_factory=dict)    # 제목 5안·설명·태그·챕터
 
 
 def _remove_fillers(
@@ -102,102 +106,141 @@ def _speech_only_cut(
     config: Config,
     extra_drop: Optional[set] = None,
 ) -> tuple[Path, List[Caption]]:
-    """말하는 단어만 남기는 과감한 컷.
+    """말하는 구간만 남기는 전문가 컷 (Phase 2).
 
-    제거 대상: ① 말 안 하는 구간(준비·응시·무음) ② 단어 사이의 뜸들임/멈춤
-    ③ 추임새("어/아/음") ④ 같은 말 반복(재촬영 NG) ⑤ AI가 판단한 비문·잡담·의미중복.
-    단어별 타임스탬프가 있으면 단어 단위로 잘라 문장 내부의 침묵까지 제거한다.
+    제거 대상: ① 말 안 하는 구간(준비·응시·무음) ② 단어 사이의 긴 뜸 ③ 추임새("어/아/음")
+    ④ 더듬("그 그러니까", "이거 이거") ⑤ 같은 말 반복(재촬영 NG) ⑥ 잡담(맞장구만 있는 문장)
+    ⑦ AI가 판단한 비문·잡담(extra_drop). 강도별 적용 범위는 cutpoints.PROFILES.
+    컷 지점은 오디오 에너지로 '말 끝 호흡'에 맞춰 보정하고(cutpoints.refine), 컷마다 2프레임
+    크로스페이드·J컷·펀치인을 넣어 잇는다(procut.render_cut_pro).
+    잘라낸 문장은 버리지 않고 last_dropped 에 (원본 시간·이유) 남겨 편집실에서 회색으로 보이고 복원된다.
     """
-    from .fillers import _shift, is_filler
+    from . import cutpoints as cp
+    from .fillers import is_filler
+    from .procut import remap_captions as _remap_pro, render_cut_pro
     from .redundancy import find_duplicate_indices
 
     total = probe_duration(video)
     sil = config.silence
+    prof = cp.profile(sil.level)
+    # 서버/CLI 가 수치를 직접 바꿨으면(옛 설정 호환) 프로필 위에 덮는다
+    if sil.speech_pad != 0.08:
+        prof = cp.CutProfile(**{**prof.__dict__, "pad": sil.speech_pad})
+    if sil.bridge_gap != cp.PROFILES[prof.key].bridge_gap:
+        prof = cp.CutProfile(**{**prof.__dict__, "bridge_gap": sil.bridge_gap})
 
-    dup = find_duplicate_indices(captions)
+    # ── 1) 문장 단위 판정: 무엇을 통째로 뺄지 ──
+    reasons: Dict[int, str] = {}
+    if prof.dup_sentences:
+        for i in find_duplicate_indices(captions):
+            reasons[i] = "반복"
+    for i, c in enumerate(captions):
+        if i in reasons:
+            continue
+        if prof.fillers and is_filler(c.text):
+            reasons[i] = "추임새"
+        elif prof.backchannel and cp.is_backchannel(c.text):
+            reasons[i] = "잡담"
     if extra_drop:
-        dup = dup | set(extra_drop)
-    kept = [
-        c
-        for i, c in enumerate(captions)
-        if i not in dup and not is_filler(c.text)
-    ]
+        for i in extra_drop:
+            reasons.setdefault(i, "AI 판단")
+    kept = [c for i, c in enumerate(captions) if i not in reasons]
     if not kept:
-        logger.warning("말하는 구간을 못 찾아 과감한 컷을 건너뜁니다.")
+        logger.warning("말하는 구간을 못 찾아 전문가 컷을 건너뜁니다.")
+        _speech_only_cut.last_keep = None
         return video, captions
 
-    pad = sil.speech_pad
-    # 단어 타임스탬프가 있으면 단어 단위로(문장 내부 침묵까지 컷), 없으면 문장 단위로.
+    # ── 2) 단어 단위: 추임새·더듬 단어는 구멍으로 ──
     raw: List[tuple[float, float]] = []
+    holes: List[tuple[float, float]] = []
+    all_words: List = []
     word_level = False
+    n_stutter = 0
     for c in kept:
         if c.words:
             word_level = True
-            for w in c.words:
-                if is_filler(w.text):
+            st = cp.stutter_indices(c.words, prof.stutter)
+            n_stutter += len(st)
+            for k, w in enumerate(c.words):
+                all_words.append(w)
+                if (prof.fillers and is_filler(w.text)) or k in st:
+                    holes.append((w.start, w.end))
                     continue
                 raw.append((w.start, w.end))
         else:
             raw.append((c.start, c.end))
 
+    pad = prof.pad
     padded = [(max(0.0, s - pad), min(total, e + pad)) for s, e in raw]
+    merged = merge_intervals(padded, gap=prof.bridge_gap)
+    # 추임새·더듬 단어가 이어진 구간 안에 남아 있으면 그 자리만 판다 (아주 짧은 구멍은 무시)
+    merged = cp.subtract(merged, [(s + 0.02, e - 0.02) for s, e in holes if e - s > 0.04])
     # 시작 직전·끝(마지막 말 뒤 손 흔들기·인사 같은 '말 없는 동작')은 살린다
-    if padded and sil.keep_head > 0:
-        first = min(s for s, _ in padded)
-        padded.append((max(0.0, first - sil.keep_head), first))
-    if padded and sil.keep_tail > 0:
-        last = max(e for _, e in padded)
-        padded.append((last, min(total, last + sil.keep_tail)))
-    keep_ranges = merge_intervals(padded, gap=sil.bridge_gap)
-    segments = [Segment(s, e) for s, e in keep_ranges if e - s >= sil.min_keep]
-    # 컷 타임라인(살리기)용: 원본 시간 기준 남긴 구간 기억
-    _speech_only_cut.last_keep = [(round(x.start, 3), round(x.end, 3)) for x in segments]
-    if not segments:
+    if merged and sil.keep_head > 0:
+        first = merged[0][0]
+        merged = merge_intervals(merged + [(max(0.0, first - sil.keep_head), first)], gap=0.01)
+    if merged and sil.keep_tail > 0:
+        last = merged[-1][1]
+        merged = merge_intervals(merged + [(last, min(total, last + sil.keep_tail))], gap=0.01)
+    merged = [(s, e) for s, e in merged if e - s >= prof.min_keep]
+    if not merged:
+        _speech_only_cut.last_keep = None
         return video, captions
 
-    removed_ranges = invert_intervals([(s.start, s.end) for s in segments], total)
-    kept_dur = sum(s.duration for s in segments)
-    n_takes = len(captions) - len(kept)
+    # ── 3) 컷 지점 보정: 말 끝 호흡·들숨·+80ms ──
+    env = None
+    if prof.breath:
+        try:
+            env = cp.Envelope.from_video(video)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("오디오 에너지 분석 실패 — 단어 경계로만 자릅니다: %s", exc)
+    ref = cp.refine(merged, env, prof, total)
+    segments = ref.keep
+    _speech_only_cut.last_keep = [(round(a, 3), round(b, 3)) for a, b in segments]
+    audit = cp.audit(segments, env, all_words, total)
+    _speech_only_cut.last_audit = audit
+
+    kept_dur = sum(b - a for a, b in segments)
     logger.info(
-        "과감한 컷(%s): %d구간 유지, 추임새/반복 %d개 제거, 총 %s",
-        "단어 단위" if word_level else "문장 단위",
-        len(segments),
-        n_takes,
-        fmt_duration(kept_dur),
+        "전문가 컷(%s·%s): %d구간 유지 · 문장 %d개 제외(반복/추임새/잡담) · 더듬 %d개 · 호흡 보정 끝 %d/시작 %d · 총 %s",
+        prof.label, "단어 단위" if word_level else "문장 단위", len(segments), len(reasons), n_stutter,
+        ref.moved_end, ref.moved_start, fmt_duration(kept_dur),
     )
+    if audit["breath_clips"] or audit["word_clips"]:
+        logger.warning("컷 검증: 숨/소리 중간 %d곳, 단어 여유 부족 %d곳", audit["breath_clips"], audit["word_clips"])
+
     out = work_dir / "speechcut.mp4"
-    render_cut(video, segments, out, config.output)
+    _, emap, rep = render_cut_pro(
+        video, segments, out, config.output,
+        fade_frames=prof.fade_frames, jcut=prof.jcut, jcut_min_gap=prof.jcut_min_gap, punch=prof.punch,
+    )
+    _speech_only_cut.last_pro = {
+        "level": prof.key, "fade_frames": prof.fade_frames, "jcut": prof.jcut, "jcut_min_gap": prof.jcut_min_gap,
+        "punch": prof.punch, "xfade": rep.xfade, "jcuts": rep.jcut, "punch_in": rep.punch_in, "hard": rep.hard,
+        "stutters": n_stutter, "moved_end": ref.moved_end, "moved_start": ref.moved_start,
+        "merged": ref.merged, "notes": ref.notes[:40],
+    }
+    for note in ref.notes[:12]:
+        logger.info("  컷 지점: %s", note)
 
-    from .transcribe import Word
+    # ── 4) 자막을 편집본 시간으로 (추임새·더듬 단어는 글자에서도 뺀다) ──
+    from .transcribe import captions_to_list
 
-    new_caps = []
+    clean_kept = []
     for c in kept:
-        words = None
         if c.words:
-            # 단어 타이밍도 새 타임라인으로 옮긴다 (움직이는 자막용). 추임새 단어는 뺀다.
-            words = [
-                Word(
-                    _shift(w.start, removed_ranges),
-                    _shift(w.end, removed_ranges),
-                    w.text,
-                    w.prob,
-                )
-                for w in c.words
-                if not is_filler(w.text)
-            ]
-            text = " ".join(w.text for w in words) or c.text
+            ws = [w for k, w in enumerate(c.words)
+                  if not (prof.fillers and is_filler(w.text)) and k not in cp.stutter_indices(c.words, prof.stutter)]
+            if not ws:
+                continue
+            clean_kept.append(Caption(c.start, c.end, " ".join(w.text for w in ws), ws,
+                                      emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom))
         else:
-            text = c.text
-        new_caps.append(
-            Caption(
-                start=_shift(c.start, removed_ranges),
-                end=_shift(c.end, removed_ranges),
-                text=text,
-                words=words or None,
-            )
-        )
+            clean_kept.append(c)
+    new_caps = _remap_pro(clean_kept, emap)
+    dropped = [{**d, "reason": reasons[i]} for i, d in enumerate(captions_to_list(captions)) if i in reasons]
+    _speech_only_cut.last_dropped = dropped
     return out, new_caps
-
 
 def _finish(
     clean: Path,
@@ -249,16 +292,22 @@ def _finish(
             result.steps.append(f"로고 {len(overlays)}개")
 
     if captions or overlays:
-        from .sfx import apply_sfx
+        from .sound import mix_sfx, plan_sfx
 
-        with_sfx = apply_sfx(
-            main, captions or [], work_dir / "sfx.mp4", work_dir,
-            volume=config.subtitle.sfx_volume, auto=config.subtitle.auto_sfx,
-            extra=sfx_cues(overlays),
-        )
-        if with_sfx != main:
-            main = with_sfx
-            result.steps.append("효과음")
+        cues = plan_sfx(captions or [], auto=config.subtitle.auto_sfx, extra=sfx_cues(overlays))
+        if cues:
+            logger.info("효과음 %d개 배치 (%s)", len(cues),
+                        ", ".join(f"{c.at:.1f}s {c.name}·{c.why}" for c in cues[:8]) + (" …" if len(cues) > 8 else ""))
+            with_sfx, info = mix_sfx(
+                main, cues, work_dir / "sfx.mp4", config.output, assets_dir,
+                level_db=config.subtitle.sfx_gain_db,
+            )
+            result.audio["sfx"] = info
+            if with_sfx != main:
+                main = with_sfx
+                result.steps.append(f"효과음 {len(cues)}개")
+        else:
+            logger.info("효과음: 넣을 자리 없음")
 
     # 숏츠 — 항상 '자막 안 구운' clean 영상에서 생성 (이중 자막 방지)
     if config.shorts.enabled:
@@ -274,6 +323,7 @@ def _finish(
             stem,
             keywords,
             overlays,
+            report=result.shorts_info,
         )
         if result.shorts:
             result.steps.append(f"숏츠 {len(result.shorts)}개")
@@ -303,6 +353,21 @@ def _finish(
         )
         result.steps.append("오프닝·엔딩 카드")
 
+    # 배경음악 — 말하는 구간에 맞춰 더킹 (sound.py). 브랜딩 단계의 구형 BGM 믹스는 쓰지 않는다.
+    if branding.enabled and branding.bgm and Path(branding.bgm).exists():
+        from dataclasses import replace as _rep
+
+        from .sound import mix_bgm
+
+        with_bgm, info = mix_bgm(
+            main, captions or [], Path(branding.bgm), work_dir / "bgm.mp4", work_dir, config.output,
+            level_db=branding.bgm_gain_db,
+        )
+        result.audio["bgm"] = info
+        main = with_bgm
+        branding = _rep(branding, bgm=None)
+        result.steps.append("배경음악 더킹")
+
     # 브랜딩
     final_out = output_dir / f"{stem}_edited.mp4"
     if branding.enabled:
@@ -320,6 +385,21 @@ def _finish(
     else:
         logger.info("[4/4] 브랜딩 건너뜀 (비활성화)")
         shutil.copy2(main, final_out)
+
+    # 음량 마감 — 통합 -16 LUFS / -1.5 dBTP (유튜브 기준). 측정값을 리포트에 남긴다.
+    if config.audio.master and has_audio(final_out):
+        from .sound import level_jumps, master
+
+        try:
+            mastered = work_dir / "master.mp4"
+            result.audio["master"] = master(final_out, mastered, config.output, lufs=config.audio.master_lufs)
+            shutil.move(str(mastered), str(final_out))
+            result.audio["jumps"] = level_jumps(final_out)
+            result.steps.append(f"음량 {config.audio.master_lufs:g} LUFS")
+            logger.info("음량 마감 결과: %s LUFS · %s dBTP · 볼륨 튐 %d건",
+                        result.audio["master"]["lufs"], result.audio["master"]["tp"], result.audio["jumps"]["jumps"])
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("음량 마감 건너뜀: %s", exc)
     result.final_video = final_out
 
 
@@ -404,14 +484,17 @@ def process(
                     logger.info("AI 스마트 편집 건너뜀(휴리스틱 사용): %s", exc)
 
             # 말하는 구간만 남기고 무음·준비·응시·추임새·반복·잡담 전부 컷
-            logger.info("[2/5] 과감한 컷 (무음/준비/응시/추임새/반복/잡담 제거)")
+            logger.info("[2/5] 전문가 컷 (무음·추임새·더듬·반복·잡담 정리, 호흡 지점 보정)")
             pre_cut = current
             _speech_only_cut.last_keep = None
+            _speech_only_cut.last_dropped = None
+            _speech_only_cut.last_audit = None
+            _speech_only_cut.last_pro = None
             current, captions = _speech_only_cut(
                 current, captions, work_dir, config, extra_drop=smart_drop
             )
             cut_keep = _speech_only_cut.last_keep if current != pre_cut else None
-            result.steps.append("과감한 컷")
+            result.steps.append("전문가 컷")
         elif config.silence.enabled:
             # ASR가 없을 때(또는 speech_only 끔)는 dB 기반 무음 컷
             logger.info("[2/5] 무음 구간 자동 컷 (dB 방식)")
@@ -446,10 +529,32 @@ def process(
             except SmartEditUnavailable as exc:
                 logger.info("AI 오타 교정 건너뜀: %s", exc)
         if captions and config.subtitle.auto_emph:
-            # 숫자·핵심 단어에 자동 강조 (옵션) → 편집 화면에서 사람이 켜고 끌 수 있게 미리 표시
+            # 자동 강조: API 키가 있으면 Claude가 문장당 핵심어 1~2개(숫자·가격·제품명=포인트색, 감정=크게, 경고=빨강),
+            # 없으면 같은 규칙의 휴리스틱. 편집실에서 단어마다 바꿀 수 있다.
             from .styles import auto_emphasis
 
-            auto_emphasis(captions, keywords)
+            done = False
+            if config.smart_edit.enabled:
+                from .smart_edit import SmartEditUnavailable
+
+                try:
+                    from .bgm import MOODS
+                    from .director import GENRES, ai_direct
+                    from .sfx import SFX_LIST
+
+                    caps2, _, _ = ai_direct(
+                        captions, GENRES["promo"], list(config.subtitle.vocab), config.smart_edit,
+                        {k: v[0] for k, v in SFX_LIST.items()}, {k: v[0] for k, v in MOODS.items()},
+                    )
+                    if len(caps2) == len(captions):
+                        for c, c2 in zip(captions, caps2):
+                            c.emph = dict(c2.emph or {})
+                        done = True
+                        result.steps.append("AI 강조")
+                except SmartEditUnavailable as exc:
+                    logger.info("AI 강조 건너뜀(규칙 사용): %s", exc)
+            if not done:
+                auto_emphasis(captions, keywords | set(config.subtitle.vocab))
         result.captions = captions
         result.keywords = keywords
 
@@ -485,7 +590,12 @@ def process(
         src_out = output_dir / f"{stem}_source.mp4"
         if cut_keep and pre_cut is not None:
             shutil.copy2(pre_cut, src_out)
-            result.cut = {"source": str(src_out), "keep": cut_keep, "total": probe_duration(src_out)}
+            result.cut = {
+                "source": str(src_out), "keep": cut_keep, "total": probe_duration(src_out),
+                "dropped": getattr(_speech_only_cut, "last_dropped", None) or [],
+                "audit": getattr(_speech_only_cut, "last_audit", None),
+                "pro": getattr(_speech_only_cut, "last_pro", None),
+            }
         else:
             shutil.copy2(current, src_out)
             total = probe_duration(src_out)
@@ -614,28 +724,46 @@ def render_final(
             result.srt = write_srt(
                 captions, output_dir / f"{stem}.srt", config.subtitle.max_line_chars
             )
-        title = None
-        if captions and config.metadata.enabled:
-            # 사람이 고친 자막 기준으로 제목·설명·해시태그를 다시 만든다
-            meta_out = output_dir / f"{stem}_업로드정보.txt"
-            _, meta = write_metadata(captions, meta_out, config.metadata)
-            result.metadata_file = meta_out
-            title = meta["titles"][0] if meta and meta.get("titles") else None
-        result.title = title
         _finish(
             clean_video, captions, stem, output_dir, work_dir, config, assets_dir,
             result, keywords, overlays,
         )
+        title = None
+        if captions and config.metadata.enabled:
+            # 사람이 고친 자막 기준으로 제목·설명·해시태그를 다시 만든다 (숏츠 훅 문장을 제목 후보에)
+            logger.info("업로드 정보 (제목 5안·설명·태그·챕터)")
+            meta_out = output_dir / f"{stem}_업로드정보.txt"
+            hooks = [sh.get("hook", "") for sh in result.shorts_info if sh.get("hook")]
+            _, meta = write_metadata(captions, meta_out, config.metadata, hooks=hooks, shorts=result.shorts_info)
+            result.metadata_file = meta_out
+            result.meta = meta
+            # 편집실이 프로젝트를 다시 열 때도 제목 5안·숏츠 정보를 보여주도록 JSON 으로도 남긴다
+            import json as _json
+
+            (output_dir / f"{stem}_업로드정보.json").write_text(
+                _json.dumps({"upload": meta, "shorts_info": result.shorts_info}, ensure_ascii=False, indent=1), encoding="utf-8")
+            title = meta["titles"][0] if meta and meta.get("titles") else None
+        result.title = title
         if config.thumbnail.enabled:
-            logger.info("[5/5] 썸네일 생성")
-            thumb_out = output_dir / f"{stem}_썸네일.png"
+            logger.info("썸네일 3안 (표정·선명도 기준 프레임 + 훅 문구)")
             try:
-                make_thumbnail(
-                    clean_video, thumb_out, work_dir, captions, config.thumbnail,
-                    probe_duration(clean_video), title=title,
+                from .styles import fonts_dir
+                from .thumbs import make_thumbnails, plan_specs
+
+                specs = plan_specs(
+                    clean_video, captions or [], probe_duration(clean_video), title=title,
+                    vocab=list(config.subtitle.vocab or []), count=max(1, config.thumbnail.count),
+                    chip=config.thumbnail.chip, accent=config.thumbnail.accent,
                 )
-                result.thumbnail = thumb_out
-                result.steps.append("썸네일")
+                result.thumbnails = make_thumbnails(clean_video, specs, output_dir, work_dir, fonts_dir(), stem)
+                if result.thumbnails:
+                    # 대표 썸네일(_썸네일.png) = A안 — 프로젝트 카드·예전 경로 호환
+                    import shutil
+
+                    thumb_out = output_dir / f"{stem}_썸네일.png"
+                    shutil.copyfile(result.thumbnails[0], thumb_out)
+                    result.thumbnail = thumb_out
+                    result.steps.append(f"썸네일 {len(result.thumbnails)}안")
             except Exception as exc:  # noqa: BLE001
                 logger.warning("썸네일 생성 건너뜀: %s", exc)
         return result
