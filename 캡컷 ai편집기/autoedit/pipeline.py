@@ -14,7 +14,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional, Set
+from typing import Dict, List, Optional, Set
 
 from .audio import enhance_audio
 from .branding import apply_branding
@@ -102,102 +102,141 @@ def _speech_only_cut(
     config: Config,
     extra_drop: Optional[set] = None,
 ) -> tuple[Path, List[Caption]]:
-    """말하는 단어만 남기는 과감한 컷.
+    """말하는 구간만 남기는 전문가 컷 (Phase 2).
 
-    제거 대상: ① 말 안 하는 구간(준비·응시·무음) ② 단어 사이의 뜸들임/멈춤
-    ③ 추임새("어/아/음") ④ 같은 말 반복(재촬영 NG) ⑤ AI가 판단한 비문·잡담·의미중복.
-    단어별 타임스탬프가 있으면 단어 단위로 잘라 문장 내부의 침묵까지 제거한다.
+    제거 대상: ① 말 안 하는 구간(준비·응시·무음) ② 단어 사이의 긴 뜸 ③ 추임새("어/아/음")
+    ④ 더듬("그 그러니까", "이거 이거") ⑤ 같은 말 반복(재촬영 NG) ⑥ 잡담(맞장구만 있는 문장)
+    ⑦ AI가 판단한 비문·잡담(extra_drop). 강도별 적용 범위는 cutpoints.PROFILES.
+    컷 지점은 오디오 에너지로 '말 끝 호흡'에 맞춰 보정하고(cutpoints.refine), 컷마다 2프레임
+    크로스페이드·J컷·펀치인을 넣어 잇는다(procut.render_cut_pro).
+    잘라낸 문장은 버리지 않고 last_dropped 에 (원본 시간·이유) 남겨 편집실에서 회색으로 보이고 복원된다.
     """
-    from .fillers import _shift, is_filler
+    from . import cutpoints as cp
+    from .fillers import is_filler
+    from .procut import remap_captions as _remap_pro, render_cut_pro
     from .redundancy import find_duplicate_indices
 
     total = probe_duration(video)
     sil = config.silence
+    prof = cp.profile(sil.level)
+    # 서버/CLI 가 수치를 직접 바꿨으면(옛 설정 호환) 프로필 위에 덮는다
+    if sil.speech_pad != 0.08:
+        prof = cp.CutProfile(**{**prof.__dict__, "pad": sil.speech_pad})
+    if sil.bridge_gap != cp.PROFILES[prof.key].bridge_gap:
+        prof = cp.CutProfile(**{**prof.__dict__, "bridge_gap": sil.bridge_gap})
 
-    dup = find_duplicate_indices(captions)
+    # ── 1) 문장 단위 판정: 무엇을 통째로 뺄지 ──
+    reasons: Dict[int, str] = {}
+    if prof.dup_sentences:
+        for i in find_duplicate_indices(captions):
+            reasons[i] = "반복"
+    for i, c in enumerate(captions):
+        if i in reasons:
+            continue
+        if prof.fillers and is_filler(c.text):
+            reasons[i] = "추임새"
+        elif prof.backchannel and cp.is_backchannel(c.text):
+            reasons[i] = "잡담"
     if extra_drop:
-        dup = dup | set(extra_drop)
-    kept = [
-        c
-        for i, c in enumerate(captions)
-        if i not in dup and not is_filler(c.text)
-    ]
+        for i in extra_drop:
+            reasons.setdefault(i, "AI 판단")
+    kept = [c for i, c in enumerate(captions) if i not in reasons]
     if not kept:
-        logger.warning("말하는 구간을 못 찾아 과감한 컷을 건너뜁니다.")
+        logger.warning("말하는 구간을 못 찾아 전문가 컷을 건너뜁니다.")
+        _speech_only_cut.last_keep = None
         return video, captions
 
-    pad = sil.speech_pad
-    # 단어 타임스탬프가 있으면 단어 단위로(문장 내부 침묵까지 컷), 없으면 문장 단위로.
+    # ── 2) 단어 단위: 추임새·더듬 단어는 구멍으로 ──
     raw: List[tuple[float, float]] = []
+    holes: List[tuple[float, float]] = []
+    all_words: List = []
     word_level = False
+    n_stutter = 0
     for c in kept:
         if c.words:
             word_level = True
-            for w in c.words:
-                if is_filler(w.text):
+            st = cp.stutter_indices(c.words, prof.stutter)
+            n_stutter += len(st)
+            for k, w in enumerate(c.words):
+                all_words.append(w)
+                if (prof.fillers and is_filler(w.text)) or k in st:
+                    holes.append((w.start, w.end))
                     continue
                 raw.append((w.start, w.end))
         else:
             raw.append((c.start, c.end))
 
+    pad = prof.pad
     padded = [(max(0.0, s - pad), min(total, e + pad)) for s, e in raw]
+    merged = merge_intervals(padded, gap=prof.bridge_gap)
+    # 추임새·더듬 단어가 이어진 구간 안에 남아 있으면 그 자리만 판다 (아주 짧은 구멍은 무시)
+    merged = cp.subtract(merged, [(s + 0.02, e - 0.02) for s, e in holes if e - s > 0.04])
     # 시작 직전·끝(마지막 말 뒤 손 흔들기·인사 같은 '말 없는 동작')은 살린다
-    if padded and sil.keep_head > 0:
-        first = min(s for s, _ in padded)
-        padded.append((max(0.0, first - sil.keep_head), first))
-    if padded and sil.keep_tail > 0:
-        last = max(e for _, e in padded)
-        padded.append((last, min(total, last + sil.keep_tail)))
-    keep_ranges = merge_intervals(padded, gap=sil.bridge_gap)
-    segments = [Segment(s, e) for s, e in keep_ranges if e - s >= sil.min_keep]
-    # 컷 타임라인(살리기)용: 원본 시간 기준 남긴 구간 기억
-    _speech_only_cut.last_keep = [(round(x.start, 3), round(x.end, 3)) for x in segments]
-    if not segments:
+    if merged and sil.keep_head > 0:
+        first = merged[0][0]
+        merged = merge_intervals(merged + [(max(0.0, first - sil.keep_head), first)], gap=0.01)
+    if merged and sil.keep_tail > 0:
+        last = merged[-1][1]
+        merged = merge_intervals(merged + [(last, min(total, last + sil.keep_tail))], gap=0.01)
+    merged = [(s, e) for s, e in merged if e - s >= prof.min_keep]
+    if not merged:
+        _speech_only_cut.last_keep = None
         return video, captions
 
-    removed_ranges = invert_intervals([(s.start, s.end) for s in segments], total)
-    kept_dur = sum(s.duration for s in segments)
-    n_takes = len(captions) - len(kept)
+    # ── 3) 컷 지점 보정: 말 끝 호흡·들숨·+80ms ──
+    env = None
+    if prof.breath:
+        try:
+            env = cp.Envelope.from_video(video)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("오디오 에너지 분석 실패 — 단어 경계로만 자릅니다: %s", exc)
+    ref = cp.refine(merged, env, prof, total)
+    segments = ref.keep
+    _speech_only_cut.last_keep = [(round(a, 3), round(b, 3)) for a, b in segments]
+    audit = cp.audit(segments, env, all_words, total)
+    _speech_only_cut.last_audit = audit
+
+    kept_dur = sum(b - a for a, b in segments)
     logger.info(
-        "과감한 컷(%s): %d구간 유지, 추임새/반복 %d개 제거, 총 %s",
-        "단어 단위" if word_level else "문장 단위",
-        len(segments),
-        n_takes,
-        fmt_duration(kept_dur),
+        "전문가 컷(%s·%s): %d구간 유지 · 문장 %d개 제외(반복/추임새/잡담) · 더듬 %d개 · 호흡 보정 끝 %d/시작 %d · 총 %s",
+        prof.label, "단어 단위" if word_level else "문장 단위", len(segments), len(reasons), n_stutter,
+        ref.moved_end, ref.moved_start, fmt_duration(kept_dur),
     )
+    if audit["breath_clips"] or audit["word_clips"]:
+        logger.warning("컷 검증: 숨/소리 중간 %d곳, 단어 여유 부족 %d곳", audit["breath_clips"], audit["word_clips"])
+
     out = work_dir / "speechcut.mp4"
-    render_cut(video, segments, out, config.output)
+    _, emap, rep = render_cut_pro(
+        video, segments, out, config.output,
+        fade_frames=prof.fade_frames, jcut=prof.jcut, jcut_min_gap=prof.jcut_min_gap, punch=prof.punch,
+    )
+    _speech_only_cut.last_pro = {
+        "level": prof.key, "fade_frames": prof.fade_frames, "jcut": prof.jcut, "jcut_min_gap": prof.jcut_min_gap,
+        "punch": prof.punch, "xfade": rep.xfade, "jcuts": rep.jcut, "punch_in": rep.punch_in, "hard": rep.hard,
+        "stutters": n_stutter, "moved_end": ref.moved_end, "moved_start": ref.moved_start,
+        "merged": ref.merged, "notes": ref.notes[:40],
+    }
+    for note in ref.notes[:12]:
+        logger.info("  컷 지점: %s", note)
 
-    from .transcribe import Word
+    # ── 4) 자막을 편집본 시간으로 (추임새·더듬 단어는 글자에서도 뺀다) ──
+    from .transcribe import captions_to_list
 
-    new_caps = []
+    clean_kept = []
     for c in kept:
-        words = None
         if c.words:
-            # 단어 타이밍도 새 타임라인으로 옮긴다 (움직이는 자막용). 추임새 단어는 뺀다.
-            words = [
-                Word(
-                    _shift(w.start, removed_ranges),
-                    _shift(w.end, removed_ranges),
-                    w.text,
-                    w.prob,
-                )
-                for w in c.words
-                if not is_filler(w.text)
-            ]
-            text = " ".join(w.text for w in words) or c.text
+            ws = [w for k, w in enumerate(c.words)
+                  if not (prof.fillers and is_filler(w.text)) and k not in cp.stutter_indices(c.words, prof.stutter)]
+            if not ws:
+                continue
+            clean_kept.append(Caption(c.start, c.end, " ".join(w.text for w in ws), ws,
+                                      emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom))
         else:
-            text = c.text
-        new_caps.append(
-            Caption(
-                start=_shift(c.start, removed_ranges),
-                end=_shift(c.end, removed_ranges),
-                text=text,
-                words=words or None,
-            )
-        )
+            clean_kept.append(c)
+    new_caps = _remap_pro(clean_kept, emap)
+    dropped = [{**d, "reason": reasons[i]} for i, d in enumerate(captions_to_list(captions)) if i in reasons]
+    _speech_only_cut.last_dropped = dropped
     return out, new_caps
-
 
 def _finish(
     clean: Path,
@@ -404,14 +443,17 @@ def process(
                     logger.info("AI 스마트 편집 건너뜀(휴리스틱 사용): %s", exc)
 
             # 말하는 구간만 남기고 무음·준비·응시·추임새·반복·잡담 전부 컷
-            logger.info("[2/5] 과감한 컷 (무음/준비/응시/추임새/반복/잡담 제거)")
+            logger.info("[2/5] 전문가 컷 (무음·추임새·더듬·반복·잡담 정리, 호흡 지점 보정)")
             pre_cut = current
             _speech_only_cut.last_keep = None
+            _speech_only_cut.last_dropped = None
+            _speech_only_cut.last_audit = None
+            _speech_only_cut.last_pro = None
             current, captions = _speech_only_cut(
                 current, captions, work_dir, config, extra_drop=smart_drop
             )
             cut_keep = _speech_only_cut.last_keep if current != pre_cut else None
-            result.steps.append("과감한 컷")
+            result.steps.append("전문가 컷")
         elif config.silence.enabled:
             # ASR가 없을 때(또는 speech_only 끔)는 dB 기반 무음 컷
             logger.info("[2/5] 무음 구간 자동 컷 (dB 방식)")
@@ -485,7 +527,12 @@ def process(
         src_out = output_dir / f"{stem}_source.mp4"
         if cut_keep and pre_cut is not None:
             shutil.copy2(pre_cut, src_out)
-            result.cut = {"source": str(src_out), "keep": cut_keep, "total": probe_duration(src_out)}
+            result.cut = {
+                "source": str(src_out), "keep": cut_keep, "total": probe_duration(src_out),
+                "dropped": getattr(_speech_only_cut, "last_dropped", None) or [],
+                "audit": getattr(_speech_only_cut, "last_audit", None),
+                "pro": getattr(_speech_only_cut, "last_pro", None),
+            }
         else:
             shutil.copy2(current, src_out)
             total = probe_duration(src_out)

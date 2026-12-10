@@ -320,7 +320,7 @@ def _recut(job: st.Job, new_keep_raw: List, captions: Optional[List], overlays: 
     ovs = overlays if overlays is not None else (job.overlays or [])
     cfg = st.build_config(st.load_settings())
     tmp = job.out_dir / f"{job.name}_clean_new.mp4"
-    tl.recut(Path(job.cut["source"]), new_keep, tmp, cfg.output)
+    tl.recut(Path(job.cut["source"]), new_keep, tmp, cfg.output, pro=job.cut.get("pro"))
     # 미리보기가 clean 파일을 아직 읽고 있으면(Windows 공유 잠금) 잠깐 기다렸다 바꾼다.
     # 미디어 응답은 한 번에 최대 8MB 만 내주므로 잠금은 금방 풀린다.
     target = job.out_dir / f"{job.name}_clean.mp4"
@@ -337,13 +337,29 @@ def _recut(job: st.Job, new_keep_raw: List, captions: Optional[List], overlays: 
     restored = tl.restored_ranges(old_keep, new_keep)
     added: List = []
     if restored:
-        import tempfile
+        # ① 엔진이 잘라냈던 문장(원본 시간·글자 보관)이 살아나면 받아쓰기 없이 그대로 되돌린다
+        dropped = list(job.cut.get("dropped") or [])
+        reuse: List = []
+        for d in dropped:
+            mid = (float(d["start"]) + float(d["end"])) / 2
+            if any(a - 0.05 <= mid <= b + 0.05 for a, b in restored):
+                reuse.append(d)
+        if reuse:
+            # dropped 목록은 그대로 둔다 — 다시 끄면 또 회색으로 돌아와야 하니까 (앱이 자막과 겹치는 건 '살아남'으로 본다)
+            src_caps = captions_from_json([{k: v for k, v in d.items() if k != "reason"} for d in reuse])
+            added += tl.remap_captions(src_caps, [(0.0, total)], new_keep)
+        # ② 그 밖의 살린 구간(사람이 타임라인에서 되살린 곳)은 받아쓴다
+        covered = [(float(d["start"]), float(d["end"])) for d in reuse]
+        to_asr = [(a, b) for a, b in restored
+                  if not any(x - 0.1 <= a and b <= y + 0.1 for x, y in covered)]
+        if to_asr:
+            import tempfile
 
-        sub = cfg.subtitle
-        sub.vocab = list(sub.vocab) + [job.name]
-        wd = Path(tempfile.mkdtemp(prefix="restored_"))
-        added = tl.transcribe_restored(Path(job.cut["source"]), restored, new_keep, sub, wd)
-        shutil.rmtree(wd, ignore_errors=True)
+            sub = cfg.subtitle
+            sub.vocab = list(sub.vocab) + [job.name]
+            wd = Path(tempfile.mkdtemp(prefix="restored_"))
+            added += tl.transcribe_restored(Path(job.cut["source"]), to_asr, new_keep, sub, wd)
+            shutil.rmtree(wd, ignore_errors=True)
         new_caps = sorted(new_caps + added, key=lambda c: c.start)
     job.captions = captions_to_list(new_caps)
     job.overlays = tl.remap_overlays(ovs, old_keep, new_keep)
@@ -370,8 +386,9 @@ def recut(jid: str, body: Dict[str, Any] = Body(...)):
 def sentences(jid: str, body: Dict[str, Any] = Body(...)):
     """대본 패널(Descript 방식): 끈 문장의 원본 구간을 컷에서 빼고, 다시 켠 문장은 살린다.
 
-    body = {"off": [[src_start, src_end], ...]}  (원본 시간 기준, 끈 문장들의 구간)
-    남길 구간 = 분석 때 남긴 구간(또는 전체) − off 구간.  되돌리기 가능: off 를 비우면 원래대로.
+    body = {"off": [[src_start, src_end], ...],   원본 시간 기준, 사람이 끈 문장들의 구간
+            "on":  [[src_start, src_end], ...]}   엔진이 잘라냈던 문장 중 사람이 다시 켠 구간
+    남길 구간 = (분석 때 남긴 구간 − off) ∪ on.  되돌리기 가능: off/on 을 비우면 원래대로.
     """
     from .. import timeline as tl
 
@@ -392,6 +409,10 @@ def sentences(jid: str, body: Dict[str, Any] = Body(...)):
             cur = max(cur, y)
         if cur < b:
             keep.append((cur, b))
+    pad = 0.08
+    for a, b in body.get("on", []) or []:
+        keep.append((max(0.0, float(a) - pad), min(total, float(b) + pad)))
+    keep = tl.normalize(sorted(keep), total)
     if not st.WORK_LOCK.acquire(blocking=False):
         return _busy()
     try:

@@ -429,3 +429,131 @@ def normalize_loudness(video: Path, out_path: Path, lufs: float = -16.0, tp: flo
     for junk in out_path.parent.glob(out_path.stem + "_ln*.mp4"):
         junk.unlink(missing_ok=True)
     return measure_loudness(out_path)
+
+
+# ───────────────────────────── 2b) 전문가 컷 렌더 (Phase 2) ─────────────────────────────
+
+
+@dataclass
+class ProCutReport:
+    """컷마다 무엇을 했는지 — 편집 노트·검증용."""
+
+    cuts: int = 0
+    xfade: int = 0
+    jcut: int = 0
+    punch_in: int = 0
+    hard: int = 0
+    detail: List[Dict] = field(default_factory=list)
+
+
+def render_cut_pro(
+    video: Path,
+    keep: Sequence[Sequence[float]],
+    out_path: Path,
+    out_cfg: OutputConfig,
+    *,
+    fade_frames: int = 2,
+    jcut: float = 0.10,
+    jcut_min_gap: float = 0.40,
+    punch: float = 1.04,
+) -> Tuple[Path, EditMap, ProCutReport]:
+    """남길 구간을 '편집자처럼' 잇는다. 편집본 길이 = 남긴 구간 길이의 합 (시간 지도가 어긋나지 않는다).
+
+    컷마다
+      · 크로스페이드 fade_frames 프레임 — 겹치는 재료는 잘라낸 틈에서 가져온다(앞 구간 끝 f/2 + 뒤 구간 앞 f/2)
+      · J컷 — 뒤 구간의 소리는 정시에, 영상은 jcut 초 늦게 바뀐다(앞 구간의 영상이 그만큼 더 보임). 문장 사이 컷에만.
+      · 펀치인 — 구간마다 1.0 ↔ punch 배율을 번갈아 써서 점프컷을 의도된 줌처럼 보이게 (얼굴 앵커는 Phase 5)
+    틈이 너무 짧으면(2프레임 미만) 그 컷은 하드컷으로 잇는다.
+    """
+    total = probe_duration(video)
+    segs = _norm_keep(keep, total, min_len=0.05)
+    if not segs:
+        raise ValueError("남길 구간이 없습니다")
+    from .ffmpeg import probe_dimensions, probe_fps
+
+    fps = probe_fps(video) or out_cfg.fps or 30
+    dims = probe_dimensions(video)
+    audio = has_audio(video)
+    n = len(segs)
+    frame = 1.0 / fps
+    rep = ProCutReport(cuts=n - 1)
+
+    # 컷마다 f(크로스페이드)·j(J컷) 결정 — 틈에서 재료를 가져오므로 틈 길이에 맞춘다
+    fades: List[float] = [0.0]
+    js: List[float] = [0.0]
+    for k in range(1, n):
+        gap = segs[k][0] - segs[k - 1][1]
+        f_frames = min(fade_frames, int(gap / frame / 2))
+        f = f_frames * frame
+        seg_len = segs[k][1] - segs[k][0]
+        j = jcut if (jcut > 0 and gap >= jcut_min_gap and gap - f / 2 >= jcut and seg_len > jcut + f) else 0.0
+        fades.append(f)
+        js.append(j)
+        if f > 0:
+            rep.xfade += 1
+        else:
+            rep.hard += 1
+        if j > 0:
+            rep.jcut += 1
+
+    def zoom_of(i: int) -> float:
+        return punch if (punch and punch > 1.0 and i % 2 == 1) else 1.0
+
+    filt: List[str] = []
+    for i, (a, b) in enumerate(segs):
+        f_in, f_out = fades[i], (fades[i + 1] if i + 1 < n else 0.0)
+        j_in, j_out = js[i], (js[i + 1] if i + 1 < n else 0.0)
+        va, vb = a + j_in - f_in / 2, b + j_out + f_out / 2
+        aa, ab = a - f_in / 2, b + f_out / 2
+        va, aa = max(0.0, va), max(0.0, aa)
+        vb, ab = min(total, vb), min(total, ab)
+        z = zoom_of(i)
+        chain = f"[0:v]trim=start={va:.4f}:end={vb:.4f},setpts=PTS-STARTPTS,fps={fps}"
+        if z > 1.0 and dims:
+            W, H = dims
+            chain += (
+                f",crop=floor(iw/{z:.3f}/2)*2:floor(ih/{z:.3f}/2)*2:(iw-ow)/2:(ih-oh)*0.4"
+                f",scale={W}:{H}:flags=lanczos"
+            )
+            rep.punch_in += 1
+        chain += f",setsar=1[v{i}]"
+        filt.append(chain)
+        if audio:
+            filt.append(f"[0:a]atrim=start={aa:.4f}:end={ab:.4f},asetpts=PTS-STARTPTS[a{i}]")
+        rep.detail.append({
+            "src": [round(a, 3), round(b, 3)], "fade": round(f_in, 4), "jcut": round(j_in, 3), "zoom": z,
+        })
+
+    if n == 1:
+        vout, aout = "[v0]", "[a0]"
+    else:
+        prev_v, prev_a = "[v0]", "[a0]"
+        acc = 0.0  # 편집본에서 지금까지 구간들의 '소리 기준' 길이 합 = 다음 구간 시작 시각
+        for k in range(1, n):
+            acc += segs[k - 1][1] - segs[k - 1][0]
+            f, j = fades[k], js[k]
+            if f > 0:
+                offset = acc + j - f / 2
+                filt.append(f"{prev_v}[v{k}]xfade=transition=fade:duration={f:.4f}:offset={offset:.4f}[x{k}]")
+                if audio:
+                    filt.append(f"{prev_a}[a{k}]acrossfade=d={f:.4f}:c1=tri:c2=tri[y{k}]")
+            else:
+                filt.append(f"{prev_v}[v{k}]concat=n=2:v=1:a=0[x{k}]")
+                if audio:
+                    filt.append(f"{prev_a}[a{k}]concat=n=2:v=0:a=1[y{k}]")
+            prev_v, prev_a = f"[x{k}]", f"[y{k}]"
+        vout, aout = prev_v, prev_a
+
+    args = ["ffmpeg", "-y", "-i", str(video), "-filter_complex", ";".join(filt), "-map", vout]
+    if audio:
+        args += ["-map", aout, "-c:a", "aac", "-b:a", out_cfg.audio_bitrate]
+    args += [
+        "-c:v", out_cfg.video_codec, "-crf", str(out_cfg.inter_crf), "-preset", out_cfg.inter_preset,
+        "-pix_fmt", "yuv420p", "-r", str(fps), "-movflags", "+faststart", str(out_path),
+    ]
+    logger.info(
+        "전문가 컷: %d구간 · 컷 %d곳 (크로스페이드 %d · J컷 %d · 펀치인 %d · 하드 %d)",
+        n, rep.cuts, rep.xfade, rep.jcut, rep.punch_in, rep.hard,
+    )
+    run(args, show_progress=True)
+    return out_path, EditMap(segs, 0.0), rep

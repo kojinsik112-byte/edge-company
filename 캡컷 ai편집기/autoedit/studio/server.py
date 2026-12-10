@@ -189,10 +189,13 @@ def has_api_key() -> bool:
 def build_config(opts: Dict[str, Any]) -> Config:
     cfg_path = APP_ROOT / "config.yaml"
     cfg = Config.load(cfg_path if cfg_path.exists() else None)
-    cut = opts.get("cut", "gentle")
-    pad, gap = {"gentle": (0.25, 0.6), "normal": (0.12, 0.3), "strong": (0.08, 0.18)}.get(cut, (0.25, 0.6))
+    cut = opts.get("cut", "normal")
+    from ..cutpoints import profile as _cut_profile
+
+    prof = _cut_profile(cut if cut != "none" else "normal")
     cfg.silence.enabled = cut != "none"  # 안 자름 = 자막·효과음만
-    cfg.silence.speech_pad, cfg.silence.bridge_gap = pad, gap
+    cfg.silence.level = prof.key
+    cfg.silence.speech_pad, cfg.silence.bridge_gap = prof.pad, prof.bridge_gap
     cfg.subtitle.model = opts.get("accuracy", "small")
     cfg.subtitle.ai_typo_fix = bool(opts.get("ai_typo_fix", True))
     cfg.subtitle.vocab = [v for v in opts.get("vocab", DEFAULT_VOCAB) if str(v).strip()]
@@ -251,7 +254,7 @@ ANALYZE_STEPS = [
     ("prep", "영상 준비 · 음질 개선"),
     ("asr", "음성 인식 (자막 받아쓰기)"),
     ("smart", "AI 편집 판단 (반복·잡담 찾기)"),
-    ("cut", "컷 편집 (무음·추임새 제거)"),
+    ("cut", "전문가 컷 (호흡·더듬·반복 정리)"),
     ("typo", "AI 오타 교정 · 핵심 단어"),
 ]
 RENDER_STEPS = [
@@ -354,7 +357,7 @@ class JobLog(logging.Handler):
         (r"음질|입력 영상|화면 밝기|손떨림", "prep", 3),
         (r"Whisper 모델|음성 분석|음성 인식 시작", "asr", 8),
         (r"AI 스마트 편집", "smart", 48),
-        (r"과감한 컷|무음 구간", "cut", 55),
+        (r"전문가 컷|과감한 컷|무음 구간", "cut", 55),
         (r"오타 교정|메타데이터", "typo", 85),
     ]
     RENDER = [

@@ -4,10 +4,10 @@ import { openProject, setAnalyze, startWithFile, startWithPath, useStore } from 
 import type { CutLevel } from '../types'
 
 const CUTS: { k: CutLevel; l: string; d: string }[] = [
-  { k: 'none', l: '안 자르기', d: '자막만' },
-  { k: 'gentle', l: '살짝', d: '긴 침묵만' },
-  { k: 'normal', l: '보통', d: '침묵 + 추임새' },
-  { k: 'strong', l: '많이', d: '반복·잡담까지' },
+  { k: 'none', l: '안 자르기', d: '자막·효과음만 넣어요' },
+  { k: 'gentle', l: '가볍게', d: '무음·추임새만 정리해요' },
+  { k: 'normal', l: '보통', d: '무음·추임새·더듬·같은 말 반복까지 정리해요' },
+  { k: 'strong', l: '세게', d: '잡담(네·그렇죠·음 그니까)까지 잘라 밀도를 높여요' },
 ]
 
 export default function Home() {

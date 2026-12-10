@@ -29,7 +29,7 @@ const DEFAULT_STYLE: StyleSettings = {
 
 let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
-  analyze: { cut: 'gentle', accuracy: 'large-v3' },
+  analyze: { cut: 'normal', accuracy: 'large-v3' },
   style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null,
 }
 const subs = new Set<() => void>()
@@ -71,7 +71,7 @@ function loadOff(id: string): Sentence[] {
   try { return JSON.parse(localStorage.getItem(OFF_KEY(id)) || '[]') as Sentence[] } catch { return [] }
 }
 function saveOff(id: string, sents: Sentence[]) {
-  localStorage.setItem(OFF_KEY(id), JSON.stringify(sents.filter((s) => s.off)))
+  localStorage.setItem(OFF_KEY(id), JSON.stringify(sents.filter((s) => s.off && !s.reason)))
 }
 
 // ── 동작 ───────────────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ export async function boot() {
     set({
       init, offline: false,
       style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'punch_zoom', 'shorts', 'shorts_subs', 'channel']) },
-      analyze: { cut: saved.cut || 'gentle', accuracy: saved.accuracy || 'large-v3' },
+      analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
     if (init.active && (init.active.stage === 'analyzing' || init.active.stage === 'rendering')) {
       set({ job: init.active, screen: init.active.stage === 'rendering' ? 'export' : 'working' })
@@ -145,7 +145,15 @@ export async function openProject(dir: string) {
 async function enterRoom(j: Job) {
   const { captions } = await api.captions(j.id)
   const keep = currentKeep(j)
-  const fresh = sentencesFromCaptions(captions, keep)
+  // 엔진이 분석 때 잘라낸 문장(반복·추임새·잡담)도 회색으로 보여 준다 — 체크 한 번이면 글자 그대로 돌아온다
+  const live = sentencesFromCaptions(captions, keep)
+  const dropped: Sentence[] = (j.cut?.dropped || []).map((d, i) => {
+    const s = sentencesFromCaptions([d], [[0, j.cut!.total]])[0]
+    const restored = live.find((l) => Math.abs(l.srcStart - s.srcStart) < 0.05)
+    // 이미 살려 둔 문장이면 자막 쪽을 그대로 쓰되 '엔진이 잘랐던 것'이라는 표시만 남긴다 (다시 끄면 회색으로)
+    return restored ? { ...restored, reason: d.reason } : { ...s, id: `d${i}_${Math.round(d.start * 1000)}`, off: true, reason: d.reason }
+  })
+  const fresh = [...live.filter((l) => !dropped.some((d) => d.id === l.id)), ...dropped]
   // 지난번에 끈 문장: 아직 서버 영상에 남아 있으면 '끔' 표시만 되살리고, 이미 잘렸으면 회색 문장으로 되돌려 넣는다
   const off = loadOff(j.out_dir)
   const same = (a: Sentence, b: Sentence) => Math.abs(a.srcStart - b.srcStart) < 0.05
@@ -187,8 +195,9 @@ export async function syncCut(): Promise<boolean> {
   if (!state.dirty) return true
   set({ syncing: true })
   try {
-    const off: Seg[] = state.sentences.filter((s) => s.off).map((s) => [s.srcStart, s.srcEnd])
-    const res = await api.sentences(j.id, off)
+    const off: Seg[] = state.sentences.filter((s) => s.off && !s.reason).map((s) => [s.srcStart, s.srcEnd])
+    const on: Seg[] = state.sentences.filter((s) => !s.off && s.reason).map((s) => [s.srcStart, s.srcEnd])
+    const res = await api.sentences(j.id, off, on)
     const fresh = await api.job(j.id)
     set({ job: { ...fresh, cut: res.cut, clean_video: res.clean_video }, dirty: false })
     return true

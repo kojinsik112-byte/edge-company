@@ -34,9 +34,9 @@ export const api = {
   captions: (id: string) => req<{ captions: Caption[]; keywords: string[]; cut: Job['cut'] }>(`/api/jobs/${id}/captions`),
   saveCaptions: (id: string, captions: Caption[]) =>
     req<{ ok: boolean; saved: string }>(`/api/jobs/${id}/captions`, { method: 'POST', body: JSON.stringify({ captions }) }),
-  sentences: (id: string, off: Seg[]) =>
+  sentences: (id: string, off: Seg[], on: Seg[] = []) =>
     req<{ captions: Caption[]; cut: Job['cut']; clean_video: string; v: number }>(`/api/jobs/${id}/sentences`, {
-      method: 'POST', body: JSON.stringify({ off }),
+      method: 'POST', body: JSON.stringify({ off, on }),
     }),
   settings: (s: Record<string, unknown>) => req<Record<string, unknown>>('/api/settings', { method: 'POST', body: JSON.stringify(s) }),
   open: (path: string) => req<{ ok: boolean }>('/api/open', { method: 'POST', body: JSON.stringify({ path }) }),

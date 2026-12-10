@@ -32,7 +32,21 @@ export interface Sentence {
   align: Caption['align']
   sfx: string | null
   zoom: boolean | null
-  off: boolean               // 사람이 끈 문장 (회색·취소선, 영상에서 잘림, 언제든 복원)
+  off: boolean               // 끈 문장 (회색·취소선, 영상에서 잘림, 언제든 복원)
+  reason?: string | null     // 엔진이 잘라낸 이유 (반복·추임새·잡담·AI 판단). 없으면 사람이 끈 것
+}
+
+/** 엔진이 분석 때 잘라낸 문장 — 원본 시간, 글자 보관 (복원하면 받아쓰기 없이 그대로 돌아온다) */
+export interface DroppedCaption extends Caption { reason: string }
+
+export interface CutAudit {
+  cuts: number; boundaries: number; breath_clips: number; borderline: number; word_clips: number
+  thresh_db: number | null; floor_db: number | null; speech_db: number | null
+}
+
+export interface ProCutInfo {
+  level: string; fade_frames: number; jcut: number; punch: number
+  xfade: number; jcuts: number; punch_in: number; hard: number; stutters: number; moved_end: number; moved_start: number
 }
 
 export type Seg = [number, number]
@@ -42,6 +56,9 @@ export interface CutInfo {
   keep: Seg[]
   total: number
   base_keep?: Seg[]
+  dropped?: DroppedCaption[]
+  audit?: CutAudit | null
+  pro?: ProCutInfo | null
 }
 
 export interface StepInfo { key: string; label: string; state: 'wait' | 'run' | 'done' | 'skip' }

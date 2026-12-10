@@ -27,16 +27,25 @@
 
 ## 🧪 엣지 스튜디오 2.0 (개발 중 · `studio2/`)
 
-마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 1 편집실 코어** 상태.
+마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 2 전문가 컷**까지 끝난 상태.
 
 ```
 studio2/app            Tauri 2 + React 19 + TypeScript (홈 → 편집실 → 내보내기)
 studio2/app/src-tauri  Rust 셸: 파이썬 엔진을 사이드카로 띄우고 창을 닫으면 함께 끝냄
 autoedit/api           FastAPI 로컬 서버 (기존 autoedit/studio/server.py 를 API 로 승격, 포트 8818)
-autoedit/procut.py     전문가 컷 도구: HDR→SDR 톤매핑, 2프레임 크로스페이드 컷, 실음원 효과음 믹스, 훅 자막, 음량 마감
+autoedit/procut.py     전문가 컷 도구: HDR→SDR 톤매핑, render_cut_pro(크로스페이드·J컷·펀치인), 실음원 효과음 믹스, 훅 자막, 음량 마감
+autoedit/cutpoints.py  컷 지점 결정(Phase 2): 컷 강도 프로필 3단, 오디오 에너지 곡선, 호흡 기반 경계 보정, 더듬·잡담 판정, 컷 검증
 autoedit/thumbs.py     썸네일 3안(A/B/C 레이아웃, Pretendard, 엣지 색)
 assets/sfx/            Epidemic Sound(Higgsfield MCP) 실음원 효과음 + sources.json (출처·라이선스 기록, mp3 는 git 제외)
 ```
+
+### Phase 2 · 전문가 컷이 하는 일 (`autoedit/cutpoints.py` + `procut.render_cut_pro`)
+
+- **컷 강도 3단** — 홈 화면 '잘라내기': 가볍게(무음·추임새) / 보통(+더듬·같은 말 반복) / 세게(+잡담 "네·그렇죠·음 그니까"). 수치는 전부 `cutpoints.PROFILES` 한 곳.
+- **컷 지점 보정** — 단어 시각만 믿지 않고 10ms RMS 에너지 곡선을 읽어 ① 단어 끝 → 소리가 바닥에 닿는 첫 지점 + 80ms ② 그 여유 안에서 숨이 시작되면 숨 직전 ③ 들어오는 쪽은 말 앞 들숨을 통째로 살림 ④ 조용한 곳이 없으면(주변 소리) 창 안에서 가장 조용한 지점.
+- **컷 질감** — 컷마다 2프레임 크로스페이드(재료는 잘린 틈에서 가져와 편집본 길이가 안 변함) + 문장 사이 컷엔 J컷(소리 먼저, 영상 100ms 뒤) + 구간마다 100%↔104% 펀치인 번갈아. 틈이 2프레임 미만이면 하드컷.
+- **되돌릴 수 있음** — 엔진이 잘라낸 문장(반복·추임새·잡담·AI 판단)은 `cut.dropped` 에 원본 시간·글자로 남아 대본 패널에 회색 '정리한 문장'으로 보이고, 체크 한 번이면 받아쓰기 없이 그대로 복원(`POST /sentences` 의 `on`).
+- **검증** — 분석마다 `cut.audit`: 컷 경계 ±20ms 최대 레벨이 문턱+3dB 이상이면 '숨·소리 중간 잘림', 남긴 단어의 앞뒤 여유 60ms 미만이면 '단어 잘림'. 대본 패널 머리에 "컷 N곳 · 호흡 보정 M" 으로 요약.
 
 ### 개발 환경 띄우기
 

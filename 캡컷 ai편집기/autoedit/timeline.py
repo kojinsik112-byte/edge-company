@@ -103,11 +103,16 @@ def removed(keep: List[Seg], total: float) -> List[Seg]:
     return gaps
 
 
-def recut(source: Path, new_keep: List[Seg], out_path: Path, out_cfg) -> Path:
-    from .silence import render_cut
-    from .utils import Segment
+def recut(source: Path, new_keep: List[Seg], out_path: Path, out_cfg, pro: Optional[Dict] = None) -> Path:
+    """다시 자르기. pro(분석 때의 전문가 컷 설정)가 있으면 같은 크로스페이드·J컷·펀치인으로 잇는다."""
+    from .procut import render_cut_pro
 
-    render_cut(source, [Segment(a, b) for a, b in new_keep], out_path, out_cfg)
+    pro = pro or {}
+    render_cut_pro(
+        source, new_keep, out_path, out_cfg,
+        fade_frames=int(pro.get("fade_frames", 2)), jcut=float(pro.get("jcut", 0.10)),
+        jcut_min_gap=float(pro.get("jcut_min_gap", 0.40)), punch=float(pro.get("punch", 1.04)),
+    )
     return out_path
 
 
