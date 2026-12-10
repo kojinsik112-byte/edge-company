@@ -158,3 +158,18 @@ export interface AudioReport {
   master?: { lufs: number; tp: number; lra: number; target: number }
   jumps?: { jumps: number; where: [number, number][]; threshold_db: number }
 }
+
+/** 첫 실행 준비 상태 (GET /api/setup) */
+export interface ModelStatus { model: string; label: string; ready: boolean; running: boolean; pct: number; have_mb: number; size_mb: number; error: string }
+export interface SetupState {
+  onboarded: boolean; version: string; gpu: string; cuda: boolean; disk_free_gb: number
+  model: ModelStatus
+  models: { key: string; label: string; size_mb: number; ready: boolean }[]
+}
+/** 셸(Rust)이 알려주는 엔진 런타임 상태 — 설치본에서만 의미 있음 */
+export interface EngineState {
+  mode: 'dev' | 'ready' | 'needs_bootstrap' | 'bootstrapping' | 'error'
+  status: { step: string; pct: number; msg: string; done: boolean; error: string } | null
+  runtime_dir: string
+}
+export interface UpdateInfo { version: string; date?: string; body?: string }

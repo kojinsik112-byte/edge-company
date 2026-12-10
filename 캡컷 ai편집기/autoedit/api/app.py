@@ -114,6 +114,40 @@ def public(job: st.Job) -> Dict[str, Any]:
 # ───────────────────────────── 기본 ─────────────────────────────
 
 
+@app.get("/api/setup")
+def setup_state(model: Optional[str] = None):
+    """첫 실행 준비 상태 — GPU·음성 인식 모델·디스크·온보딩 여부."""
+    from .. import setup_tools as su
+
+    settings = st.load_settings()
+    name = model or str(settings.get("accuracy") or "large-v3")
+    return {
+        "onboarded": bool(settings.get("onboarded", False)),
+        "version": st.APP_VERSION,
+        "model": su.model_status(name),
+        "models": [{"key": k, "label": su.MODEL_LABEL[k], "size_mb": v, "ready": su.model_status(k)["ready"]}
+                   for k, v in su.MODEL_SIZE_MB.items()],
+        "disk_free_gb": su.disk_free_gb(),
+        **su.gpu_info(),
+    }
+
+
+@app.post("/api/setup/model")
+def setup_model(body: Dict[str, Any] = Body(default={})):
+    """음성 인식 모델 내려받기 시작 (진행률은 GET /api/setup)."""
+    from .. import setup_tools as su
+
+    name = str(body.get("model") or st.load_settings().get("accuracy") or "large-v3")
+    st.save_settings({"accuracy": name})
+    return su.prepare_model(name)
+
+
+@app.post("/api/setup/done")
+def setup_done():
+    st.save_settings({"onboarded": True})
+    return {"ok": True}
+
+
 @app.get("/api/ping")
 def ping(alive: Optional[str] = None):
     if alive:

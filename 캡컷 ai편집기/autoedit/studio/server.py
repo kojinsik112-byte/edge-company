@@ -132,6 +132,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "shorts": 0,
     "shorts_subs": True,
     "channel": "edge",       # 채널 프리셋 edge / acro
+    "onboarded": False,      # 첫 실행 안내를 끝냈는지
     "bgm": False,
     "bgm_choice": "",  # mood:<분위기> / file:<내 음악> / ""
     "genre": "promo",
