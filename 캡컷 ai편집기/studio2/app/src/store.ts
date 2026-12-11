@@ -1,10 +1,10 @@
 /** 앱 전역 상태 — 작은 외부 스토어 (useSyncExternalStore). */
 import { useSyncExternalStore } from 'react'
-import { api } from './api'
+import { api, checkUpdate, engineState } from './api'
 import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
-import type { AnalyzeOptions, BgmTrack, ChannelPreset, InitData, Job, Seg, Sentence, SoundPlan, StyleSettings } from './types'
+import type { AnalyzeOptions, BgmTrack, ChannelPreset, EngineState, InitData, Job, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo } from './types'
 
-export type Screen = 'home' | 'working' | 'room' | 'export'
+export type Screen = 'setup' | 'home' | 'working' | 'room' | 'export'
 
 export interface State {
   screen: Screen
@@ -23,6 +23,11 @@ export interface State {
   sound: SoundPlan | null         // 효과음 자리·BGM 더킹 곡선 (서버 계산, 문장·설정 바뀌면 갱신)
   bgmTracks: BgmTrack[]           // assets/bgm 로열티프리 음원
   channels: ChannelPreset[]       // 채널 프리셋 (엣지컴퍼니 / 아크로)
+  setup: SetupState | null        // 첫 실행 준비 상태 (모델·GPU)
+  engine: EngineState | null      // 셸이 보는 엔진 런타임 상태 (설치본)
+  offlineSince: number            // 엔진 응답 없음 시작 시각 (0 = 정상)
+  update: UpdateInfo | null       // 새 버전이 있으면
+  updatePct: number               // 업데이트 내려받기 진행률 (-1 = 안 함)
 }
 
 const DEFAULT_STYLE: StyleSettings = {
@@ -34,7 +39,7 @@ const DEFAULT_STYLE: StyleSettings = {
 let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
-  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [],
+  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1,
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -80,11 +85,22 @@ function saveOff(id: string, sents: Sentence[]) {
 
 // ── 동작 ───────────────────────────────────────────────────────────────
 export async function boot() {
+  // 설치본: 엔진 런타임이 아직 없으면(첫 실행) 준비 화면으로 — 엔진 API 는 그 뒤에 뜬다
+  try {
+    const eng = await engineState()
+    set({ engine: eng })
+    if (eng.mode === 'needs_bootstrap' || eng.mode === 'bootstrapping' || eng.mode === 'error') {
+      set({ screen: 'setup', offline: false })
+      return
+    }
+  } catch { /* 브라우저 개발 모드 */ }
   try {
     const init = await api.init()
     const saved = init.settings as Partial<StyleSettings & AnalyzeOptions>
+    const setup = await api.setup().catch(() => null)
     set({
-      init, offline: false,
+      init, setup, offline: false, offlineSince: 0,
+      screen: setup && !setup.onboarded ? 'setup' : state.screen === 'setup' ? 'home' : state.screen,
       style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level']) },
       analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
@@ -92,11 +108,24 @@ export async function boot() {
       set({ job: init.active, screen: init.active.stage === 'rendering' ? 'export' : 'working' })
       follow(init.active.id)
     }
+    if (state.update === null) void checkUpdate().then((u) => { if (u) set({ update: u }) })
   } catch {
-    set({ offline: true })
+    set((s) => ({ offline: true, offlineSince: s.offlineSince || Date.now() }))
     window.setTimeout(boot, 1500)
   }
 }
+
+export async function refreshSetup(model?: string) {
+  try { set({ setup: await api.setup(model) }) } catch { /* 엔진이 아직 안 떴음 */ }
+}
+export async function refreshEngine() {
+  try { set({ engine: await engineState() }) } catch { /* 개발 모드 */ }
+}
+export async function finishSetup() {
+  try { await api.setupDone() } catch { /* 저장 실패해도 진행 */ }
+  set((s) => ({ screen: 'home', setup: s.setup ? { ...s.setup, onboarded: true } : s.setup }))
+}
+export function setUpdatePct(pct: number) { set({ updatePct: pct }) }
 function pick<T extends object>(o: Partial<T>, keys: (keyof T)[]): Partial<T> {
   const r: Partial<T> = {}
   for (const k of keys) if (o[k] !== undefined) r[k] = o[k]

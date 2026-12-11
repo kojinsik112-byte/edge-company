@@ -1,2 +1,6 @@
 /target
 /gen/schemas
+# stage-engine.mjs 가 빌드 때 복사하는 엔진 꾸러미 (원본은 캡컷 ai편집기/autoedit · assets)
+/engine/autoedit/
+/engine/assets/
+/engine/config.example.yaml

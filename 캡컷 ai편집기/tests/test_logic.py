@@ -212,11 +212,14 @@ def test_manual_line_break_kept_as_one_screen():
     assert len(ph) == 1 and ph[0].breaks == {2}
 
 
-def test_long_sentence_stays_on_one_screen():
-    # 문장 중간에서 다음 화면으로 넘기지 않고, 여러 줄로 줄바꿈해 한 화면에
+def test_long_sentence_splits_by_lines_not_shrink():
+    # 스펙: 한 줄 max_chars, 한 화면 2줄. 3줄이 되면 글자를 줄이지 않고 줄 단위로 다음 화면 (단어 타이밍 그대로)
     c = Caption(0, 6, "이 제품은 몸통 두께가 아주 얇아서 천장이 낮은 집에도 좋습니다")
     ph = make_phrases([c], max_chars=12)
-    assert len(ph) == 1 and 1 <= len(ph[0].breaks) <= 2
+    assert len(ph) == 2
+    assert all(len(p.breaks) <= 1 and p.scale == 1.0 for p in ph)
+    assert sum(len(p.words) for p in ph) == len(c.text.split())
+    assert ph[0].end <= ph[1].start + 1e-6 and ph[0].start == 0
 
 
 def test_auto_emphasis_respects_manual_choice():

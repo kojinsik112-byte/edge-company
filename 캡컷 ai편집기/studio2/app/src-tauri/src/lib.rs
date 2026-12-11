@@ -1,38 +1,33 @@
 //! 엣지 스튜디오 데스크탑 셸.
 //! 파이썬 편집 엔진(autoedit.api, FastAPI)을 사이드카로 띄우고, 창을 닫으면 함께 끝낸다.
+//! 설치본은 첫 실행 때 임베디드 파이썬을 받아 엔진을 준비한다(engine/bootstrap.ps1) — 설치 파일을 작게 유지.
 //!
-//! 경로 규칙(윈도우): `canonicalize()`가 돌려주는 `\\?\C:\...` 확장 경로는 PowerShell·일부 프로그램이
-//! 드라이브를 못 읽어 "drive 인수가 null" 오류를 낸다. 외부로 넘기는 모든 경로는 `clean_path()`로 접두사를 떼고 쓴다.
-//! 엔진 준비(가상환경·패키지 설치)는 PowerShell 없이 파이썬을 직접 호출한다(한글·공백 경로 안전).
+//! 경로 규칙(윈도우): `canonicalize()`·`resource_dir()`가 주는 `\\?\C:\...` 확장 경로는 PowerShell(Join-Path 등)이
+//! 드라이브를 못 읽어 "drive 인수가 null" 오류를 낸다. 외부 프로세스로 넘기는 모든 경로는 `plain_path()`를 거친다.
 
-use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 struct Engine(Mutex<Option<Child>>);
+struct Bootstrap(Mutex<Option<Child>>);
 
-const ENGINE_PORT: &str = "8818";
-
-/// 윈도우 확장 경로 접두사(`\\?\`, `\\?\UNC\`)를 떼어 사람이 쓰는 경로로 되돌린다.
-fn clean_path(p: &Path) -> PathBuf {
+/// 설치본 엔진 런타임 폴더: %LOCALAPPDATA%\EdgeStudio\engine
+/// `\\?\C:\...` 확장 경로 접두어를 뗀다 — PowerShell(Join-Path)이 이 형식을 못 읽어 "drive 가 null" 오류로 첫 실행 준비가 멈춘다
+fn plain_path(p: PathBuf) -> PathBuf {
     let s = p.to_string_lossy();
-    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
-        return PathBuf::from(format!(r"\\{rest}"));
+    match s.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => PathBuf::from(format!(r"\\{rest}")),
+        None => match s.strip_prefix(r"\\?\") {
+            Some(rest) => PathBuf::from(rest),
+            None => p,
+        },
     }
-    if let Some(rest) = s.strip_prefix(r"\\?\") {
-        return PathBuf::from(rest);
-    }
-    p.to_path_buf()
 }
 
-fn canon(p: &Path) -> Option<PathBuf> {
-    p.canonicalize().ok().map(|c| clean_path(&c))
-}
-
-/// 따옴표를 인식하는 명령줄 분리. `"C:\캡컷 ai편집기\.venv\Scripts\python.exe" -m autoedit.api` 처럼
-/// 공백 있는 경로를 한 토큰으로 유지한다.
+/// 따옴표를 인식하는 명령줄 분리 — `"C:\\캡컷 ai편집기\\.venv\\Scripts\\python.exe" -m autoedit.api` 처럼
+/// 공백 있는 경로를 한 토큰으로 유지한다. (`split_whitespace` 는 '캡컷 ai편집기' 에서 경로가 두 동강 난다)
 fn split_cmdline(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -55,82 +50,84 @@ fn split_cmdline(s: &str) -> Vec<String> {
     out
 }
 
-/// 개발 모드에서 엔진 루트(`캡컷 ai편집기` 폴더)를 찾는다: 현재 폴더부터 위로 4단계.
-fn find_engine_root() -> Option<PathBuf> {
-    let here = std::env::current_dir().ok()?;
-    let mut base = here;
-    for _ in 0..5 {
-        if base.join("autoedit").join("api").join("app.py").exists() {
-            return canon(&base);
+/// 윈도우 PowerShell 실행파일 — PATH 에 없어도 시스템 경로로 찾는다.
+fn powershell_exe() -> PathBuf {
+    if let Ok(root) = std::env::var("SystemRoot") {
+        let p = Path::new(&root).join("System32").join("WindowsPowerShell").join("v1.0").join("powershell.exe");
+        if p.exists() {
+            return p;
         }
-        base = base.parent()?.to_path_buf();
     }
-    None
+    PathBuf::from("powershell")
+}
+
+fn runtime_dir() -> PathBuf {
+    let base = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+    base.join("EdgeStudio").join("engine")
+}
+
+/// 설치본 리소스(engine/run_engine.py · autoedit · assets · bootstrap.ps1)
+fn packaged_engine(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let res = plain_path(app.path().resource_dir().ok()?);
+    let dir = res.join("engine");
+    if dir.join("run_engine.py").exists() && dir.join("autoedit").exists() {
+        Some(dir)
+    } else {
+        None
+    }
 }
 
 #[cfg(windows)]
-fn venv_python(root: &Path) -> PathBuf {
-    root.join(".venv").join("Scripts").join("python.exe")
+fn no_window(cmd: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
 }
 #[cfg(not(windows))]
-fn venv_python(root: &Path) -> PathBuf {
-    root.join(".venv").join("bin").join("python")
-}
+fn no_window(_cmd: &mut Command) {}
 
 /// 엔진 실행 명령을 찾는다.
-/// 1) EDGE_ENGINE_EXE (+ EDGE_ENGINE_ARGS)  2) EDGE_ENGINE_CMD (따옴표 지원)
-/// 3) 설치본: 앱 리소스 engine/edge-engine.exe  4) 개발: 저장소 `캡컷 ai편집기/.venv` 파이썬으로 `-m autoedit.api`
+/// 1) EDGE_ENGINE_CMD 환경변수 ("경로 인자 ...")
+/// 2) 설치본: 런타임 파이썬 + 리소스 engine/run_engine.py
+/// 3) 개발: 저장소의 캡컷 ai편집기/.venv 파이썬으로 `-m autoedit.api`
 fn engine_command(app: &tauri::AppHandle) -> Option<(PathBuf, Vec<String>, PathBuf)> {
-    if let Ok(exe) = std::env::var("EDGE_ENGINE_EXE") {
-        let exe = PathBuf::from(exe.trim_matches('"'));
-        let args = std::env::var("EDGE_ENGINE_ARGS").map(|a| split_cmdline(&a)).unwrap_or_default();
-        let cwd = exe.parent().map(PathBuf::from).unwrap_or_default();
-        return Some((exe, args, cwd));
-    }
     if let Ok(cmd) = std::env::var("EDGE_ENGINE_CMD") {
         let mut parts = split_cmdline(&cmd).into_iter();
         let exe = PathBuf::from(parts.next()?);
         let cwd = exe.parent().map(PathBuf::from).unwrap_or_default();
         return Some((exe, parts.collect(), cwd));
     }
-    if let Ok(res) = app.path().resource_dir() {
-        let res = clean_path(&res);
-        let packaged = res.join("engine").join("edge-engine.exe");
-        if packaged.exists() {
-            return Some((packaged, vec!["--quiet".into()], res.join("engine")));
+    if let Some(dir) = packaged_engine(app) {
+        let py = runtime_dir().join("python").join("python.exe");
+        if py.exists() && runtime_dir().join("ready.json").exists() {
+            let script = dir.join("run_engine.py");
+            return Some((py, vec![script.to_string_lossy().into_owned(), "--quiet".into()], dir));
+        }
+        return None; // 아직 준비 전 — 화면에서 bootstrap_engine 을 부른다
+    }
+    // 개발 모드: src-tauri/../../.. = 캡컷 ai편집기
+    let here = std::env::current_dir().ok()?;
+    for base in [here.clone(), here.join(".."), here.join("../.."), here.join("../../..")] {
+        let Ok(root) = base.canonicalize().map(plain_path) else { continue };
+        let py = root.join(".venv").join("Scripts").join("python.exe");
+        if py.exists() && root.join("autoedit").join("api").join("app.py").exists() {
+            return Some((py, vec!["-m".into(), "autoedit.api".into(), "--quiet".into()], root));
         }
     }
-    let root = find_engine_root()?;
-    let py = venv_python(&root);
-    if py.exists() {
-        return Some((py, vec!["-m".into(), "autoedit.api".into(), "--quiet".into()], root));
-    }
     None
-}
-
-fn hide_window(#[allow(unused_variables)] cmd: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
 }
 
 fn spawn_engine(app: &tauri::AppHandle) -> Option<Child> {
     let (exe, args, cwd) = engine_command(app)?;
     let mut cmd = Command::new(&exe);
     cmd.args(&args).current_dir(&cwd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    cmd.env("EDGE_STUDIO_API_PORT", ENGINE_PORT);
-    hide_window(&mut cmd);
+    cmd.env("EDGE_STUDIO_API_PORT", "8818");
+    cmd.env("PYTHONIOENCODING", "utf-8");
+    no_window(&mut cmd);
     cmd.spawn().ok()
 }
 
-fn engine_port_open() -> bool {
-    std::net::TcpStream::connect_timeout(
-        &format!("127.0.0.1:{ENGINE_PORT}").parse().unwrap(),
-        std::time::Duration::from_millis(300),
-    )
-    .is_ok()
+fn port_open() -> bool {
+    std::net::TcpStream::connect_timeout(&"127.0.0.1:8818".parse().unwrap(), std::time::Duration::from_millis(300)).is_ok()
 }
 
 #[tauri::command]
@@ -138,7 +135,7 @@ fn engine_running(state: tauri::State<'_, Engine>) -> bool {
     let mut guard = state.0.lock().unwrap();
     match guard.as_mut() {
         Some(child) => matches!(child.try_wait(), Ok(None)),
-        None => engine_port_open(),
+        None => port_open(),
     }
 }
 
@@ -152,124 +149,66 @@ fn restart_engine(app: tauri::AppHandle, state: tauri::State<'_, Engine>) -> boo
     guard.is_some()
 }
 
-/// 온보딩 화면이 보여줄 엔진 상태. 경로는 전부 `clean_path` 처리된 사람용 경로.
-#[derive(Serialize)]
-struct EngineInfo {
-    root: Option<String>,
-    python: Option<String>,
-    venv_ready: bool,
-    packaged: bool,
-    port_open: bool,
-    system_python: Option<String>,
-}
-
-/// 시스템 파이썬을 찾는다(py 런처 → python → python3). 찾으면 실행파일 경로를 돌려준다.
-fn find_system_python() -> Option<String> {
-    let candidates: &[(&str, &[&str])] = if cfg!(windows) {
-        &[("py", &["-3", "-c", "import sys;print(sys.executable)"]), ("python", &["-c", "import sys;print(sys.executable)"])]
-    } else {
-        &[("python3", &["-c", "import sys;print(sys.executable)"]), ("python", &["-c", "import sys;print(sys.executable)"])]
+/// 엔진 준비 상태: mode = dev(저장소 파이썬) / ready(설치본 준비됨) / needs_bootstrap / bootstrapping / error,
+/// status = bootstrap.ps1 이 쓰는 status.json 내용(있으면)
+#[tauri::command]
+fn engine_state(app: tauri::AppHandle, boot: tauri::State<'_, Bootstrap>, eng: tauri::State<'_, Engine>) -> serde_json::Value {
+    let rt = runtime_dir();
+    let status: serde_json::Value = std::fs::read_to_string(rt.join("status.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let running = {
+        let mut g = boot.0.lock().unwrap();
+        match g.as_mut() {
+            Some(c) => matches!(c.try_wait(), Ok(None)),
+            None => false,
+        }
     };
-    for (exe, args) in candidates {
-        let mut cmd = Command::new(exe);
-        cmd.args(*args);
-        hide_window(&mut cmd);
-        if let Ok(out) = cmd.output() {
-            if out.status.success() {
-                let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                if !s.is_empty() {
-                    return Some(s);
-                }
-            }
+    let mode = if packaged_engine(&app).is_none() {
+        "dev"
+    } else if rt.join("ready.json").exists() && rt.join("python").join("python.exe").exists() {
+        "ready"
+    } else if running {
+        "bootstrapping"
+    } else if status.get("error").and_then(|e| e.as_str()).map(|e| !e.is_empty()).unwrap_or(false) {
+        "error"
+    } else {
+        "needs_bootstrap"
+    };
+    // 첫 실행 준비가 막 끝난 경우: 앱 시작 때는 못 띄운 엔진을 여기서 올린다 (이미 떠 있으면 그대로)
+    if mode == "ready" {
+        let mut g = eng.0.lock().unwrap();
+        let alive = g.as_mut().map(|c| matches!(c.try_wait(), Ok(None))).unwrap_or(false);
+        if !alive && !port_open() {
+            *g = spawn_engine(&app);
         }
     }
-    None
+    serde_json::json!({ "mode": mode, "status": status, "runtime_dir": rt.to_string_lossy() })
 }
 
+/// 첫 실행: 임베디드 파이썬 + 패키지 설치를 숨긴 PowerShell 로 시작한다 (진행률은 engine_state 로 읽는다)
 #[tauri::command]
-fn engine_info(app: tauri::AppHandle) -> EngineInfo {
-    let root = find_engine_root();
-    let python = root.as_ref().map(|r| venv_python(r));
-    let packaged = app
-        .path()
-        .resource_dir()
-        .map(|r| clean_path(&r).join("engine").join("edge-engine.exe").exists())
-        .unwrap_or(false);
-    EngineInfo {
-        root: root.as_ref().map(|p| p.to_string_lossy().into_owned()),
-        venv_ready: python.as_ref().map(|p| p.exists()).unwrap_or(false),
-        python: python.map(|p| p.to_string_lossy().into_owned()),
-        packaged,
-        port_open: engine_port_open(),
-        system_python: find_system_python(),
-    }
-}
-
-fn emit_step(app: &tauri::AppHandle, msg: &str) {
-    let _ = app.emit("engine-prepare", msg.to_string());
-}
-
-fn run_logged(mut cmd: Command, what: &str) -> Result<(), String> {
-    hide_window(&mut cmd);
-    let out = cmd.output().map_err(|e| format!("{what}을(를) 실행하지 못했어요: {e}"))?;
-    if out.status.success() {
-        return Ok(());
-    }
-    let err = String::from_utf8_lossy(&out.stderr);
-    let tail: String = err.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
-    Err(format!("{what}에 실패했어요.\n{tail}"))
-}
-
-/// 편집 엔진 준비: 가상환경 생성 → pip 업그레이드 → requirements 설치. PowerShell을 쓰지 않는다.
-/// 진행 상황은 `engine-prepare` 이벤트로 한국어 문장을 보낸다.
-#[tauri::command]
-fn prepare_engine(app: tauri::AppHandle, state: tauri::State<'_, Engine>) -> Result<String, String> {
-    let root = find_engine_root().ok_or_else(|| {
-        "편집 엔진 폴더(캡컷 ai편집기)를 찾지 못했어요. 앱을 저장소 안의 studio2/app 에서 실행했는지 확인해 주세요.".to_string()
-    })?;
-    let py = venv_python(&root);
-
-    if !py.exists() {
-        let sys_py = find_system_python().ok_or_else(|| {
-            "파이썬이 설치되어 있지 않아요. python.org 에서 설치할 때 'Add Python to PATH'를 꼭 체크해 주세요.".to_string()
-        })?;
-        emit_step(&app, "파이썬 작업 공간(.venv)을 만드는 중");
-        let mut cmd = Command::new(&sys_py);
-        cmd.args(["-m", "venv", ".venv"]).current_dir(&root);
-        run_logged(cmd, "가상환경 만들기")?;
-    }
-
-    emit_step(&app, "설치 도구(pip)를 최신으로 맞추는 중");
-    let mut cmd = Command::new(&py);
-    cmd.args(["-m", "pip", "install", "--upgrade", "pip", "--quiet", "--disable-pip-version-check"]).current_dir(&root);
-    run_logged(cmd, "pip 업그레이드")?;
-
-    let req = root.join("requirements.txt");
-    if req.exists() {
-        emit_step(&app, "편집 엔진 부품(Whisper·ffmpeg 등)을 설치하는 중 · 몇 분 걸릴 수 있어요");
-        let mut cmd = Command::new(&py);
-        cmd.args(["-m", "pip", "install", "-r"]).arg(&req).args(["--quiet", "--disable-pip-version-check"]).current_dir(&root);
-        run_logged(cmd, "패키지 설치")?;
-    }
-
-    emit_step(&app, "편집 엔진을 깨우는 중");
-    {
-        let mut guard = state.0.lock().unwrap();
-        if let Some(mut c) = guard.take() {
-            let _ = c.kill();
-        }
-        *guard = spawn_engine(&app);
-        if guard.is_none() {
-            return Err("엔진을 시작하지 못했어요. 가상환경은 만들어졌으니 '다시 시도'를 눌러 주세요.".into());
-        }
-    }
-    for _ in 0..60 {
-        if engine_port_open() {
-            return Ok(py.to_string_lossy().into_owned());
-        }
-        std::thread::sleep(std::time::Duration::from_millis(500));
-    }
-    Err("엔진이 30초 안에 응답하지 않았어요. 바이러스 백신이 python.exe 를 막고 있는지 확인해 주세요.".into())
+fn bootstrap_engine(app: tauri::AppHandle, boot: tauri::State<'_, Bootstrap>) -> Result<bool, String> {
+    let dir = packaged_engine(&app).ok_or("설치본이 아니에요")?;
+    let rt = runtime_dir();
+    std::fs::create_dir_all(&rt).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(rt.join("status.json"));
+    let mut cmd = Command::new(powershell_exe());
+    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(dir.join("bootstrap.ps1"))
+        .arg("-Target")
+        .arg(&rt)
+        .arg("-Resources")
+        .arg(&dir)
+        .current_dir(&rt) // 숨긴 창으로 띄울 때 현재 폴더가 없거나 \\?\ 경로면 PowerShell 이 시작 자체를 못 한다
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    no_window(&mut cmd);
+    let child = cmd.spawn().map_err(|e| format!("준비 작업을 시작하지 못했어요: {e}"))?;
+    *boot.0.lock().unwrap() = Some(child);
+    Ok(true)
 }
 
 pub fn run() {
@@ -278,11 +217,14 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Engine(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![engine_running, restart_engine, engine_info, prepare_engine])
+        .manage(Bootstrap(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![engine_running, restart_engine, engine_state, bootstrap_engine])
         .setup(|app| {
             // 이미 떠 있는 엔진(개발 중 수동 실행)이 있으면 그대로 쓰고, 없으면 띄운다
-            if !engine_port_open() {
+            if !port_open() {
                 let child = spawn_engine(app.handle());
                 *app.state::<Engine>().0.lock().unwrap() = child;
             }
@@ -291,6 +233,9 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 if let Some(mut c) = window.app_handle().state::<Engine>().0.lock().unwrap().take() {
+                    let _ = c.kill();
+                }
+                if let Some(mut c) = window.app_handle().state::<Bootstrap>().0.lock().unwrap().take() {
                     let _ = c.kill();
                 }
             }
@@ -305,9 +250,9 @@ mod tests {
 
     #[test]
     fn strips_extended_prefix() {
-        assert_eq!(clean_path(Path::new(r"\\?\C:\Users\win11\캡컷 ai편집기")), PathBuf::from(r"C:\Users\win11\캡컷 ai편집기"));
-        assert_eq!(clean_path(Path::new(r"\\?\UNC\nas\share\v")), PathBuf::from(r"\\nas\share\v"));
-        assert_eq!(clean_path(Path::new("/home/x")), PathBuf::from("/home/x"));
+        assert_eq!(plain_path(PathBuf::from(r"\\?\C:\Users\win11\캡컷 ai편집기")), PathBuf::from(r"C:\Users\win11\캡컷 ai편집기"));
+        assert_eq!(plain_path(PathBuf::from(r"\\?\UNC\nas\share\v")), PathBuf::from(r"\\nas\share\v"));
+        assert_eq!(plain_path(PathBuf::from("/home/x")), PathBuf::from("/home/x"));
     }
 
     #[test]

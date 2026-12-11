@@ -27,7 +27,7 @@
 
 ## 🧪 엣지 스튜디오 2.0 (개발 중 · `studio2/`)
 
-마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 5 숏츠·메타**까지 끝난 상태.
+마스터 프롬프트(`MASTER_PROMPT_엣지스튜디오2.md`)에 따라 만드는 데스크탑 편집실. **Phase 6 제품 마감**까지 끝난 상태 (설치 파일 .msi · 첫 실행 안내 · 자동 업데이트).
 
 ```
 studio2/app            Tauri 2 + React 19 + TypeScript (홈 → 편집실 → 내보내기)
@@ -41,6 +41,9 @@ autoedit/thumbs.py     썸네일 3안(A/B/C 레이아웃, Pretendard) + plan_spe
 autoedit/highlights.py 숏츠 하이라이트(Phase 5): 훅 강도(질문·숫자·반전) + 말 밀도 + 완결성으로 15~45초 창 N개
 autoedit/faces.py      얼굴(Phase 5): mediapipe Tasks 검출·블렌드셰이프 표정 점수(없으면 OpenCV), 펀치인 앵커, 표정 피크·선명 프레임
 autoedit/channels.py   채널 프리셋 2개(엣지컴퍼니 / 아크로): 썸네일 칩·포인트색·기본 태그·명함 회사명
+autoedit/setup_tools.py 첫 실행 준비(Phase 6): GPU 확인, 음성 인식 모델 내려받기·진행률 (GET/POST /api/setup)
+studio2/app/src-tauri/engine/  설치본 엔진 꾸러미: run_engine.py(진입점)·bootstrap.ps1(임베디드 파이썬+패키지 설치)·requirements-engine/gpu.txt (+빌드 때 scripts/stage-engine.mjs 가 autoedit·assets 복사, 복사본은 git 제외)
+studio2/release/make_latest.py 자동 업데이트 피드(latest.json) 생성
 assets/models/         mediapipe 얼굴 모델 2개 — 첫 실행 때 자동 내려받음 (git 제외)
 assets/glossary_ko.txt 용어집(한 줄 한 단어): 음성인식 힌트·오타 교정·제품명 자동 강조에 쓴다
 assets/sfx/            Epidemic Sound(Higgsfield MCP) 실음원 효과음 6종 + sources.json (출처·라이선스 기록, mp3 는 git 제외)
@@ -82,6 +85,13 @@ assets/bgm/            로열티프리 BGM(Epidemic Sound) + sources.json — �
 - **업로드 정보** — 제목 5안(훅 문장 2 + 키워드 템플릿 3), 설명란(요약·타임스탬프·채널 서명·해시태그), 태그(채널 기본 태그 + 키워드; 서술어 꼴 토큰 제외), 챕터. `_업로드정보.txt` + `.json`(편집실이 프로젝트를 다시 열 때 읽음). 내보내기 화면에서 제목 클릭 = 복사.
 - **채널 프리셋** — 엣지컴퍼니 / 아크로 ARCO. 썸네일 칩·포인트색·기본 해시태그·명함 회사명·로고가 한 번에 바뀐다 (`GET /api/channels`).
 - **검증 방법** — 숏츠: 1080×1920, 15~45초, -16±1 LUFS, 자막이 하단 안전영역 안. 썸네일: 3장 모두 다른 시각·선명한 프레임·문구가 대사 그대로. 제목·태그에 '최고·유일·100%·완벽' 없음.
+
+### Phase 6 · 제품 마감이 하는 일 (설치 파일 · 첫 실행 · 자동 업데이트)
+
+- **설치 파일(.msi)** — `npx tauri build` (WiX, 한국어). 빌드 직전 `scripts/stage-engine.mjs` 가 엔진 소스(`autoedit/**/*.py`)·글꼴·효과음·얼굴 모델(`assets/`)을 `src-tauri/engine/` 에 모아 리소스로 넣는다(디렉터리 통째 — 글로브 맵은 하위 폴더를 평탄화해 WiX ICE30 중복 오류가 나므로 쓰지 않는다). 설치 파일에는 앱 + 엔진 소스 + 에셋만 들어가 작다. 파이썬 런타임과 패키지(약 300MB, NVIDIA GPU 면 CUDA 런타임 약 2GB 추가)는 **첫 실행 때** `bootstrap.ps1` 이 `%LOCALAPPDATA%\EdgeStudio\engine` 에 내려받아 설치한다(임베디드 파이썬 3.12 + pip). 셸(`lib.rs`)은 `engine_state`/`bootstrap_engine` 명령으로 진행 상황을 화면에 넘기고, 준비가 끝나면 `python.exe run_engine.py` 로 엔진을 띄운다. 주의 두 가지: ① `bootstrap.ps1` 은 UTF-8 **BOM** 필수(Windows PowerShell 5.1 이 한글을 깨뜨려 구문 오류) ② Tauri 가 주는 리소스 경로는 `\\?\C:\…` 확장 형식이라 PowerShell 이 못 읽는다 → `plain_path` 로 접두어를 떼서 넘긴다. 실패 기록은 `%LOCALAPPDATA%\EdgeStudio\engine\bootstrap.log`. 개발 환경(저장소 `.venv`)은 그대로 쓴다.
+- **첫 실행 안내(`screens/Setup.tsx`)** — ① 편집 엔진 준비(실제 status.json 진행률) ② 음성 인식 모델(가장 정확 3.1GB / 정확+빠름 1.6GB / 보통 480MB, 폴더 크기로 진행률) ③ 시작하기. 설명 없이 끝까지 가도록 세 단계뿐이고, 끝나면 설정 `onboarded` 가 켜져 다시 안 나온다. 엔진이 15초 넘게 응답이 없으면 제목줄에 '편집 엔진이 응답하지 않아요 · 다시 시작' 버튼.
+- **자동 업데이트** — `tauri-plugin-updater`. 앱이 켜질 때 `https://github.com/kojinsik112-byte/edge-company/releases/latest/download/latest.json` 을 확인해 새 버전이 있으면 제목줄에 '새 버전 x.y.z 설치' 버튼 → 내려받기 진행률 → 설치 후 재시작. 서명 키는 저장소 밖 `%USERPROFILE%\.tauri\edge-studio.key` (공개키만 `tauri.conf.json` 에). **릴리스 절차**: `tauri.conf.json`·`Cargo.toml` 버전 올림 → `TAURI_SIGNING_PRIVATE_KEY=%USERPROFILE%\.tauri\edge-studio.key` 로 `npx tauri build` → `python studio2/release/make_latest.py 2.0.1 "고친 내용"` → GitHub 릴리스(태그 `v2.0.1`)에 `.msi`·`.msi.sig`·`latest.json` 업로드.
+- **검증 방법** — `msiexec /a <msi> /qn TARGETDIR=<폴더>` 로 풀어 `engine/` 구성 확인 → 앱 실행 → 첫 실행 안내가 뜨고 엔진 준비가 끝나면 홈 → 영상 하나로 완성본까지. 영어 오류·콘솔·경로 입력창 0, 모든 문구 한국어.
 
 ### 개발 환경 띄우기
 

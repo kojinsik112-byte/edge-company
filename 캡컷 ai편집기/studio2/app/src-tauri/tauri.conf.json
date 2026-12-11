@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && node scripts/stage-engine.mjs",
     "frontendDist": "../dist"
   },
   "app": {
@@ -29,11 +29,41 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "targets": [
+      "msi"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
     "windows": {
-      "wix": { "language": "ko-KR" },
-      "webviewInstallMode": { "type": "downloadBootstrapper" }
+      "wix": {
+        "language": "ko-KR"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    },
+    "resources": [
+      "engine"
+    ],
+    "createUpdaterArtifacts": true,
+    "shortDescription": "영상 하나 넣으면 완성본까지",
+    "longDescription": "엣지컴퍼니 영상 편집실 — 컷·자막·효과음·숏츠·썸네일·업로드 정보를 한 번에 만듭니다.",
+    "publisher": "엣지컴퍼니",
+    "copyright": "© 2026 엣지컴퍼니"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4NDZBRjk1Qjg4RjEwQjAKUldTd0VJKzRsYTlHcUpaa0VvR3AzcTFmQkJNVWlDT3pJeUFiSkk1bnpuTXc2NUl0cmxDNWZTNmMK",
+      "endpoints": [
+        "https://github.com/kojinsik112-byte/edge-company/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

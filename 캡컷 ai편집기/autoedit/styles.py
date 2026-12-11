@@ -426,7 +426,7 @@ def auto_emphasis(captions: List[Caption], keywords: Optional[Set[str]] = None) 
     """
     kw = {k.strip() for k in (keywords or set()) if len(k.strip()) >= 2}
     for cap in captions:
-        if cap.emph:
+        if cap.emph is not None:  # {} 도 '사람이 강조를 전부 껐다'는 뜻 — 건드리지 않는다
             continue
         toks = tokens_of(cap.text)
         # 우선순위: 빨강(부정·경고) > 숫자 > 가격말 > 제품명·핵심어 > 감정어(크게). 문장당 최대 2개.

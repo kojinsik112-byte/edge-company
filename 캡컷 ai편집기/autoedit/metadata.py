@@ -117,15 +117,27 @@ def extract_keywords(captions: List[Caption], top_n: int = 12) -> List[str]:
 
     # 고유명사는 조사 떼기에서 보호 ("아크로"의 '로'를 조사로 착각해 "아크"가 되는 문제)
     vocab = sorted(DEFAULT_VOCAB, key=len, reverse=True)
-    counter: Counter = Counter()
+    # 1차: 토큰과 '조사가 붙어 있었는가'를 모은다. '투자가·투자를'처럼 조사가 붙은 적 있는 어간은 명사 증거가 되어
+    #      '투자'가 서술어 어미('…자') 규칙에 걸려 버려지는 일을 막는다.
+    seen: List[Tuple[str, bool]] = []
+    noun_evidence: set = set()
     for cap in captions:
         for raw in _WORD_RE.findall(cap.text):
             if len(raw) < 2:
                 continue
-            token = next((v for v in vocab if raw.startswith(v)), None) or _strip_particle(raw)
-            if len(token) < 2 or token in _STOPWORDS or not _noun_like(token, vocab):
-                continue
-            counter[token] += 1
+            proper = next((v for v in vocab if raw.startswith(v)), None)
+            token = proper or _strip_particle(raw)
+            had_particle = bool(proper) or token != raw
+            if had_particle:
+                noun_evidence.add(token)
+            seen.append((token, had_particle))
+    counter: Counter = Counter()
+    for token, _ in seen:
+        if len(token) < 2 or token in _STOPWORDS:
+            continue
+        if token not in noun_evidence and not _noun_like(token, vocab):
+            continue
+        counter[token] += 1
     return [w for w, _ in counter.most_common(top_n)]
 
 

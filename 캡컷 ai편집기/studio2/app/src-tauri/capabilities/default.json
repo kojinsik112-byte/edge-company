@@ -9,6 +9,8 @@
     "dialog:default",
     "shell:allow-open",
     "fs:default",
-    "opener:default"
+    "opener:default",
+    "process:default",
+    "updater:default"
   ]
 }

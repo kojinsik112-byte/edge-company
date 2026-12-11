@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BgmTrack, Caption, InitData, Job, Seg, SoundPlan, ChannelPreset } from './types'
+import type { BgmTrack, Caption, EngineState, InitData, Job, Seg, SoundPlan, ChannelPreset, SetupState, UpdateInfo } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -65,6 +65,9 @@ export const api = {
     : choice.startsWith('mood:') ? `${API_BASE}/api/bgm/${choice.slice(5)}.wav` : '',
   bgmLibrary: () => req<{ files: BgmTrack[] }>('/api/bgm-library'),
   channels: () => req<{ channels: ChannelPreset[] }>('/api/channels'),
+  setup: (model?: string) => req<SetupState>(`/api/setup${model ? `?model=${encodeURIComponent(model)}` : ''}`),
+  setupModel: (model: string) => req<SetupState['model']>('/api/setup/model', { method: 'POST', body: JSON.stringify({ model }) }),
+  setupDone: () => req<{ ok: boolean }>('/api/setup/done', { method: 'POST', body: '{}' }),
   /** 사운드 계획 — 완성본과 같은 규칙으로 효과음 자리·BGM 더킹 곡선을 계산 */
   soundPlan: (captions: Caption[], total: number, auto_sfx: boolean) =>
     req<SoundPlan>('/api/sound-plan', { method: 'POST', body: JSON.stringify({ captions, total, auto_sfx }) }),
@@ -98,4 +101,44 @@ export async function pickVideoNative(): Promise<string | null> {
   const { open } = await import('@tauri-apps/plugin-dialog')
   const r = await open({ multiple: false, filters: [{ name: '영상', extensions: ['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'] }] })
   return typeof r === 'string' ? r : null
+}
+
+// ── 셸(Rust) 명령 — 설치본에서만. 브라우저 개발 모드에서는 '개발' 상태를 돌려준다
+export async function engineState(): Promise<EngineState> {
+  if (!isTauri()) return { mode: 'dev', status: null, runtime_dir: '' }
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<EngineState>('engine_state')
+}
+export async function bootstrapEngine(): Promise<boolean> {
+  if (!isTauri()) return false
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<boolean>('bootstrap_engine')
+}
+export async function restartEngine(): Promise<boolean> {
+  if (!isTauri()) return false
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<boolean>('restart_engine')
+}
+
+// ── 자동 업데이트 (GitHub 릴리스 latest.json · 서명 검증은 플러그인이 한다)
+export async function checkUpdate(): Promise<UpdateInfo | null> {
+  if (!isTauri()) return null
+  try {
+    const { check } = await import('@tauri-apps/plugin-updater')
+    const u = await check()
+    return u ? { version: u.version, date: u.date, body: u.body } : null
+  } catch { return null }
+}
+export async function installUpdate(onProgress: (pct: number) => void): Promise<void> {
+  const { check } = await import('@tauri-apps/plugin-updater')
+  const { relaunch } = await import('@tauri-apps/plugin-process')
+  const u = await check()
+  if (!u) return
+  let total = 0, got = 0
+  await u.downloadAndInstall((ev) => {
+    if (ev.event === 'Started') total = ev.data.contentLength || 0
+    else if (ev.event === 'Progress') { got += ev.data.chunkLength; if (total) onProgress(Math.round((got / total) * 100)) }
+    else if (ev.event === 'Finished') onProgress(100)
+  })
+  await relaunch()
 }

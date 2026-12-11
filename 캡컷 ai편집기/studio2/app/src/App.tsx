@@ -1,11 +1,13 @@
-import { useEffect } from 'react'
-import { boot, go, reset, useStore } from './store'
+import { useEffect, useState } from 'react'
+import { installUpdate, restartEngine } from './api'
+import { boot, go, reset, setUpdatePct, toast, useStore } from './store'
+import Setup from './screens/Setup'
 import Home from './screens/Home'
 import Working from './screens/Working'
 import EditRoom from './screens/EditRoom'
 import Export from './screens/Export'
 
-const CRUMB: Record<string, string> = { home: '홈', working: '분석', room: '편집실', export: '내보내기' }
+const CRUMB: Record<string, string> = { setup: '준비', home: '홈', working: '분석', room: '편집실', export: '내보내기' }
 
 export default function App() {
   const screen = useStore((s) => s.screen)
@@ -13,7 +15,14 @@ export default function App() {
   const offline = useStore((s) => s.offline)
   const toastMsg = useStore((s) => s.toast)
   const syncing = useStore((s) => s.syncing)
+  const offlineSince = useStore((s) => s.offlineSince)
+  const update = useStore((s) => s.update)
+  const updatePct = useStore((s) => s.updatePct)
+  const [now, setNow] = useState(Date.now())
   useEffect(() => { void boot() }, [])
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t) }, [])
+  // 엔진이 15초 넘게 답이 없으면 — 다시 시작 버튼 (설치본에서만 의미 있음)
+  const stuck = offline && offlineSince > 0 && now - offlineSince > 15000 && screen !== 'setup'
 
   return (
     <div className="app">
@@ -29,8 +38,16 @@ export default function App() {
         {screen === 'room' && (
           <button className="btn primary sm" onClick={() => go('export')} disabled={syncing}>내보내기</button>
         )}
-        <span className="status">{offline ? '편집 엔진을 깨우는 중' : syncing ? '영상을 다시 자르는 중' : ''}</span>
+        {update && updatePct < 0 && (
+          <button className="btn sm ghost upd" onClick={() => { setUpdatePct(0); installUpdate(setUpdatePct).catch(() => { setUpdatePct(-1); toast('업데이트를 받지 못했어요. 나중에 다시 시도해요') }) }}>
+            새 버전 {update.version} 설치
+          </button>
+        )}
+        {updatePct >= 0 && <span className="status">업데이트 받는 중 {updatePct}%</span>}
+        <span className="status">{stuck ? '' : offline ? '편집 엔진을 깨우는 중' : syncing ? '영상을 다시 자르는 중' : ''}</span>
+        {stuck && <button className="btn sm" onClick={() => { void restartEngine(); toast('편집 엔진을 다시 시작했어요') }}>편집 엔진이 응답하지 않아요 · 다시 시작</button>}
       </div>
+      {screen === 'setup' && <Setup />}
       {screen === 'home' && <Home />}
       {screen === 'working' && <Working />}
       {screen === 'room' && <EditRoom />}
