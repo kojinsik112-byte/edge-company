@@ -214,7 +214,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spa
  <div class="wrap">
   <header class="brandbar">
    <div><div class="wordmark">EDGE <i>Booth Draw</i></div><p>입주박람회 부스 자리 추첨 · 업체 명단을 넣으면 구역별로 자리 순서를 공개 추첨합니다</p></div>
-   <div class="who"><b>엣지컴퍼니</b>입주박람회 주관사<br><span style="color:var(--gold)">v3 · 고정 자리 · 여러 시트 지원</span></div>
+   <div class="who"><b>엣지컴퍼니</b>입주박람회 주관사<br><span style="color:var(--gold)">v4 · 사전 배정 · 여러 시트 지원</span></div>
   </header>
   <div class="grid">
    <article class="panel stack">
@@ -236,7 +236,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spa
    </article>
    <article class="panel stack">
     <h2><span class="step">2</span>구역 확인</h2>
-    <p class="note">도면의 부스 칸 수와 이름을 맞춰주세요. 칸이 업체보다 많으면 남는 칸은 공석이 됩니다. 고정 업체는 추첨 전에 자리가 공개되고, 나머지 칸만 추첨합니다. 추첨은 위에서부터 순서대로 진행합니다.</p>
+    <p class="note">도면의 부스 칸 수와 이름을 맞춰주세요. 칸이 업체보다 많으면 남는 칸은 공석이 됩니다. 엑셀 고정 열에 적은 업체는 사전 배정으로 빠지고 나머지 칸만 추첨합니다. 사전 배정은 무대에 나오지 않고 배정표·공지문에 표시됩니다. 추첨은 위에서부터 순서대로 진행합니다.</p>
     <div class="tablebox"><table class="zt"><thead><tr><th>순서</th><th>구역</th><th>업체</th><th>부스 칸 수</th><th>부스 이름</th><th></th></tr></thead><tbody id="zones"></tbody></table></div>
    </article>
   </div>
@@ -627,7 +627,7 @@ const STORE = 'edge-booth-draw-v1';
 try { S.site = JSON.parse(localStorage.getItem(STORE) || '{}').site || ''; } catch (e) { /* 저장 불가 환경 */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ site: S.site })); } catch (e) { /* 무시 */ } };
 const label = (z, i) => `${z.prefix}${i + 1}`;
-/* 구역 z: vendors(전체) · rand(추첨 대상) · fixed{칸 번호: 업체}(추첨 전 공개되는 고정 자리) · booths(칸 수)
+/* 구역 z: vendors(전체) · rand(추첨 대상) · fixed{칸 번호: 업체}(엑셀 고정 열 = 사전 배정, 추첨 대상에서 빠지고 배정표·공지문에 '사전 배정'으로 표시) · booths(칸 수)
    무대 상태: free(추첨할 칸 번호들) · step(공개한 칸 수) · assign[칸](업체 | null=공석 | undefined=추첨 전) · pool(남은 업체) */
 const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -641,6 +641,7 @@ const zDone = z => !!z.free && z.step >= z.free.length;
 const cellAt = (z, b) => z.assign ? z.assign[b] : z.fixed[b];
 const drawnOf = z => z.rand.length - (z.pool ? z.pool.length : z.rand.length);
 const sum = (arr, f) => arr.reduce((n, x) => n + f(x), 0);
+const freeLabels = z => { const L = z.free.map(b => label(z, b)); return L.length <= 6 ? L.join(' · ') : `${L[0]} ~ ${L[L.length - 1]}`; };
 
 /* ---------- 봉인(커밋-공개) 추첨: 열쇠 하나로 모든 자리가 정해지고, 열쇠의 지문을 먼저 공개한다 ---------- */
 const SHA_K = Uint32Array.from([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
@@ -855,7 +856,7 @@ const UI = {
   refresh() {
     const src = S.src, D = drawZones(), F = fixedZones(), v = sum(S.zones, z => z.vendors.length), r = sum(S.zones, z => z.rand.length);
     const shName = S.sheets && S.sheets.length > 1 && src.sheet != null ? ` · 시트 '${esc(S.sheets[src.sheet].name)}'` : '';
-    this.status(`<b>${esc(src.fileName)}</b>${shName} · 업체 <b>${v}</b>곳 (추첨 <b>${r}</b> · 고정 <b>${v - r}</b>) · 추첨 구역 <b>${D.length}</b>개${F.length ? ` · 고정 구역 ${F.length}개` : ''}${src.sample ? '<span class="tag">예시 명단 · 실제 파일을 넣으면 바뀝니다</span>' : ''}${S.dup.length ? `<br>같은 구역에 두 번 적힌 업체 ${S.dup.length}건은 한 번만 넣었습니다: ${esc(S.dup.join(', '))}` : ''}${S.warn.length ? `<br>확인 필요: ${esc(S.warn.join(' / '))}` : ''}`);
+    this.status(`<b>${esc(src.fileName)}</b>${shName} · 업체 <b>${v}</b>곳 (추첨 <b>${r}</b> · 사전 배정 <b>${v - r}</b>) · 추첨 구역 <b>${D.length}</b>개${F.length ? ` · 사전 배정 구역 ${F.length}개` : ''}${src.sample ? '<span class="tag">예시 명단 · 실제 파일을 넣으면 바뀝니다</span>' : ''}${S.dup.length ? `<br>같은 구역에 두 번 적힌 업체 ${S.dup.length}건은 한 번만 넣었습니다: ${esc(S.dup.join(', '))}` : ''}${S.warn.length ? `<br>확인 필요: ${esc(S.warn.join(' / '))}` : ''}`);
     const opt = (sel, none) => (none ? `<option value="">${none}</option>` : '') + src.cols.map((c, k) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(c)}</option>`).join('');
     const sheetSel = S.sheets && S.sheets.length > 1 ? `<label>시트<select data-f="sheet">${S.sheets.map((sh, k) => `<option value="${k}" ${k === src.sheet ? 'selected' : ''}>${esc(sh.name || `시트${k + 1}`)}</option>`).join('')}</select></label>` : '';
     $('#mapping').innerHTML = `${sheetSel}<label>구역 열<select data-f="zone">${opt(src.map.zone, '— 없음 (한 구역) —')}</select></label><label>업체명 열<select data-f="name">${opt(src.map.name)}</select></label><label>고정 열<select data-f="fix">${opt(src.map.fix, '— 없음 (전부 추첨) —')}</select></label>`;
@@ -867,8 +868,8 @@ const UI = {
   },
   renderZones() {
     $('#zones').innerHTML = S.zones.map((z, i) => {
-      const fx = fixedList(z), vs = [z.rand.join(', '), fx.map(b => `${z.fixed[b]} → ${label(z, b)} 고정`).join(', ')].filter(Boolean).join(' · ');
-      const tag = !z.rand.length ? '<span class="ztag">고정 · 추첨 없음</span>' : fx.length ? `<span class="ztag">고정 ${fx.length}</span>` : '';
+      const fx = fixedList(z), vs = [z.rand.join(', '), fx.map(b => `${z.fixed[b]} → ${label(z, b)} 사전 배정`).join(', ')].filter(Boolean).join(' · ');
+      const tag = !z.rand.length ? '<span class="ztag">사전 배정 · 추첨 없음</span>' : fx.length ? `<span class="ztag">사전 배정 ${fx.length}</span>` : '';
       return `<tr data-i="${i}">
       <td class="n">${i + 1}</td>
       <td><div class="zn">${esc(z.name)}${tag}</div><div class="vs" title="${esc(vs)}">${esc(vs)}</div></td>
@@ -890,8 +891,8 @@ const UI = {
   },
   renderLaunch() {
     const D = drawZones(), F = fixedZones(), v = sum(S.zones, z => z.vendors.length), r = sum(S.zones, z => z.rand.length), b = sum(S.zones, z => z.booths);
-    $('#launch-sum').innerHTML = !v ? '업체 명단을 먼저 불러와 주세요.' : !r ? '모든 업체가 고정 자리라 추첨할 칸이 없습니다. 고정 열을 확인해 주세요.'
-      : `<b>추첨 ${D.length}개 구역</b>${F.length ? ` · 고정 ${F.length}개 구역` : ''} · 업체 <b>${v}곳</b> (추첨 ${r} · 고정 ${v - r}) · 부스 <b>${b}칸</b>${b > v ? ` (공석 ${b - v}칸)` : ''}${S.log.length ? `<br>진행 중인 추첨이 있습니다 (배정 ${S.log.length}곳). 지우려면 배정표 화면의 '처음부터 다시'를 누르세요.` : ''}`;
+    $('#launch-sum').innerHTML = !v ? '업체 명단을 먼저 불러와 주세요.' : !r ? '모든 업체가 사전 배정이라 추첨할 칸이 없습니다. 엑셀의 고정 열을 확인해 주세요.'
+      : `<b>추첨 ${D.length}개 구역</b>${F.length ? ` · 사전 배정 ${F.length}개 구역` : ''} · 업체 <b>${v}곳</b> (추첨 ${r} · 사전 배정 ${v - r}) · 부스 <b>${b}칸</b>${b > v ? ` (공석 ${b - v}칸)` : ''}${S.log.length ? `<br>진행 중인 추첨이 있습니다 (배정 ${S.log.length}곳). 지우려면 배정표 화면의 '처음부터 다시'를 누르세요.` : ''}`;
     $('#btn-launch').disabled = !r;
     $('#btn-launch').textContent = S.sealed ? '무대로 돌아가기' : '추첨 무대 열기';
     if (S.sealed) $('#launch-sum').innerHTML += `<br>봉인된 추첨이 진행 중이라 구역을 바꿀 수 없습니다 (봉인 코드 ${esc(S.commit)}).`;
@@ -905,7 +906,7 @@ const Stage = {
     if (fresh) {
       S.zones.forEach(z => {
         z.free = freeOf(z); z.assign = range(z.booths).map(b => z.fixed[b]); z.step = 0; z.pool = [...z.rand]; delete z.plan;
-        if (!z.rand.length) { z.free.forEach(b => { z.assign[b] = null; }); z.step = z.free.length; } // 고정만 있는 구역은 추첨 없이 확정
+        if (!z.rand.length) { z.free.forEach(b => { z.assign[b] = null; }); z.step = z.free.length; } // 사전 배정만 있는 구역은 추첨 없이 확정
       });
       S.log = []; S.cur = Math.max(0, S.zones.findIndex(z => z.rand.length)); S.startedAt = new Date();
       S.key = freshKey(); S.sealed = false; S.mixes = 0; S.tests = 0; S.commit = ''; this.lastTest = null;
@@ -924,14 +925,13 @@ const Stage = {
   renderProof() {
     $('#test-n').textContent = S.tests; $('#mix-n').textContent = S.mixes; $('#mix-fp').textContent = sealCode(S.key);
   },
-  test() { // 시연용: 매번 새 난수로 전 구역을 섞어 보여준다 (봉인 열쇠와 무관). 고정 칸은 그대로
+  test() { // 시연용: 매번 새 난수로 추첨 칸을 섞어 보여준다 (봉인 열쇠와 무관). 사전 배정 칸은 추첨 대상이 아니라 빠짐
     Snd.init(); S.tests++;
     const plan = planFor(freshKey()), prev = this.lastTest;
-    $('#test-out').innerHTML = `<p class="cap">테스트 ${S.tests}회차 결과 · 실제 추첨과 무관합니다 · 고정 칸은 매번 같습니다${prev ? ' · 직전 테스트와 달라진 칸은 밝게 표시' : ''}</p>` + drawZones().map(z => {
+    $('#test-out').innerHTML = `<p class="cap">테스트 ${S.tests}회차 결과 · 실제 추첨과 무관합니다${prev ? ' · 직전 테스트와 달라진 칸은 밝게 표시' : ''}</p>` + drawZones().map(z => {
       const free = freeOf(z);
-      return `<div class="tz"><h4>${esc(z.name)}</h4><ol>${range(z.booths).map(b => {
-        if (b in z.fixed) return `<li class="fx"><span>${esc(label(z, b))}</span>${esc(z.fixed[b])}<i>고정</i></li>`;
-        const k = free.indexOf(b), v = plan[z.name][k] ?? null, pv = prev ? prev[z.name]?.[k] ?? null : v;
+      return `<div class="tz"><h4>${esc(z.name)}</h4><ol>${free.map((b, k) => {
+        const v = plan[z.name][k] ?? null, pv = prev ? prev[z.name]?.[k] ?? null : v;
         return `<li class="${pv !== v ? 'chg' : ''}"><span>${esc(label(z, b))}</span>${v ? esc(v) : '공석'}</li>`;
       }).join('')}</ol></div>`;
     }).join('');
@@ -957,20 +957,20 @@ const Stage = {
     const sealed = S.sealed;
     $('#proof').hidden = sealed; ['#zhead', '#booths', '.pool', '#ztabs'].forEach(q => { $(q).hidden = !sealed; });
     if (!sealed) { this.renderProof(); this.renderMeta(); this.renderControls(); return; }
-    const z = S.zones[S.cur], D = drawZones(), fx = fixedList(z);
-    $('#zhead').innerHTML = `<div class="eyebrow">Zone ${D.indexOf(z) + 1} / ${D.length}</div><h2>${esc(z.name)} 구역</h2><p>추첨 ${z.rand.length}곳${fx.length ? ` · 고정 ${fx.map(b => `${esc(label(z, b))} ${esc(z.fixed[b])}`).join(', ')}` : ''} · 부스 ${z.booths}칸${z.booths > 1 ? ` (${esc(label(z, 0))}~${esc(label(z, z.booths - 1))})` : ''}</p>`;
+    const z = S.zones[S.cur], D = drawZones();
+    $('#zhead').innerHTML = `<div class="eyebrow">Zone ${D.indexOf(z) + 1} / ${D.length}</div><h2>${esc(z.name)} 구역</h2><p>추첨 ${z.rand.length}곳 · 부스 ${z.free.length}칸 (${esc(freeLabels(z))})</p>`;
     $('#zhead').style.animation = 'none'; void $('#zhead').offsetWidth; $('#zhead').style.animation = '';
-    $('#booths').innerHTML = range(z.booths).map(b => {
-      const v = z.assign[b], done = v !== undefined, isFx = b in z.fixed;
-      return `<div class="booth ${done ? (v ? 'done' : 'empty') : ''} ${isFx ? 'fixed' : ''}" style="animation-delay:${Math.min(b * 45, 600)}ms"><div class="b-in">
+    $('#booths').innerHTML = z.free.map((b, k) => {
+      const v = z.assign[b], done = v !== undefined;
+      return `<div class="booth ${done ? (v ? 'done' : 'empty') : ''}" data-b="${b}" style="animation-delay:${Math.min(k * 45, 600)}ms"><div class="b-in">
         <div class="b-face b-back"><span class="b-no">${esc(label(z, b))}</span><span class="b-roll">${done && !v ? '공석' : '?'}</span></div>
-        <div class="b-face b-front"><span class="b-no">${esc(label(z, b))}</span><b class="b-name">${esc(v || '')}</b>${isFx ? '<span class="b-tag">고정</span>' : ''}</div></div></div>`;
+        <div class="b-face b-front"><span class="b-no">${esc(label(z, b))}</span><b class="b-name">${esc(v || '')}</b></div></div></div>`;
     }).join('');
     this.renderChips(); this.renderTabs(); this.renderMeta(); this.renderControls();
   },
   renderChips() {
     const z = S.zones[S.cur];
-    $('#chips').innerHTML = z.vendors.map(v => { const b = z.assign.indexOf(v), isFx = b >= 0 && b in z.fixed; return `<span class="chip ${b >= 0 ? 'picked' : ''} ${isFx ? 'fixed' : ''}" data-v="${esc(v)}">${esc(v)}${b >= 0 ? `<em>${isFx ? '고정 · ' : ''}${esc(label(z, b))}</em>` : ''}</span>`; }).join('');
+    $('#chips').innerHTML = z.rand.map(v => { const b = z.assign.indexOf(v); return `<span class="chip ${b >= 0 ? 'picked' : ''}" data-v="${esc(v)}">${esc(v)}${b >= 0 ? `<em>${esc(label(z, b))}</em>` : ''}</span>`; }).join('');
   },
   flashChip(name) { $$('#chips .chip').forEach(c => c.classList.toggle('flash', c.dataset.v === name)); },
   renderTabs() {
@@ -978,8 +978,8 @@ const Stage = {
     $$('#ztabs button').forEach(b => b.onclick = () => { if (this.busy) return; S.cur = +b.dataset.i; this.render(); });
   },
   renderMeta() {
-    const D = drawZones(), r = sum(S.zones, z => z.rand.length), fx = sum(S.zones, z => z.vendors.length) - r;
-    $('#st-meta').innerHTML = S.sealed ? `구역 <b>${D.indexOf(S.zones[S.cur]) + 1}</b> / ${D.length} · 배정 <b>${S.log.length}</b> / ${r}곳<br>봉인 <code>${esc(S.commit)}</code>` : `추첨 업체 <b>${r}</b>곳${fx ? ` · 고정 ${fx}곳` : ''}<br>봉인 전`;
+    const D = drawZones(), r = sum(S.zones, z => z.rand.length);
+    $('#st-meta').innerHTML = S.sealed ? `구역 <b>${D.indexOf(S.zones[S.cur]) + 1}</b> / ${D.length} · 배정 <b>${S.log.length}</b> / ${r}곳<br>봉인 <code>${esc(S.commit)}</code>` : `추첨 업체 <b>${r}</b>곳<br>봉인 전`;
   },
   renderControls() {
     const z = S.zones[S.cur], go = $('#btn-go'), batch = $('#btn-batch');
@@ -993,8 +993,8 @@ const Stage = {
   async drawOne(fast) {
     const z = S.zones[S.cur];
     if (zDone(z) || !z.pool.length) return;
-    const k = z.step, bi = z.free[k], cards = $$('#booths .booth'), card = cards[bi], roll = card.querySelector('.b-roll');
-    const pick = z.plan[k]; // 봉인 열쇠로 확정된 순서를 추첨 칸 1번부터 공개 (고정 칸은 건너뜀)
+    const k = z.step, bi = z.free[k], card = $(`#booths .booth[data-b="${bi}"]`), roll = card.querySelector('.b-roll');
+    const pick = z.plan[k]; // 봉인 열쇠로 확정된 순서를 추첨 칸 1번부터 공개 (사전 배정 칸은 무대에 없음)
     card.classList.add('active', 'rolling');
     card.scrollIntoView({ block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
     const total = REDUCED ? 200 : fast ? 650 : z.pool.length === 1 ? 700 : 2300;
@@ -1014,7 +1014,7 @@ const Stage = {
     z.pool.splice(z.pool.indexOf(pick), 1); z.assign[bi] = pick; z.step++;
     S.log.push({ zone: z.name, booth: label(z, bi), vendor: pick, at: new Date() });
     if (!z.pool.length) while (z.step < z.free.length) { // 업체가 다 배정되면 남은 추첨 칸은 공석
-      const b = z.free[z.step++], c = cards[b]; c.classList.add('empty'); c.querySelector('.b-roll').textContent = '공석'; z.assign[b] = null;
+      const b = z.free[z.step++], c = $(`#booths .booth[data-b="${b}"]`); c.classList.add('empty'); c.querySelector('.b-roll').textContent = '공석'; z.assign[b] = null;
     }
     this.renderChips(); this.flashChip(''); this.renderMeta(); this.renderTabs();
   },
@@ -1075,13 +1075,13 @@ const Results = {
     $('#res-title').textContent = `${S.site ? S.site + ' ' : ''}부스 자리 배정표`;
     $('#res-sub').textContent = `${fmtTime(S.startedAt)} 공개 추첨 · 주관 엣지컴퍼니`;
     const D = drawZones(), F = fixedZones();
-    const li = (z, b) => { const v = cellAt(z, b), isFx = b in z.fixed; return `<li class="${v ? '' : 'e'}"><span>${esc(label(z, b))}</span><b>${esc(cellText(v))}</b>${isFx ? '<i>고정</i>' : ''}</li>`; };
-    $('#ledger').innerHTML = D.map(z => { const fx = fixedList(z).length; return `<section class="lg"><h3>${esc(z.name)}<small>추첨 ${drawnOf(z)}/${z.rand.length}${fx ? ` · 고정 ${fx}` : ''} · ${z.booths}칸</small></h3><ol>${range(z.booths).map(b => li(z, b)).join('')}</ol></section>`; }).join('')
-      + (F.length ? `<section class="lg"><h3>고정 자리<small>추첨 없음 · ${F.length}개 품목</small></h3><ol>${F.map(z => range(z.booths).map(b => li(z, b)).join('')).join('')}</ol></section>` : '');
+    const li = (z, b) => { const v = cellAt(z, b), isFx = b in z.fixed; return `<li class="${v ? '' : 'e'}"><span>${esc(label(z, b))}</span><b>${esc(cellText(v))}</b>${isFx ? '<i>사전 배정</i>' : ''}</li>`; };
+    $('#ledger').innerHTML = D.map(z => { const fx = fixedList(z).length; return `<section class="lg"><h3>${esc(z.name)}<small>추첨 ${drawnOf(z)}/${z.rand.length}${fx ? ` · 사전 배정 ${fx}` : ''} · ${z.booths}칸</small></h3><ol>${range(z.booths).map(b => li(z, b)).join('')}</ol></section>`; }).join('')
+      + (F.length ? `<section class="lg"><h3>사전 배정<small>추첨 없음 · ${F.length}개 품목</small></h3><ol>${F.map(z => range(z.booths).map(b => li(z, b)).join('')).join('')}</ol></section>` : '');
     const v = sum(S.zones, z => z.vendors.length), r = sum(S.zones, z => z.rand.length), b = sum(S.zones, z => z.booths), last = S.log.length ? S.log[S.log.length - 1].at : null;
-    $('#proof-dl').innerHTML = [['업체', `${v}곳 (추첨 ${r} · 고정 ${v - r})`], ['구역', `추첨 ${D.length}개${F.length ? ` · 고정 ${F.length}개` : ''}`], ['부스', `${b}칸${b > v ? ` (공석 ${b - v})` : ''}`], ['추첨 배정', `${S.log.length} / ${r}곳`],
+    $('#proof-dl').innerHTML = [['업체', `${v}곳 (추첨 ${r} · 사전 배정 ${v - r})`], ['구역', `추첨 ${D.length}개${F.length ? ` · 사전 배정 ${F.length}개` : ''}`], ['부스', `${b}칸${b > v ? ` (공석 ${b - v})` : ''}`], ['추첨 배정', `${S.log.length} / ${r}곳`],
       ['봉인 코드', S.commit || '봉인 전'], ['봉인 시각', fmtTime(S.sealedAt)], ['현장 섞기 · 테스트', `${S.mixes}회 · ${S.tests}회`], ['마지막 배정', fmtTime(last)],
-      ['방식', '고정 자리는 추첨 전 공개 · 나머지 칸은 봉인 열쇠(SHA-256)로 구역별 순서 확정 → 1번 칸부터 공개'], ['난수', 'Web Crypto API + 현장 섞기']]
+      ['방식', '사전 배정 자리는 추첨 대상에서 제외 · 나머지 칸은 봉인 열쇠(SHA-256)로 구역별 순서 확정 → 1번 칸부터 공개'], ['난수', 'Web Crypto API + 현장 섞기']]
       .map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('');
     const done = allDone();
     $('#seal-key').textContent = !S.sealed ? '봉인 전입니다.' : done ? `열쇠: ${toHex(S.key)}` : '열쇠는 모든 구역 추첨이 끝나면 공개됩니다.';
@@ -1098,17 +1098,17 @@ const Results = {
   },
   notice() {
     const L = [`[${S.site || '입주박람회'}] 부스 자리 추첨 결과`, `${fmtTime(S.sealedAt || S.startedAt)} 공개 추첨 · 봉인 코드 ${S.commit || '-'} · 현장 섞기 ${S.mixes}회`, ''];
-    const line = (z, b) => { const v = cellAt(z, b); return `${label(z, b)}  ${v ? v : `(${cellText(v)})`}${b in z.fixed ? ' (고정)' : ''}`; };
+    const line = (z, b) => { const v = cellAt(z, b); return `${label(z, b)}  ${v ? v : `(${cellText(v)})`}${b in z.fixed ? ' (사전 배정)' : ''}`; };
     for (const z of drawZones()) { L.push(`■ ${z.name}`); range(z.booths).forEach(b => L.push(line(z, b))); L.push(''); }
     const F = fixedZones();
-    if (F.length) { L.push('■ 고정 자리 (추첨 없음)'); F.forEach(z => range(z.booths).forEach(b => L.push(line(z, b).replace(' (고정)', '')))); L.push(''); }
+    if (F.length) { L.push('■ 사전 배정 (추첨 없음)'); F.forEach(z => range(z.booths).forEach(b => L.push(line(z, b).replace(' (사전 배정)', '')))); L.push(''); }
     if (allDone()) L.push(`검증용 열쇠: ${toHex(S.key)}`, '(열쇠의 SHA-256 앞 16자리가 추첨 전 공개한 봉인 코드와 같습니다)', '');
     L.push('자리 관련 문의는 주관사 엣지컴퍼니로 연락 주세요.');
     copyText(L.join('\n'), '업체 공지문을 복사했습니다. 단톡방에 붙여넣으세요.');
   },
   xls() {
     const L = [['구역', '부스', '업체명', '구분'].join('\t')];
-    for (const z of S.zones) for (const b of range(z.booths)) { const v = cellAt(z, b); L.push([z.name, label(z, b), v || '', b in z.fixed ? '고정' : v === null ? '공석' : v ? '추첨' : '추첨 전'].join('\t')); }
+    for (const z of S.zones) for (const b of range(z.booths)) { const v = cellAt(z, b); L.push([z.name, label(z, b), v || '', b in z.fixed ? '사전 배정' : v === null ? '공석' : v ? '추첨' : '추첨 전'].join('\t')); }
     copyText(L.join('\n'), '배정표를 복사했습니다. 엑셀에 붙여넣으세요.');
   },
 };
