@@ -191,7 +191,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spa
 .lg li{display:grid;grid-template-columns:minmax(78px,max-content) minmax(0,1fr) auto;gap:10px;padding:6px 6px;border-bottom:1px solid var(--line);font-size:16px}
 .lg li:last-child{border-bottom:0}
 .lg li span{font:700 15px/1.5 var(--f-display);color:var(--gold)}
-.lg li b{font:700 16px/1.5 var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg li b{font:700 16px/1.45 var(--f-display);word-break:keep-all;overflow-wrap:anywhere}
 .lg li.e b{color:var(--muted);font-weight:500}
 .proof{border:1px solid var(--line-2);border-radius:6px;padding:18px 20px;display:grid;gap:10px;background:var(--ink)}
 .proof dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
@@ -214,7 +214,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spa
  <div class="wrap">
   <header class="brandbar">
    <div><div class="wordmark">EDGE <i>Booth Draw</i></div><p>입주박람회 부스 자리 추첨 · 업체 명단을 넣으면 구역별로 자리 순서를 공개 추첨합니다</p></div>
-   <div class="who"><b>엣지컴퍼니</b>입주박람회 주관사<br><span style="color:var(--gold)">v4 · 사전 배정 · 여러 시트 지원</span></div>
+   <div class="who"><b>엣지컴퍼니</b>입주박람회 주관사<br><span style="color:var(--gold)">v4.1 · 여러 시트 지원</span></div>
   </header>
   <div class="grid">
    <article class="panel stack">
@@ -1075,9 +1075,8 @@ const Results = {
     $('#res-title').textContent = `${S.site ? S.site + ' ' : ''}부스 자리 배정표`;
     $('#res-sub').textContent = `${fmtTime(S.startedAt)} 공개 추첨 · 주관 엣지컴퍼니`;
     const D = drawZones(), F = fixedZones();
-    const li = (z, b) => { const v = cellAt(z, b), isFx = b in z.fixed; return `<li class="${v ? '' : 'e'}"><span>${esc(label(z, b))}</span><b>${esc(cellText(v))}</b>${isFx ? '<i>사전 배정</i>' : ''}</li>`; };
-    $('#ledger').innerHTML = D.map(z => { const fx = fixedList(z).length; return `<section class="lg"><h3>${esc(z.name)}<small>추첨 ${drawnOf(z)}/${z.rand.length}${fx ? ` · 사전 배정 ${fx}` : ''} · ${z.booths}칸</small></h3><ol>${range(z.booths).map(b => li(z, b)).join('')}</ol></section>`; }).join('')
-      + (F.length ? `<section class="lg"><h3>사전 배정<small>추첨 없음 · ${F.length}개 품목</small></h3><ol>${F.map(z => range(z.booths).map(b => li(z, b)).join('')).join('')}</ol></section>` : '');
+    const li = (z, b) => { const v = cellAt(z, b); return `<li class="${v ? '' : 'e'}"><span>${esc(label(z, b))}</span><b>${esc(cellText(v))}</b></li>`; };
+    $('#ledger').innerHTML = S.zones.map(z => `<section class="lg"><h3>${esc(z.name)}<small>${z.booths}칸</small></h3><ol>${range(z.booths).map(b => li(z, b)).join('')}</ol></section>`).join(''); // 품목 순서대로, 칸 번호 순서대로
     const v = sum(S.zones, z => z.vendors.length), r = sum(S.zones, z => z.rand.length), b = sum(S.zones, z => z.booths), last = S.log.length ? S.log[S.log.length - 1].at : null;
     $('#proof-dl').innerHTML = [['업체', `${v}곳 (추첨 ${r} · 사전 배정 ${v - r})`], ['구역', `추첨 ${D.length}개${F.length ? ` · 사전 배정 ${F.length}개` : ''}`], ['부스', `${b}칸${b > v ? ` (공석 ${b - v})` : ''}`], ['추첨 배정', `${S.log.length} / ${r}곳`],
       ['봉인 코드', S.commit || '봉인 전'], ['봉인 시각', fmtTime(S.sealedAt)], ['현장 섞기 · 테스트', `${S.mixes}회 · ${S.tests}회`], ['마지막 배정', fmtTime(last)],
