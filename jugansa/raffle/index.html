@@ -9,20 +9,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..700&family=Cinzel:wght@500..800&family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=Noto+Serif+KR:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
-/* Layout: 준비 콘솔(3단계, 2열) → 무대(전면 아레나 + 우측 레일) → 결과 원장. 무대 송출용 단일 다크 테마. */
+/* Layout: 준비 콘솔(3단계, 2열) → 무대(전면 아레나 + 우측 레일) → 결과 원장. 엣지 메인 = 블랙 + 샴페인 골드. */
 :root{
-  --ink:#060b17;        /* 무대 바닥 */
-  --navy:#0c1630;       /* 패널 */
-  --navy-2:#13213f;     /* 올라온 면 */
-  --navy-3:#1c2d55;     /* 카드 하이라이트 */
+  --ink:#070707;        /* 무대 바닥 (블랙) */
+  --navy:#111110;       /* 패널 */
+  --navy-2:#191816;     /* 올라온 면 */
+  --navy-3:#26231d;     /* 카드 하이라이트 (웜 차콜) */
   --gold:#d8ba7a;       /* 샴페인 골드 */
   --gold-hi:#f4e2b4;
   --gold-deep:#9a7434;
   --ivory:#f4eee1;
-  --muted:#b2bbcf;
+  --muted:#bdb6a8;
   --line:rgba(216,186,122,.20);
   --line-2:rgba(216,186,122,.48);
-  --veil:rgba(3,6,14,.80);
+  --veil:rgba(0,0,0,.82);
   --glow:rgba(216,186,122,.12);
   --ruby:#e3848a;
   --jade:#86cdb0;
@@ -417,8 +417,8 @@ details[open] summary{margin-bottom:10px}
      <div class="row">
       <span class="note">무대 테마</span>
       <div class="seg" role="radiogroup" aria-label="무대 테마">
+       <label><input type="radio" name="skin" value="gold"><span>블랙 골드 (엣지 메인)</span></label>
        <label><input type="radio" name="skin" value="sweet"><span>스윗 아이스크림</span></label>
-       <label><input type="radio" name="skin" value="gold"><span>클래식 골드</span></label>
       </div>
      </div>
      <div class="modes" id="modes"></div>
@@ -682,12 +682,18 @@ async function parseFile(file) {
 const CAFE_DATE = /^(\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.?\s+\d{1,2}:\d{2})(.*)$/;
 const CAFE_JUNK = /^(\d{1,4}|답글쓰기|등록순|최신순|새로고침|댓글|.*클린봇.*)$/;
 const looksCafe = t => (t.match(/\d{4}\.\s?\d{1,2}\.\s?\d{1,2}\.?\s+\d{1,2}:\d{2}\s*\[?답글쓰기/g) || []).length >= 2;
-function splitUnit(author) { // '110동 1201호 하늘맘B' · '1051404' · '105 2002 별빛A' → [동호수, 닉네임]
-  const s = String(author).replace(/\s+/g, ' ').trim();
-  for (const re of [/^(\d{3})\s*동\s*(\d{2,4})\s*호?\s*(.*)$/, /^(\d{3})\s+(\d{3,4})(?!\d)\s*(.*)$/, /^(\d{3})(\d{3,4})(?!\d)\s*(.*)$/]) {
-    const m = s.match(re);
-    if (m) { const ho = +m[2]; if (ho >= 101 && ho <= 4999 && ho % 100 >= 1 && ho % 100 <= 12) return [`${+m[1]}동 ${ho}호`, m[3].trim()]; }
+function splitUnit(author) { // '110동 1201호 하늘맘B' · '1051404' · '105 2002 별빛A' → [동호수, 닉네임], '조합원 105동 져니' → ['105동', '져니']
+  const s = String(author).replace(/\s+/g, ' ').trim().replace(/^조합원\s*/, '');
+  const pats = [/^(\d{3})\s*동\s*(\d{2,4})\s*(호?)\s*(.*)$/, /^(\d{3})\s+(\d{3,4})(?!\d)()\s*(.*)$/, /^(\d{3})(\d{3,4})(?!\d)()\s*(.*)$/];
+  for (let i = 0; i < pats.length; i++) {
+    const m = s.match(pats[i]);
+    if (!m) continue;
+    const ho = +m[2], nick = m[4].trim();
+    if (i === 0 && !m[3] && !nick && m[2].length === 3) continue; // '109동109' → 닉네임으로 처리
+    if (ho >= 101 && ho <= 4999 && ho % 100 >= 1 && ho % 100 <= 12) return [`${+m[1]}동 ${ho}호`, nick];
   }
+  const d = s.match(/^(1\d{2})\s*동\s*(.*)$/) || s.match(/^(1\d{2})(?:\s+|(?=[^\d\s]))(\D.*)$/);
+  if (d) return [`${+d[1]}동`, d[2].trim()];
   return ['', s];
 }
 function parseCafeText(text) {
@@ -775,11 +781,11 @@ function maskPhone(p) {
   if (!S.opts.mask) return fmtPhone(p);
   return `${p.slice(0, 3)}-****-${p.slice(-4)}`;
 }
-const disp = p => ({ name: maskName(p.name), unit: maskUnit(p.unit), sub: maskUnit(p.unit) || (p.phone ? maskPhone(p.phone) : `No.${String(p.no).padStart(3, '0')}`) });
+const disp = p => ({ name: maskName(p.name), unit: maskUnit(p.unit), sub: maskUnit(p.unit) || (p.phone ? maskPhone(p.phone) : '') });
 const shortComment = (c, n = 70) => { c = String(c ?? '').replace(/\s+/g, ' ').trim(); return c.length > n ? c.slice(0, n - 1) + '…' : c; };
 
 /* ---------- 상태 ---------- */
-const STORE_KEY = 'edge-grand-draw-v2';
+const STORE_KEY = 'edge-grand-draw-v3';
 const S = {
   src: null,          // { rows, cols, map, body, unit2, fileName, sample }
   persons: [],        // 최종 추첨 대상
@@ -788,7 +794,7 @@ const S = {
     { label: '감사 선물', name: '배스킨라빈스 아이스크림 케이크 교환권', qty: 20 },
   ],
   opts: { dup: 'unique', mask: true, comment: false, order: 'low', ladder: 6, exclude: '' },
-  mode: 'scoop', skin: 'sweet', site: '성동자이 리버뷰', title: '1,000명 돌파 기념 감사 이벤트',
+  mode: 'scoop', skin: 'gold', site: '성동자이 리버뷰', title: '1,000명 돌파 기념 감사 이벤트',
   // 무대 상태
   won: [], wonIds: new Set(), left: [], order: [], startedAt: null,
 };
@@ -827,7 +833,7 @@ function buildPersons() {
     if (exNames.has(name) || (phone && exDigits.some(d => phone.endsWith(d)))) { S.stats.excluded++; continue; }
     const comment = get(r, m.comment), reply = get(r, m.reply);
     const w = clamp(parseInt(digits(get(r, m.weight)), 10) || 1, 1, 10);
-    const key = S.opts.dup === 'none' ? Symbol() : S.opts.dup === 'household' && unit ? 'u' + digits(unit) : phone ? 'p' + phone : 'n' + name.replace(/\s/g, '') + '|' + digits(unit);
+    const key = S.opts.dup === 'none' ? Symbol() : S.opts.dup === 'household' && /호/.test(unit) ? 'u' + digits(unit) : phone ? 'p' + phone : 'n' + name.replace(/\s/g, '') + '|' + digits(unit);
     const prev = byKey.get(key);
     if (prev) {
       S.stats.dup++;
@@ -1205,16 +1211,15 @@ const Reveal = {
     if (staged) this.play(p, d); else this.finale(one);
     return done;
   },
-  unitLine(p, d) { return [d.unit, p.phone ? maskPhone(p.phone) : ''].filter(Boolean).join(' · ') || `No.${String(p.no).padStart(3, '0')}`; },
+  unitLine(p, d) { return [d.unit, p.phone ? maskPhone(p.phone) : ''].filter(Boolean).join(' · '); },
   async play(p, d) { // 동 → 호 → 이름 한 글자씩
     const seq = this.seq = { skip: false, p, d };
     const step = ms => seq.skip ? Promise.resolve() : wait(ms);
     Snd.heartOn();
-    const unit = $('#rv-unit'), full = this.unitLine(p, d), m = d.unit.match(/^(.*?동)\s*(.*)$/);
+    const unit = $('#rv-unit'), full = this.unitLine(p, d), m = d.unit.match(/^(.*?동)\s*(.+)$/);
     await step(1100); if (seq.skip) return;
     if (m) { unit.innerHTML = `<span class="pop">${esc(m[1])}</span> <span class="hide">${'·'.repeat(Math.max(3, m[2].length))}</span>`; Snd.tick(1200); await step(1100); if (seq.skip) return; }
-    unit.innerHTML = `<span class="pop">${esc(full)}</span>`; Snd.tick(1500);
-    await step(1000); if (seq.skip) return;
+    if (full) { unit.innerHTML = `<span class="pop">${esc(full)}</span>`; Snd.tick(1500); await step(1000); if (seq.skip) return; }
     const chs = $$('#rv-name .ch'), chars = [...d.name];
     for (let i = 0; i < chs.length; i++) {
       if (i === chs.length - 1 && chs.length > 1) { await step(650); if (seq.skip) return; }
@@ -1550,14 +1555,14 @@ const Drum = {
     g = c.createLinearGradient(cx - R * .45, 0, cx + R * .45, 0);
     g.addColorStop(0, '#6e5224'); g.addColorStop(.35, '#f4e2b4'); g.addColorStop(.55, '#d8ba7a'); g.addColorStop(1, '#5d451c');
     c.fillStyle = g; c.beginPath(); c.moveTo(cx - R * .16, nb); c.lineTo(cx + R * .16, nb); c.lineTo(cx + R * .44, cy + R * 1.3); c.lineTo(cx - R * .44, cy + R * 1.3); c.closePath(); c.fill();
-    roundRect(c, cx - R * .66, cy + R * 1.3, R * 1.32, R * .15, 3); c.fillStyle = '#13213f'; c.fill(); c.strokeStyle = 'rgba(216,186,122,.7)'; c.lineWidth = 1; c.stroke();
+    roundRect(c, cx - R * .66, cy + R * 1.3, R * 1.32, R * .15, 3); c.fillStyle = '#141210'; c.fill(); c.strokeStyle = 'rgba(216,186,122,.7)'; c.lineWidth = 1; c.stroke();
     c.fillStyle = '#f4e2b4'; c.font = `600 ${clamp(R * .06, 10, 16)}px ${FONT_L}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText('E D G E   C O M P A N Y', cx, cy + R * 1.375);
     // 튜브
     this.drawTube(c);
     // 유리 뒷면
     g = c.createRadialGradient(cx - R * .2, cy - R * .25, R * .1, cx, cy, R);
-    g.addColorStop(0, 'rgba(40,62,112,.55)'); g.addColorStop(1, 'rgba(8,14,30,.55)');
+    g.addColorStop(0, 'rgba(52,46,34,.55)'); g.addColorStop(1, 'rgba(6,6,5,.6)');
     c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
     if (this.mix > 0) {
       g = c.createRadialGradient(cx, cy + R, 0, cx, cy + R, R * .9);
@@ -1566,12 +1571,12 @@ const Drum = {
     }
     // 구슬
     const showNo = r >= 8.5;
-    if (showNo) { c.font = `800 ${r * .92}px ${FONT_N}`; c.fillStyle = '#13213f'; }
+    if (showNo) { c.font = `800 ${r * .92}px ${FONT_N}`; c.fillStyle = '#1a1408'; }
     for (const b of this.balls) {
       if (b.held) { const g2 = c.createRadialGradient(b.x, b.y, r * .5, b.x, b.y, r * 3.4); g2.addColorStop(0, 'rgba(244,226,180,.6)'); g2.addColorStop(1, 'rgba(244,226,180,0)'); c.fillStyle = g2; c.beginPath(); c.arc(b.x, b.y, r * 3.4, 0, Math.PI * 2); c.fill(); }
       drawBall(c, b.x, b.y, r, b.ci);
     }
-    if (showNo) { c.fillStyle = '#13213f'; for (const b of this.balls) c.fillText(b.p.no, b.x, b.y + r * .06); }
+    if (showNo) { c.fillStyle = '#1a1408'; for (const b of this.balls) c.fillText(b.p.no, b.x, b.y + r * .06); }
     // 유리 앞면
     c.lineWidth = Math.max(3, R * .022);
     g = c.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
@@ -1595,7 +1600,7 @@ const Drum = {
     const line = () => { c.beginPath(); c.moveTo(pts[0].x, pts[0].y); for (const p of pts) c.lineTo(p.x, p.y); };
     c.lineJoin = 'round'; c.lineCap = 'round';
     line(); c.strokeStyle = 'rgba(216,186,122,.6)'; c.lineWidth = tw + 4; c.stroke();
-    line(); c.strokeStyle = 'rgba(9,16,34,.94)'; c.lineWidth = tw; c.stroke();
+    line(); c.strokeStyle = 'rgba(10,9,8,.94)'; c.lineWidth = tw; c.stroke();
     line(); c.strokeStyle = 'rgba(255,255,255,.06)'; c.lineWidth = tw * .3; c.stroke();
     c.lineCap = 'butt';
     // 받침 컵
@@ -1614,7 +1619,7 @@ const Drum = {
       c.fillStyle = g; c.beginPath(); c.arc(f.x, f.y, f.r * 3.2, 0, Math.PI * 2); c.fill();
     }
     drawBall(c, f.x, f.y, f.r, 1);
-    if (f.r >= 7) { c.fillStyle = '#13213f'; c.font = `800 ${f.r * .86}px ${FONT_N}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(f.b.p.no, f.x, f.y + f.r * .06); }
+    if (f.r >= 7) { c.fillStyle = '#1a1408'; c.font = `800 ${f.r * .86}px ${FONT_N}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(f.b.p.no, f.x, f.y + f.r * .06); }
   },
   async extract(b, speed = 1) {
     const i = this.balls.indexOf(b); if (i >= 0) this.balls.splice(i, 1);
@@ -1945,7 +1950,7 @@ const Race = {
     // 결승선
     if (this.finishY > y0 - 60 && this.finishY < y1 + 60) {
       const q = Math.max(8, this.W / 60), [gx1, gx2] = this.gapX;
-      for (let x = gx1 - q * 3, i = 0; x < gx2 + q * 3; x += q, i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#f4eee1' : '#13213f'; c.fillRect(x, this.finishY + j * q, q, q); }
+      for (let x = gx1 - q * 3, i = 0; x < gx2 + q * 3; x += q, i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#f4eee1' : '#111'; c.fillRect(x, this.finishY + j * q, q, q); }
       c.fillStyle = '#f4e2b4'; c.textAlign = 'center'; c.textBaseline = 'top'; c.font = `700 ${clamp(this.W * .03, 16, 34)}px ${FONT_L}`;
       c.fillText('FINISH', this.W / 2, this.finishY + q * 2.6);
     }
@@ -1959,7 +1964,7 @@ const Race = {
       if (m.done) continue;
       const sx = m.x * sc, sy = (m.y - y0) * sc - r * sc - 11; if (sy < -10 || sy > A.h + 10) continue;
       const t = disp(m.p).name, w = c.measureText(t).width + 14;
-      c.fillStyle = 'rgba(6,11,23,.82)'; roundRect(c, sx - w / 2, sy - 11, w, 22, 11); c.fill();
+      c.fillStyle = 'rgba(0,0,0,.82)'; roundRect(c, sx - w / 2, sy - 11, w, 22, 11); c.fill();
       c.fillStyle = '#f4eee1'; c.fillText(t, sx, sy + .5);
     }
     // 진행 막대
@@ -2108,7 +2113,7 @@ const Ladder = {
     const fs = clamp(G.cw * .17, 13, 20);
     for (let i = 0; i < R.C; i++) {
       const x = G.x(i), w = G.cw, h = G.topH - 8, y = 8, d = disp(R.fin[i]), ran = R.ran.has(i), col = PATH_COL[i % PATH_COL.length];
-      roundRect(c, x - w / 2, y, w, h, 4); c.fillStyle = '#0c1630'; c.fill();
+      roundRect(c, x - w / 2, y, w, h, 4); c.fillStyle = '#111110'; c.fill();
       c.strokeStyle = ran ? col : 'rgba(216,186,122,.55)'; c.lineWidth = ran ? 2 : 1; c.stroke();
       c.fillStyle = '#f4eee1'; c.font = `900 ${fs}px ${FONT_D}`; c.fillText(fitText(c, d.name, w - 10), x, y + h * .42);
       c.fillStyle = '#b2bbcf'; c.font = `500 ${clamp(fs * .66, 10, 13)}px ${FONT_B}`; c.fillText(fitText(c, d.sub, w - 10), x, y + h * .76);
@@ -2123,10 +2128,10 @@ const Ladder = {
       if (!face) {
         const g = c.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); g.addColorStop(0, '#f4e2b4'); g.addColorStop(.5, '#d8ba7a'); g.addColorStop(1, '#9a7434');
         c.fillStyle = g; c.fill(); c.strokeStyle = '#fff3d1'; c.lineWidth = 1; c.stroke();
-        c.fillStyle = '#13213f'; c.font = `italic 700 ${clamp(h * .44, 20, 44)}px ${FONT_N}`; c.fillText('?', 0, 2);
+        c.fillStyle = '#1a1408'; c.font = `italic 700 ${clamp(h * .44, 20, 44)}px ${FONT_N}`; c.fillText('?', 0, 2);
       } else {
         const win = R.bottoms[i];
-        c.fillStyle = win ? '#1c2d55' : '#0c1630'; c.fill(); c.strokeStyle = win ? '#f4e2b4' : 'rgba(152,162,185,.5)'; c.lineWidth = win ? 2 : 1; c.stroke();
+        c.fillStyle = win ? '#26231d' : '#111110'; c.fill(); c.strokeStyle = win ? '#f4e2b4' : 'rgba(152,162,185,.5)'; c.lineWidth = win ? 2 : 1; c.stroke();
         if (win) {
           c.fillStyle = '#f4e2b4'; c.font = `900 ${clamp(h * .26, 14, 26)}px ${FONT_D}`; c.fillText(fitText(c, t.label, w - 10), 0, -h * .14);
           c.fillStyle = '#f4eee1'; c.font = `500 ${clamp(h * .15, 10, 14)}px ${FONT_B}`; c.fillText(fitText(c, t.name, w - 10), 0, h * .2);
@@ -2285,6 +2290,25 @@ function drawSpoon(c, x, y, a, s) {
   c.restore();
 }
 
+const SCOOP_SKIN = {
+  gold: {
+    sign: '#f4e2b4', signGlow: '#9a7434', cLabel: 'rgba(244,226,180,.72)', counter: '#f4e2b4', label: 'rgba(244,226,180,.82)',
+    tub: ['#1f1c17', '#080706'], shine: 'rgba(244,226,180,.14)', frame: ['#f4e2b4', '#9a7434', '#e8cf95'], spot: '216,186,122', twinkle: '255,240,200',
+    plate: ['#5d451c', '#f4e2b4', '#4a3716'], rim: 'rgba(255,240,200,.65)', ghost: 'rgba(130,95,40,.6)', topperInk: '#2a1d08',
+    lower: ['#0d0705', '#3d271d', '#5a3a2b', '#2e1c14', '#0a0504'], lowerTop: ['#f7efe1', '#e3d2b4'], lowerDrip: ['#d8ba7a', 'rgba(255,244,214,.6)'],
+    upper: ['#a8916c', '#f3e8d3', '#fffaf0', '#e3d3b6', '#97805b'], upperTop: ['#fffdf8', '#ece0c8'], upperDrip: ['#3d271d', 'rgba(255,220,190,.3)'],
+    pearl: ['#fff6dc', '#b8913f'],
+  },
+  sweet: {
+    sign: '#ffd9e8', signGlow: '#ff6fa5', cLabel: 'rgba(255,217,232,.75)', counter: '#ffd9e8', label: 'rgba(255,217,232,.85)',
+    tub: ['#45193a', '#22101e'], shine: 'rgba(255,214,232,.2)', frame: ['#ffe3ec', '#c9768f', '#ffd1df'], spot: '255,143,184', twinkle: '255,246,220',
+    plate: ['#9c6a80', '#fff2f7', '#8a5a70'], rim: 'rgba(255,255,255,.6)', ghost: 'rgba(150,50,90,.55)', topperInk: '#4a1a33',
+    lower: ['#b83c70', '#ff9cc2', '#ffbdd6', '#e8689e', '#a32f5c'], lowerTop: ['#fffaf3', '#ffe4d2'], lowerDrip: ['#6b3a2a', 'rgba(255,220,200,.35)'],
+    upper: ['#3f8f79', '#a8f0dc', '#cdf8ec', '#7fd6bf', '#357f6b'], upperTop: ['#fff7fb', '#ffdcea'], upperDrip: ['#ff8fb8', 'rgba(255,255,255,.45)'],
+    pearl: ['#ffffff', '#f3d9c6'],
+  },
+};
+const scoopSkin = () => SCOOP_SKIN[S.skin] || SCOOP_SKIN.gold;
 const Scoop = {
   id: 'scoop', balls: [], acc: 0, slots: [], sparks: [], carry: [], stirring: false, filled: 0, N: 0,
   label() { const ti = Stage.tier(); return ti != null && S.left[ti] === 1 ? '마지막 스쿱 뜨기' : '스쿱 뜨기'; },
@@ -2420,18 +2444,19 @@ const Scoop = {
     for (const s of this.sparks) { const a = 1 - s.life / s.max, z = s.s * (.5 + a); c.globalAlpha = a; c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? z * .35 : z * 1.7, an = k * Math.PI / 4; c.lineTo(s.x + Math.cos(an) * rr, s.y + Math.sin(an) * rr); } c.fill(); }
     c.globalAlpha = 1;
     c.textAlign = 'right'; c.textBaseline = 'top';
-    c.fillStyle = 'rgba(255,217,232,.75)'; c.font = `600 ${clamp(A.w * .012, 11, 14)}px ${FONT_F}`; c.fillText('SCOOPS ON THE CAKE', A.w - 24, 22);
-    c.fillStyle = '#ffd9e8'; c.font = `italic 700 ${clamp(A.w * .036, 26, 54)}px ${FONT_F}`; c.fillText(`${this.filled} / ${this.N}`, A.w - 24, 40);
+    const K = scoopSkin();
+    c.fillStyle = K.cLabel; c.font = `600 ${clamp(A.w * .012, 11, 14)}px ${FONT_F}`; c.fillText('SCOOPS ON THE CAKE', A.w - 24, 22);
+    c.fillStyle = K.counter; c.font = `italic 700 ${clamp(A.w * .036, 26, 54)}px ${FONT_F}`; c.fillText(`${this.filled} / ${this.N}`, A.w - 24, 40);
   },
   drawTub(c) {
-    const t = this.tub, rr = Math.min(22, t.w * .05);
+    const t = this.tub, rr = Math.min(22, t.w * .05), K = scoopSkin();
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.save(); c.shadowColor = '#ff6fa5'; c.shadowBlur = 22; c.fillStyle = '#ffd9e8';
+    c.save(); c.shadowColor = K.signGlow; c.shadowBlur = 22; c.fillStyle = K.sign;
     c.font = `italic 700 ${clamp(t.w * .09, 22, 48)}px ${FONT_F}`; c.fillText('Sweet Scoop', t.x0 + 2, t.y0 - Math.max(22, t.h * .07));
     c.restore();
-    let g = c.createLinearGradient(0, t.y0, 0, t.y1); g.addColorStop(0, '#45193a'); g.addColorStop(1, '#22101e');
+    let g = c.createLinearGradient(0, t.y0, 0, t.y1); g.addColorStop(0, K.tub[0]); g.addColorStop(1, K.tub[1]);
     roundRect(c, t.x0, t.y0, t.w, t.h, rr); c.fillStyle = g; c.fill();
-    g = c.createLinearGradient(0, t.y0, 0, t.y0 + t.h * .35); g.addColorStop(0, 'rgba(255,214,232,.2)'); g.addColorStop(1, 'rgba(255,214,232,0)');
+    g = c.createLinearGradient(0, t.y0, 0, t.y0 + t.h * .35); g.addColorStop(0, K.shine); g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g; c.fill();
     const r = this.r;
     for (const b of this.balls) {
@@ -2442,11 +2467,11 @@ const Scoop = {
     c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(t.x0, t.y0, t.w, t.h);
     c.fillStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.moveTo(t.x0 + t.w * .62, t.y0); c.lineTo(t.x0 + t.w * .76, t.y0); c.lineTo(t.x0 + t.w * .5, t.y1); c.lineTo(t.x0 + t.w * .36, t.y1); c.fill();
     c.restore();
-    g = c.createLinearGradient(t.x0, t.y0, t.x1, t.y1); g.addColorStop(0, '#ffe3ec'); g.addColorStop(.5, '#c9768f'); g.addColorStop(1, '#ffd1df');
+    g = c.createLinearGradient(t.x0, t.y0, t.x1, t.y1); g.addColorStop(0, K.frame[0]); g.addColorStop(.5, K.frame[1]); g.addColorStop(1, K.frame[2]);
     c.lineWidth = 3; c.strokeStyle = g; roundRect(c, t.x0, t.y0, t.w, t.h, rr); c.stroke();
     c.fillStyle = g; roundRect(c, t.x0 - 6, t.y0 - 9, t.w + 12, 13, 6.5); c.fill();
     roundRect(c, t.x0 + 10, t.y1 + 3, t.w - 20, 8, 4); c.fill();
-    c.fillStyle = 'rgba(255,217,232,.85)'; c.font = `500 ${clamp(t.w * .032, 12, 15)}px ${FONT_B}`; c.textBaseline = 'top';
+    c.fillStyle = K.label; c.font = `500 ${clamp(t.w * .032, 12, 15)}px ${FONT_B}`; c.textBaseline = 'top';
     c.fillText(`쇼케이스 안 ${this.balls.length.toLocaleString()}명 · 한 스쿱에 한 분`, t.x0 + 2, t.y1 + 18);
   },
   tierBody(c, cx, top, bottom, w, ry, cols) {
@@ -2470,18 +2495,19 @@ const Scoop = {
     c.closePath(); c.fillStyle = col; c.fill();
     c.strokeStyle = hi; c.lineWidth = Math.max(1, th * .02); c.beginPath(); c.ellipse(cx, top + ry * .12, rx * .97, ry, 0, Math.PI * .12, Math.PI * .88, false); c.stroke();
   },
-  piping(c, cx, y, rx, ry, n, sz) {
+  piping(c, cx, y, rx, ry, n, sz, pearl) {
     for (let i = 0; i < n; i++) {
       const a = Math.PI * (.03 + .94 * i / (n - 1)), x = cx + Math.cos(a) * rx, yy = y + Math.sin(a) * ry;
-      const g = c.createRadialGradient(x - sz * .3, yy - sz * .4, sz * .1, x, yy, sz); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#f3d9c6');
+      const g = c.createRadialGradient(x - sz * .3, yy - sz * .4, sz * .1, x, yy, sz); g.addColorStop(0, pearl[0]); g.addColorStop(1, pearl[1]);
       c.fillStyle = g; c.beginPath(); c.arc(x, yy, sz, 0, Math.PI * 2); c.fill();
     }
   },
   drawSlot(c, sl, t) {
     if (!sl.p) {
-      c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(150,50,90,.45)'; c.lineWidth = 1.2;
+      const ghost = scoopSkin().ghost;
+      c.save(); c.setLineDash([3, 3]); c.strokeStyle = ghost; c.lineWidth = 1.2;
       c.beginPath(); c.ellipse(sl.x, sl.y, sl.r * .85, sl.r * .28, 0, 0, Math.PI * 2); c.stroke(); c.restore();
-      c.fillStyle = 'rgba(150,50,90,.55)'; c.font = `600 ${Math.max(9, sl.r * .62)}px ${FONT_F}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = ghost; c.font = `600 ${Math.max(9, sl.r * .62)}px ${FONT_F}`; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(sl.n, sl.x, sl.y - sl.r * .02);
       return;
     }
@@ -2498,30 +2524,30 @@ const Scoop = {
     if (this.finaleT) { const gl = c.createRadialGradient(G.cx, py, 0, G.cx, py, w); gl.addColorStop(0, `rgba(255,220,150,${.35 + .2 * Math.sin(t * 4)})`); gl.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = gl; c.beginPath(); c.arc(G.cx, py, w, 0, Math.PI * 2); c.fill(); }
     const g = c.createLinearGradient(G.cx - w / 2, py - hgt / 2, G.cx + w / 2, py + hgt / 2); g.addColorStop(0, '#fff1c9'); g.addColorStop(.45, '#e8c27a'); g.addColorStop(.55, '#fff4d6'); g.addColorStop(1, '#b8873c');
     roundRect(c, G.cx - w / 2, py - hgt / 2, w, hgt, hgt * .5); c.fillStyle = g; c.fill();
-    c.fillStyle = '#4a1a33'; c.fillText(G.topper, G.cx, py + hgt * .04);
+    c.fillStyle = scoopSkin().topperInk; c.fillText(G.topper, G.cx, py + hgt * .04);
     if (G.topperSub) { c.font = `600 ${clamp(cw * .026, 9, 15)}px ${FONT_F}`; c.fillStyle = '#ffe6b5'; c.fillText(G.topperSub, G.cx, py - hgt * .82); }
   },
   drawCake(c, t) {
-    const G = this.G, cw = G.cw;
-    let g = c.createRadialGradient(G.cx, G.Ut, 0, G.cx, G.Ut, cw * .95); g.addColorStop(0, 'rgba(255,143,184,.2)'); g.addColorStop(1, 'rgba(255,143,184,0)');
+    const G = this.G, cw = G.cw, K = scoopSkin();
+    let g = c.createRadialGradient(G.cx, G.Ut, 0, G.cx, G.Ut, cw * .95); g.addColorStop(0, `rgba(${K.spot},.2)`); g.addColorStop(1, `rgba(${K.spot},0)`);
     c.fillStyle = g; c.fillRect(G.cx - cw, G.Ut - cw, cw * 2, cw * 2);
     for (const tw of G.twinkle) {
       const a = Math.pow(Math.max(0, Math.sin(t * 1.6 + tw.p)), 6) * (this.finaleT ? 1 : .7); if (a < .02) continue;
       const x = G.cx + tw.x * cw * .62, y = G.Ut + tw.y * cw * .55, z = cw * .012 * tw.s * (.6 + a);
-      c.fillStyle = `rgba(255,246,220,${a})`; c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? z * .3 : z * 1.8, an = k * Math.PI / 4; c.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } c.fill();
+      c.fillStyle = `rgba(${K.twinkle},${a})`; c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? z * .3 : z * 1.8, an = k * Math.PI / 4; c.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } c.fill();
     }
     c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(G.cx, G.base + G.plateRy * .45, G.plateRx * 1.02, G.plateRy * 1.05, 0, 0, Math.PI * 2); c.fill();
-    g = c.createLinearGradient(G.cx - G.plateRx, 0, G.cx + G.plateRx, 0); g.addColorStop(0, '#9c6a80'); g.addColorStop(.45, '#fff2f7'); g.addColorStop(1, '#8a5a70');
+    g = c.createLinearGradient(G.cx - G.plateRx, 0, G.cx + G.plateRx, 0); g.addColorStop(0, K.plate[0]); g.addColorStop(.45, K.plate[1]); g.addColorStop(1, K.plate[2]);
     c.fillStyle = g; c.beginPath(); c.ellipse(G.cx, G.base, G.plateRx, G.plateRy, 0, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.stroke();
-    this.tierBody(c, G.cx, G.Lt, G.Lb, G.L, G.Lry, ['#b83c70', '#ff9cc2', '#ffbdd6', '#e8689e', '#a32f5c']);
-    this.piping(c, G.cx, G.Lb, G.L * .5, G.Lry, 24, cw * .017);
-    this.tierTop(c, G.cx, G.Lt, G.L * .5, G.Lry, '#fffaf3', '#ffe4d2');
-    this.drip(c, G.cx, G.Lt, G.L * .5, G.Lry, G.dripsL, G.Lh, '#6b3a2a', 'rgba(255,220,200,.35)');
-    this.tierBody(c, G.cx, G.Ut, G.Ub, G.U, G.Ury, ['#3f8f79', '#a8f0dc', '#cdf8ec', '#7fd6bf', '#357f6b']);
-    this.piping(c, G.cx, G.Ub, G.U * .5, G.Ury, 16, cw * .014);
-    this.tierTop(c, G.cx, G.Ut, G.U * .5, G.Ury, '#fff7fb', '#ffdcea');
-    this.drip(c, G.cx, G.Ut, G.U * .5, G.Ury, G.dripsU, G.Uh, '#ff8fb8', 'rgba(255,255,255,.45)');
+    c.strokeStyle = K.rim; c.lineWidth = 1.5; c.stroke();
+    this.tierBody(c, G.cx, G.Lt, G.Lb, G.L, G.Lry, K.lower);
+    this.piping(c, G.cx, G.Lb, G.L * .5, G.Lry, 24, cw * .017, K.pearl);
+    this.tierTop(c, G.cx, G.Lt, G.L * .5, G.Lry, K.lowerTop[0], K.lowerTop[1]);
+    this.drip(c, G.cx, G.Lt, G.L * .5, G.Lry, G.dripsL, G.Lh, K.lowerDrip[0], K.lowerDrip[1]);
+    this.tierBody(c, G.cx, G.Ut, G.Ub, G.U, G.Ury, K.upper);
+    this.piping(c, G.cx, G.Ub, G.U * .5, G.Ury, 16, cw * .014, K.pearl);
+    this.tierTop(c, G.cx, G.Ut, G.U * .5, G.Ury, K.upperTop[0], K.upperTop[1]);
+    this.drip(c, G.cx, G.Ut, G.U * .5, G.Ury, G.dripsU, G.Uh, K.upperDrip[0], K.upperDrip[1]);
     const up = this.slots.filter(s => s.ring === 'u').sort((a, b) => a.y - b.y), lo = this.slots.filter(s => s.ring === 'l').sort((a, b) => a.y - b.y);
     for (const sl of up) if (sl.y < G.Ut) this.drawSlot(c, sl, t);
     if (this.N >= 4) this.drawTopper(c, t);

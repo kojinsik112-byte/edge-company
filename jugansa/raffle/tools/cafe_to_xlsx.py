@@ -29,19 +29,26 @@ STAFF_RE = re.compile(r'엣지\s*컴퍼니')
 
 
 def split_unit(author):
-    """'110동 1201호 하늘맘B' / '1051404' / '105 2002 별빛A' → ('110동 1201호', '하늘맘B')"""
+    """'110동 1201호 하늘맘B' / '1051404' / '105 2002 별빛A' → ('110동 1201호', '하늘맘B')
+    동만 쓰는 카페: '조합원 105동 져니' / '108 별이' / '112쮸양양' → ('105동', '져니')"""
     s = re.sub(r'\s+', ' ', author).strip()
+    s = re.sub(r'^조합원\s*', '', s)
     pats = [
-        r'^(\d{3})\s*동\s*(\d{2,4})\s*호?\s*(.*)$',   # 110동 1201호 닉 / 109동903닉
-        r'^(\d{3})\s+(\d{3,4})(?!\d)\s*(.*)$',        # 105 2002 닉
-        r'^(\d{3})(\d{3,4})(?!\d)\s*(.*)$',           # 1051404닉 / 101101 닉
+        r'^(\d{3})\s*동\s*(\d{2,4})\s*(호?)\s*(.*)$',   # 110동 1201호 닉 / 109동903닉
+        r'^(\d{3})\s+(\d{3,4})(?!\d)()\s*(.*)$',        # 105 2002 닉
+        r'^(\d{3})(\d{3,4})(?!\d)()\s*(.*)$',           # 1051404닉 / 101101 닉
     ]
-    for p in pats:
+    for i, p in enumerate(pats):
         m = re.match(p, s)
         if m:
-            ho = int(m.group(2))
+            ho, nick = int(m.group(2)), m.group(4).strip()
+            if i == 0 and not m.group(3) and not nick and len(m.group(2)) == 3:
+                continue  # '109동109'처럼 호 표시 없이 숫자 3자리만 있으면 닉네임으로 본다
             if 101 <= ho <= 4999 and 1 <= ho % 100 <= 12:
-                return f'{int(m.group(1))}동 {ho}호', m.group(3).strip()
+                return f'{int(m.group(1))}동 {ho}호', nick
+    m = re.match(r'^(1\d{2})\s*동\s*(.*)$', s) or re.match(r'^(1\d{2})(?:\s+|(?=[^\d\s]))(\D.*)$', s)
+    if m:
+        return f'{int(m.group(1))}동', m.group(2).strip()
     return '', s
 
 
@@ -138,7 +145,7 @@ def build(rows, staff, path):
     by_author, by_unit = defaultdict(list), defaultdict(list)
     for r in rows:
         by_author[(r['unit'], r['nick'])].append(r)
-        if r['unit']:
+        if '호' in r['unit']:
             by_unit[r['unit']].append(r)
     issues = 0
     for (unit, nick), rs in by_author.items():
@@ -153,7 +160,7 @@ def build(rows, staff, path):
     for r in rows:
         if not r['unit']:
             issues += 1
-            ws3.append(['동호수 없음', '', r['nick'], r['when'], '닉네임에서 동호수를 찾지 못함 — 확인 필요'])
+            ws3.append(['동 표시 없음', '', r['nick'], r['when'], '닉네임에 동이 없음 — 이벤트 규칙상 포함할지 확인'])
         elif not r['nick']:
             ws3.append(['닉네임 없음', r['unit'], '', r['when'], '추첨기에는 "입주민"으로 표시'])
     for s in staff:
@@ -172,7 +179,8 @@ def main():
     by_author, by_unit, _ = build(rows, staff, dst)
     print(f'댓글 {len(rows)}건 (주관사 {len(staff)}건 제외) → {dst}')
     print(f'  1인 1회 기준 추첨 대상: {len(by_author)}명')
-    print(f'  세대당 1회 기준 추첨 대상: {len(by_unit) + sum(1 for r in rows if not r["unit"])}세대')
+    if by_unit:
+        print(f'  세대당 1회 기준 추첨 대상: {len(by_unit) + sum(1 for r in rows if "호" not in r["unit"])}세대')
     print(f'  동호수 인식 실패: {sum(1 for r in rows if not r["unit"])}건 · 닉네임 없음: {sum(1 for r in rows if r["unit"] and not r["nick"])}건')
 
 
