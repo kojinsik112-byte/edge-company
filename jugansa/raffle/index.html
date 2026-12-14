@@ -272,7 +272,7 @@ details[open] summary{margin-bottom:10px}
 .proof dd{margin:0;font-variant-numeric:tabular-nums}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);z-index:70;padding:10px 18px;border-radius:99px;background:var(--navy-3);border:1px solid var(--gold);font-size:14px;box-shadow:0 10px 30px -10px var(--ink);max-width:calc(100% - 32px)}
 
-/* 꽉 찬 화면 (송출 모드): 레일·하단바 없이 무대만, 버튼은 떠 있다가 2.5초 뒤 숨김 */
+/* 꽉 찬 화면 (송출 모드): 레일·하단바 없이 무대만. 버튼은 떠 있다가 2.5초 뒤 흐려짐(클릭은 계속 가능), 무대 클릭 = 다음 단계 */
 #stage.full{gap:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 #stage.full .st-top{padding:10px 24px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--navy-2),var(--ink))}
 #stage.full .st-top h1{font-size:clamp(20px,2.3vw,34px)}
@@ -282,8 +282,9 @@ details[open] summary{margin-bottom:10px}
 #stage.full .arena::after{display:none}
 #stage.full .st-ctrl{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);z-index:20;justify-content:center;width:max-content;max-width:calc(100% - 32px);padding:10px 12px;border-radius:22px;background:var(--veil);border:1px solid var(--line-2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 18px 50px -20px #000;transition:opacity .45s,transform .45s}
 #stage.full .st-ctrl .sp,#stage.full .st-ctrl .kbd{display:none}
-#stage.full.idle .st-ctrl{opacity:0;pointer-events:none;transform:translate(-50%,14px)}
-#stage.full.idle,#stage.full.idle *{cursor:none}
+#stage.full.idle .st-ctrl{opacity:.16}
+#stage.full .st-ctrl:hover{opacity:1}
+#stage.full .arena{cursor:pointer}
 :root[data-skin="sweet"] #stage.full{padding-top:calc(env(safe-area-inset-top,0px) + 30px)}
 /* 스윗 스킨 장식: 파를러 차양 · 피날레 · 맛 칩 */
 .awning{display:none;position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);height:30px;pointer-events:none;z-index:1;filter:drop-shadow(0 5px 8px rgba(0,0,0,.35));
@@ -1297,10 +1298,12 @@ const Stage = {
     const st = $('#stage'), b = $('#btn-fs');
     this.full = on; st.classList.toggle('full', on); st.classList.remove('idle');
     b.textContent = on ? '기본 화면' : '꽉 찬 화면'; b.setAttribute('aria-pressed', String(on));
+    const blocked = () => toast('이 창에서는 브라우저 전체화면이 막혀 있습니다. 키보드 F11을 누르면 화면 전체로 커집니다.', 4500);
     try {
-      if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      if (on && !document.fullscreenElement) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(blocked); else blocked(); }
       if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-    } catch (e) { /* 전체화면이 막힌 화면에서도 꽉 찬 배치는 유지 */ }
+    } catch (e) { blocked(); } // 전체화면이 막혀도 꽉 찬 배치는 유지
+    if (on) this.msg('<div class="hint" style="align-self:start;margin-top:22px">화면을 클릭하거나 Space를 누르면 다음 단계로 넘어갑니다</div>', 3500);
     $('#btn-go').focus({ preventScroll: true }); // Space가 방금 누른 버튼이 아니라 추첨으로 가도록
     this.wake();
   },
@@ -2740,7 +2743,8 @@ function init() {
     S.won = []; S.wonIds = new Set(); S.left = []; Results.armed = false;
     $('#results').hidden = true; $('#setup').hidden = false; UI.refresh(); scrollTo(0, 0);
   };
-  $('#reveal').addEventListener('click', e => { if (e.target.id === 'reveal') Reveal.advance(); });
+  $('#reveal').addEventListener('click', e => { if (!e.target.closest('button')) Reveal.advance(); });
+  $('#arena').addEventListener('click', () => { if (Stage.full && !Stage.busy) Stage.go(); }); // 꽉 찬 화면: 무대 클릭 = 다음 단계
 
   addEventListener('keydown', e => {
     if (!Stage.active && !Reveal.open) return;
