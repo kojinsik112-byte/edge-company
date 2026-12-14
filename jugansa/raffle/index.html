@@ -272,6 +272,19 @@ details[open] summary{margin-bottom:10px}
 .proof dd{margin:0;font-variant-numeric:tabular-nums}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);z-index:70;padding:10px 18px;border-radius:99px;background:var(--navy-3);border:1px solid var(--gold);font-size:14px;box-shadow:0 10px 30px -10px var(--ink);max-width:calc(100% - 32px)}
 
+/* 꽉 찬 화면 (송출 모드): 레일·하단바 없이 무대만, 버튼은 떠 있다가 2.5초 뒤 숨김 */
+#stage.full{gap:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+#stage.full .st-top{padding:10px 24px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--navy-2),var(--ink))}
+#stage.full .st-top h1{font-size:clamp(20px,2.3vw,34px)}
+#stage.full .st-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0}
+#stage.full .rail{display:none}
+#stage.full .arena{border:0;border-radius:0}
+#stage.full .arena::after{display:none}
+#stage.full .st-ctrl{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);z-index:20;justify-content:center;width:max-content;max-width:calc(100% - 32px);padding:10px 12px;border-radius:22px;background:var(--veil);border:1px solid var(--line-2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 18px 50px -20px #000;transition:opacity .45s,transform .45s}
+#stage.full .st-ctrl .sp,#stage.full .st-ctrl .kbd{display:none}
+#stage.full.idle .st-ctrl{opacity:0;pointer-events:none;transform:translate(-50%,14px)}
+#stage.full.idle,#stage.full.idle *{cursor:none}
+:root[data-skin="sweet"] #stage.full{padding-top:calc(env(safe-area-inset-top,0px) + 30px)}
 /* 스윗 스킨 장식: 파를러 차양 · 피날레 · 맛 칩 */
 .awning{display:none;position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);height:30px;pointer-events:none;z-index:1;filter:drop-shadow(0 5px 8px rgba(0,0,0,.35));
   background:radial-gradient(circle at 14px 16px,var(--gold) 13.5px,transparent 14.5px) 0 0/56px 30px repeat-x,radial-gradient(circle at 42px 16px,var(--ivory) 13.5px,transparent 14.5px) 0 0/56px 30px repeat-x,linear-gradient(90deg,var(--gold) 0 28px,var(--ivory) 28px 56px) 0 0/56px 16px repeat-x}
@@ -466,9 +479,9 @@ details[open] summary{margin-bottom:10px}
  <footer class="st-ctrl">
   <button class="btn sm" id="btn-back" type="button">설정</button>
   <button class="btn sm" id="btn-sound" type="button" aria-pressed="true">사운드 켬</button>
-  <button class="btn sm" id="btn-fs" type="button">전체화면</button>
+  <button class="btn sm" id="btn-fs" type="button" aria-pressed="false">꽉 찬 화면</button>
   <span class="sp"></span>
-  <span class="kbd">Space 추첨 · F 전체화면</span>
+  <span class="kbd">Space 추첨 · F 꽉 찬 화면</span>
   <button class="btn" id="btn-batch" type="button">이 상품 한 번에</button>
   <button class="btn gold big" id="btn-go" type="button">추첨 시작</button>
   <button class="btn" id="btn-res" type="button">결과</button>
@@ -1280,8 +1293,24 @@ const Stage = {
     requestAnimationFrame(() => { this.resize(); this.setMode(S.mode, true); });
     try { navigator.wakeLock?.request('screen').then(l => { this.lock = l; }).catch(() => {}); } catch (e) { /* 선택 기능 */ }
   },
+  setFull(on) {
+    const st = $('#stage'), b = $('#btn-fs');
+    this.full = on; st.classList.toggle('full', on); st.classList.remove('idle');
+    b.textContent = on ? '기본 화면' : '꽉 찬 화면'; b.setAttribute('aria-pressed', String(on));
+    try {
+      if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    } catch (e) { /* 전체화면이 막힌 화면에서도 꽉 찬 배치는 유지 */ }
+    $('#btn-go').focus({ preventScroll: true }); // Space가 방금 누른 버튼이 아니라 추첨으로 가도록
+    this.wake();
+  },
+  wake() { // 마우스·키 입력이 없으면 2.5초 뒤 버튼과 커서를 숨김
+    const st = $('#stage'); st.classList.remove('idle'); clearTimeout(this.idleT);
+    if (this.full) this.idleT = setTimeout(() => { if (this.full && !Reveal.open) st.classList.add('idle'); }, 2500);
+  },
   close(to) {
     if (this.busy) return;
+    if (this.full) this.setFull(false);
     this.mode?.leave?.(); this.mode = null; this.active = false; this.tense(false);
     $('#stage').hidden = true; $(to).hidden = false; scrollTo(0, 0);
     try { this.lock?.release(); } catch (e) { /* 무시 */ }
@@ -2699,10 +2728,9 @@ function init() {
   $('#btn-res').onclick = () => { if (!Stage.busy) Results.open(); };
   $('#btn-back').onclick = () => { if (!Stage.busy) { Stage.close('#setup'); UI.refresh(); } };
   $('#btn-sound').onclick = e => { Snd.init(); Snd.on = !Snd.on; e.target.textContent = Snd.on ? '사운드 켬' : '사운드 끔'; e.target.setAttribute('aria-pressed', String(Snd.on)); };
-  $('#btn-fs').onclick = () => {
-    try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => toast('이 화면에서는 전체화면을 쓸 수 없습니다. 브라우저 F11을 눌러주세요.')); }
-    catch (e) { toast('이 화면에서는 전체화면을 쓸 수 없습니다. 브라우저 F11을 눌러주세요.'); }
-  };
+  $('#btn-fs').onclick = () => Stage.setFull(!Stage.full);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && Stage.full) Stage.setFull(false); }); // Esc로 나가면 기본 화면으로
+  ['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, () => { if (Stage.full) Stage.wake(); }, { passive: true }));
   $('#btn-announce').onclick = () => Results.announce();
   $('#btn-copy-pub').onclick = () => Results.copy(false);
   $('#btn-copy-admin').onclick = () => Results.copy(true);
