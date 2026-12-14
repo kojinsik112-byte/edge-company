@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..700&family=Cinzel:wght@500..800&family=Noto+Serif+KR:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..700&family=Cinzel:wght@500..800&family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=Noto+Serif+KR:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* Layout: 준비 콘솔(3단계, 2열) → 무대(전면 아레나 + 우측 레일) → 결과 원장. 무대 송출용 단일 다크 테마. */
 :root{
@@ -31,6 +31,17 @@
   --f-latin:"Bodoni Moda","Noto Serif KR","Didot","Times New Roman",serif;       /* 숫자·워드마크 */
   --f-body:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
   color-scheme:dark;
+}
+/* 스윗 스킨: 미드나잇 디저트 부티크 (딸기 핑크 · 민트 · 바닐라 크림 위 플럼 초콜릿) */
+:root[data-skin="sweet"]{
+  --ink:#1a0c17; --navy:#2a1325; --navy-2:#381a31; --navy-3:#4d2144;
+  --gold:#ff8fb8; --gold-hi:#ffd9e8; --gold-deep:#d4497f;
+  --ivory:#fff5ec; --muted:#e6c3d6;
+  --line:rgba(255,143,184,.22); --line-2:rgba(255,143,184,.52);
+  --veil:rgba(22,6,18,.84); --glow:rgba(255,143,184,.16);
+  --jade:#8fe6cf;
+  --f-caps:"Fraunces","Noto Serif KR",serif;
+  --f-latin:"Fraunces","Noto Serif KR",serif;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -108,10 +119,10 @@ details[open] summary{margin-bottom:10px}
 .note{font-size:13.5px;color:var(--muted);margin:0}
 
 .prize-rows{display:grid;gap:8px}
-.prize{display:grid;grid-template-columns:76px minmax(0,1fr) 72px auto;gap:8px;align-items:center}
+.prize{display:grid;grid-template-columns:100px minmax(0,1fr) 72px auto;gap:8px;align-items:center}
 .prize .ops{display:flex;gap:4px}
 .prize .ops .btn{min-height:40px;min-width:36px;padding:0 8px}
-.prize-head{display:grid;grid-template-columns:76px minmax(0,1fr) 72px auto;gap:8px;font-size:12px;color:var(--muted)}
+.prize-head{display:grid;grid-template-columns:100px minmax(0,1fr) 72px auto;gap:8px;font-size:12px;color:var(--muted)}
 .prize-head span:last-child{width:120px}
 .seg{display:inline-flex;border:1px solid var(--line-2);border-radius:3px;overflow:hidden}
 .seg label{position:relative;cursor:pointer}
@@ -181,7 +192,7 @@ details[open] summary{margin-bottom:10px}
 .now .prz{margin-top:6px;font:700 21px/1.4 var(--f-display);text-wrap:balance}
 .now .left{margin-top:10px;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
 .now .left b{color:var(--ivory)}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line-2);border-radius:4px;overflow:hidden}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line-2);border-radius:4px;overflow:hidden}
 .tabs button{min-height:44px;border:0;border-right:1px solid var(--line);background:transparent;cursor:pointer;font:500 14px/1.2 var(--f-body);color:var(--ivory);padding:0 2px;white-space:nowrap;letter-spacing:-.01em}
 .tabs button:last-child{border-right:0}
 .tabs button[aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:700}
@@ -224,6 +235,9 @@ details[open] summary{margin-bottom:10px}
 .rv-comment{margin:20px auto 0;max-width:40ch;font:500 clamp(17px,2vw,20px)/1.65 var(--f-display);color:var(--ivory);opacity:.9;text-wrap:balance}
 .rv-comment::before{content:"“";color:var(--gold)}
 .rv-comment::after{content:"”";color:var(--gold)}
+.card.wide{width:min(1120px,100%);padding-top:34px}
+.card.wide .rv-grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));max-height:none}
+.card.wide .rv-grid b{font-size:20px}
 .rv-grid{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;max-height:46vh;overflow:auto;text-align:center}
 .rv-grid div{padding:10px 8px;border:1px solid var(--line-2);border-radius:3px;background:var(--ink);animation:cardin .5s ease-out both}
 .rv-grid b{display:block;font:900 22px/1.3 var(--f-display);color:var(--gold-hi)}
@@ -258,6 +272,25 @@ details[open] summary{margin-bottom:10px}
 .proof dd{margin:0;font-variant-numeric:tabular-nums}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);z-index:70;padding:10px 18px;border-radius:99px;background:var(--navy-3);border:1px solid var(--gold);font-size:14px;box-shadow:0 10px 30px -10px var(--ink);max-width:calc(100% - 32px)}
 
+/* 스윗 스킨 장식: 파를러 차양 · 피날레 · 맛 칩 */
+.awning{display:none;position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);height:30px;pointer-events:none;z-index:1;filter:drop-shadow(0 5px 8px rgba(0,0,0,.35));
+  background:radial-gradient(circle at 14px 16px,var(--gold) 13.5px,transparent 14.5px) 0 0/56px 30px repeat-x,radial-gradient(circle at 42px 16px,var(--ivory) 13.5px,transparent 14.5px) 0 0/56px 30px repeat-x,linear-gradient(90deg,var(--gold) 0 28px,var(--ivory) 28px 56px) 0 0/56px 16px repeat-x}
+:root[data-skin="sweet"] .awning{display:block}
+:root[data-skin="sweet"] #stage{padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+:root[data-skin="sweet"] #setup,:root[data-skin="sweet"] #results{position:relative;padding-top:64px}
+:root[data-skin="sweet"] .rv-name{background-image:linear-gradient(100deg,#e8558f 0%,#ffd1e3 30%,#ff8fb8 46%,#fff6ea 52%,#ff8fb8 58%,#e8558f 100%)}
+:root[data-skin="sweet"] .card .orn i{width:12px;height:12px;border-radius:50% 50% 45% 45%;transform:none;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ffb3cf 30%,var(--gold-deep))}
+:root[data-skin="sweet"] .card{box-shadow:0 0 0 7px var(--ink),0 0 0 8px var(--line-2),0 40px 120px -20px var(--gold-deep)}
+.amsg .fin{display:grid;gap:10px;place-items:center;padding:0 16px;animation:finin 1.1s cubic-bezier(.2,.9,.25,1.2) both}
+.amsg .fin b{font:italic 800 clamp(46px,8vw,112px)/1 var(--f-latin);color:var(--gold-hi);text-shadow:0 0 36px var(--gold-deep),0 0 2px var(--gold)}
+.amsg .fin span{font:900 clamp(18px,2.4vw,30px)/1.35 var(--f-display);color:var(--ivory);text-shadow:0 2px 18px var(--ink)}
+@keyframes finin{from{opacity:0;transform:scale(.55) translateY(20px)}to{opacity:1;transform:none}}
+.rv-flavor{display:inline-flex;align-items:center;gap:9px;margin-top:14px;padding:5px 16px 5px 6px;border-radius:99px;border:1px solid var(--line-2);background:var(--ink);font:700 15px/1.4 var(--f-display);color:var(--ivory)}
+.rv-flavor i,.rv-grid .fl i{display:inline-block;border-radius:50%;box-shadow:inset -3px -4px 0 rgba(0,0,0,.14),inset 3px 3px 0 rgba(255,255,255,.45)}
+.rv-flavor i{width:24px;height:24px}
+.rv-grid .fl{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:5px;font-size:12.5px;color:var(--muted)}
+.rv-grid .fl i{width:14px;height:14px}
+.rv-grid .fl em{display:inline;margin:0;font:italic 700 13px/1 var(--f-latin);color:var(--gold)}
 @media (max-width:980px){
   .grid{grid-template-columns:minmax(0,1fr)}
 }
@@ -295,10 +328,11 @@ details[open] summary{margin-bottom:10px}
 <body>
 <!-- ================= 준비 콘솔 ================= -->
 <section id="setup">
+ <div class="awning" aria-hidden="true"></div>
  <div class="wrap">
   <header class="brandbar">
    <div>
-    <div class="wordmark">EDGE <i>Grand Draw</i></div>
+    <div class="wordmark" id="wordmark">EDGE <i>Grand Draw</i></div>
     <p>입주민 댓글 이벤트 추첨 콘솔 · 엑셀을 넣으면 무대가 열립니다</p>
    </div>
    <div class="who"><b>엣지컴퍼니</b>입주박람회 주관사</div>
@@ -380,6 +414,13 @@ details[open] summary{margin-bottom:10px}
 
     <article class="panel stack" id="p-mode">
      <h2><span class="step">3</span>추첨 방식</h2>
+     <div class="row">
+      <span class="note">무대 테마</span>
+      <div class="seg" role="radiogroup" aria-label="무대 테마">
+       <label><input type="radio" name="skin" value="sweet"><span>스윗 아이스크림</span></label>
+       <label><input type="radio" name="skin" value="gold"><span>클래식 골드</span></label>
+      </div>
+     </div>
      <div class="modes" id="modes"></div>
      <label class="mapgrid" id="ladder-opt" style="grid-template-columns:minmax(0,1fr) 90px;align-items:center">
       <span style="font-size:13px;color:var(--muted)">사다리 후보 인원 (한 판에 올라갈 사람 수, 최대 10)</span>
@@ -399,6 +440,7 @@ details[open] summary{margin-bottom:10px}
 
 <!-- ================= 무대 ================= -->
 <section id="stage" hidden>
+ <div class="awning" aria-hidden="true"></div>
  <header class="st-top">
   <div class="mk">EDGE COMPANY</div>
   <div class="ttl"><small id="st-site"></small><h1 id="st-title"></h1></div>
@@ -435,6 +477,7 @@ details[open] summary{margin-bottom:10px}
 
 <!-- ================= 결과 ================= -->
 <section id="results" hidden>
+ <div class="awning" aria-hidden="true"></div>
  <div class="res">
   <header class="res-h">
    <div class="eyebrow">The Winners</div>
@@ -736,24 +779,21 @@ const disp = p => ({ name: maskName(p.name), unit: maskUnit(p.unit), sub: maskUn
 const shortComment = (c, n = 70) => { c = String(c ?? '').replace(/\s+/g, ' ').trim(); return c.length > n ? c.slice(0, n - 1) + '…' : c; };
 
 /* ---------- 상태 ---------- */
-const STORE_KEY = 'edge-grand-draw-v1';
+const STORE_KEY = 'edge-grand-draw-v2';
 const S = {
   src: null,          // { rows, cols, map, body, unit2, fileName, sample }
   persons: [],        // 최종 추첨 대상
   stats: { rows: 0, dup: 0, excluded: 0, empty: 0 },
   tiers: [
-    { label: '1등', name: '아크로 슬림 실링팬 (설치 포함)', qty: 1 },
-    { label: '2등', name: '엣지리브 전동커튼 1창 시공권', qty: 2 },
-    { label: '3등', name: '거실 조명 교체 50% 할인권', qty: 3 },
-    { label: '행운상', name: '스타벅스 아메리카노 기프티콘', qty: 10 },
+    { label: '감사 선물', name: '배스킨라빈스 아이스크림 케이크 교환권', qty: 20 },
   ],
   opts: { dup: 'unique', mask: true, comment: false, order: 'low', ladder: 6, exclude: '' },
-  mode: 'drum', site: '', title: '입주민 댓글 이벤트',
+  mode: 'scoop', skin: 'sweet', site: '성동자이 리버뷰', title: '1,000명 돌파 기념 감사 이벤트',
   // 무대 상태
   won: [], wonIds: new Set(), left: [], order: [], startedAt: null,
 };
 function saveSettings() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ tiers: S.tiers, opts: { ...S.opts, exclude: '' }, mode: S.mode, site: S.site, title: S.title })); } catch (e) { /* 저장 불가 환경 */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ tiers: S.tiers, opts: { ...S.opts, exclude: '' }, mode: S.mode, skin: S.skin, site: S.site, title: S.title })); } catch (e) { /* 저장 불가 환경 */ }
 }
 function loadSettings() {
   try {
@@ -762,6 +802,7 @@ function loadSettings() {
     if (Array.isArray(d.tiers) && d.tiers.length) S.tiers = d.tiers.map(t => ({ label: String(t.label ?? ''), name: String(t.name ?? ''), qty: clamp(+t.qty || 1, 1, 999) }));
     Object.assign(S.opts, d.opts || {}, { exclude: '' });
     if (d.mode) S.mode = d.mode;
+    if (d.skin === 'sweet' || d.skin === 'gold') S.skin = d.skin;
     if (typeof d.site === 'string') S.site = d.site;
     if (typeof d.title === 'string') S.title = d.title;
   } catch (e) { /* 무시 */ }
@@ -852,13 +893,15 @@ const KW = [
    준비 콘솔
    ===================================================================== */
 const MODES = [
-  { id: 'drum', name: '골든볼', badge: '대표 추첨', desc: '유리 드럼 속 황금 구슬이 돌다 한 알이 튜브를 타고 나옵니다. 참여자가 많아도 전원이 구슬로 들어갑니다.',
+  { id: 'scoop', name: '스윗 스쿱', tab: '스쿱', badge: '케이크 이벤트', desc: '참여자 전원이 아이스크림 구슬로 쇼케이스에 들어갑니다. 스쿱이 한 명씩 퍼 올려 축하 케이크에 올리고 초에 불을 붙입니다. 마지막 스쿱에서 피날레.',
+    icon: '<svg viewBox="0 0 52 52" fill="none"><path d="M17 27l9 21 9-21" fill="#e3a25a" stroke="#9c5e1f" stroke-width="1.2" stroke-linejoin="round"/><path d="M19 31l12 6M20 36l9 5M33 31l-12 6" stroke="#9c5e1f" stroke-width=".9"/><circle cx="26" cy="20" r="10" fill="#ff8fb8"/><circle cx="22" cy="16" r="3" fill="#fff" opacity=".55"/><path d="M16 23q2.5 3 5 0t5 0 5 0 5 0" fill="#ff8fb8" stroke="#d4497f" stroke-width="1"/><rect x="25" y="2" width="2.4" height="8" rx="1" fill="#fff5ec"/><path d="M26.2 0q2 2.4 0 3.6-2-1.2 0-3.6z" fill="#ffd36b"/></svg>' },
+  { id: 'drum', name: '골든볼', tab: '골든볼', badge: '대표 추첨', desc: '유리 드럼 속 황금 구슬이 돌다 한 알이 튜브를 타고 나옵니다. 참여자가 많아도 전원이 구슬로 들어갑니다.',
     icon: '<svg viewBox="0 0 52 52" fill="none"><circle cx="24" cy="26" r="17" stroke="#d8ba7a" stroke-width="1.5"/><circle cx="18" cy="32" r="4" fill="#f4e2b4"/><circle cx="27" cy="34" r="4" fill="#d8ba7a"/><circle cx="22" cy="24" r="4" fill="#f4eee1"/><circle cx="31" cy="26" r="4" fill="#f4e2b4"/><path d="M24 9V5h20v14" stroke="#d8ba7a" stroke-width="2.5" stroke-linecap="round"/><circle cx="44" cy="22" r="4.5" fill="#f4e2b4"/></svg>' },
-  { id: 'race', name: '마블 레이스', badge: '가장 재밌는', desc: '참여자 전원이 구슬이 되어 핀·회전문·지그재그를 통과합니다. 먼저 결승선에 들어온 순서대로 당첨.',
+  { id: 'race', name: '마블 레이스', tab: '레이스', badge: '가장 재밌는', desc: '참여자 전원이 구슬이 되어 핀·회전문·지그재그를 통과합니다. 먼저 결승선에 들어온 순서대로 당첨.',
     icon: '<svg viewBox="0 0 52 52" fill="none"><g fill="#d8ba7a"><circle cx="12" cy="12" r="2"/><circle cx="26" cy="12" r="2"/><circle cx="40" cy="12" r="2"/><circle cx="19" cy="21" r="2"/><circle cx="33" cy="21" r="2"/></g><path d="M8 31l22 6M44 39l-14 4" stroke="#d8ba7a" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="27" r="3.6" fill="#f4e2b4"/><circle cx="36" cy="33" r="3.6" fill="#e3848a"/><circle cx="15" cy="17" r="3.6" fill="#86cdb0"/><path d="M6 48h40" stroke="#f4eee1" stroke-dasharray="3 3"/></svg>' },
-  { id: 'ladder', name: '사다리', badge: '당첨 + 꽝', desc: '후보를 무작위로 올리고, 사다리를 타서 덮인 카드를 뒤집습니다. 1등처럼 인원이 적은 상품에 제격.',
+  { id: 'ladder', name: '사다리', tab: '사다리', badge: '당첨 + 꽝', desc: '후보를 무작위로 올리고, 사다리를 타서 덮인 카드를 뒤집습니다. 1등처럼 인원이 적은 상품에 제격.',
     icon: '<svg viewBox="0 0 52 52" fill="none" stroke="#d8ba7a" stroke-width="1.6"><path d="M12 8v36M26 8v36M40 8v36"/><path d="M12 16h14M26 24h14M12 31h14M26 38h14" stroke="#f4e2b4" stroke-width="2.2"/><rect x="34" y="44" width="12" height="6" fill="#d8ba7a" stroke="none"/></svg>' },
-  { id: 'slot', name: '네임 룰렛', badge: '빠른 진행', desc: '이름이 슬롯처럼 쏟아지다 멈춥니다. 커피 쿠폰처럼 인원 많은 상품은 "한 번에"로 끝내세요.',
+  { id: 'slot', name: '네임 룰렛', tab: '룰렛', badge: '빠른 진행', desc: '이름이 슬롯처럼 쏟아지다 멈춥니다. 커피 쿠폰처럼 인원 많은 상품은 "한 번에"로 끝내세요.',
     icon: '<svg viewBox="0 0 52 52" fill="none"><rect x="6" y="10" width="40" height="32" rx="3" stroke="#d8ba7a" stroke-width="1.5"/><path d="M6 21h40M6 31h40" stroke="#d8ba7a" stroke-width="1"/><rect x="12" y="23.5" width="28" height="5" rx="1" fill="#f4e2b4"/><rect x="16" y="14" width="20" height="3" rx="1" fill="#98a2b9"/><rect x="16" y="35" width="20" height="3" rx="1" fill="#98a2b9"/></svg>' },
 ];
 
@@ -868,6 +911,7 @@ const UI = {
     $('#opt-dup').value = S.opts.dup; $('#opt-mask').checked = S.opts.mask; $('#opt-comment').checked = S.opts.comment;
     $('#opt-ladder').value = S.opts.ladder;
     $$('input[name=order]').forEach(r => { r.checked = r.value === S.opts.order; });
+    $$('input[name=skin]').forEach(r => { r.checked = r.value === S.skin; r.addEventListener('change', () => { if (r.checked) { S.skin = r.value; applySkin(); saveSettings(); } }); });
 
     const file = $('#file'), drop = $('#drop');
     file.addEventListener('change', () => { if (file.files[0]) this.loadFile(file.files[0]); file.value = ''; });
@@ -1073,6 +1117,14 @@ const Snd = {
   heartOn() { if (this.hb) return; this.beat(); this.hb = setInterval(() => this.beat(), 720); },
   heartOff() { clearInterval(this.hb); this.hb = null; },
   whoosh() { this.noise(0, .45, .12, 420); },
+  plop() {
+    if (!this.ok()) return;
+    const c = this.ctx, o = c.createOscillator(), a = c.createGain(), t = c.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(560, t); o.frequency.exponentialRampToValueAtTime(110, t + .17);
+    a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(.32, t + .012); a.gain.exponentialRampToValueAtTime(.0001, t + .24);
+    o.connect(a).connect(this.master); o.start(t); o.stop(t + .28);
+  },
+  ting() { this.tone(2093, 0, .55, 'sine', .07); this.tone(3136, .05, .45, 'sine', .035); },
 };
 
 /* =====================================================================
@@ -1084,13 +1136,14 @@ const FX = {
   resize() { const d = Math.min(2, devicePixelRatio || 1); this.w = innerWidth; this.h = innerHeight; this.cv.width = this.w * d; this.cv.height = this.h * d; this.c.setTransform(d, 0, 0, d, 0, 0); },
   burst(power = 1) {
     if (REDUCED) return;
-    const cols = ['#f4e2b4', '#d8ba7a', '#9a7434', '#f4eee1', '#e8c9b0', '#c9a24f'];
+    const sweet = S.skin === 'sweet';
+    const cols = sweet ? ['#ff8fb8', '#8fe6cf', '#ffe07a', '#9ab8ff', '#fff5ec', '#7a4a35', '#ff5f7e', '#c6a6f0'] : ['#f4e2b4', '#d8ba7a', '#9a7434', '#f4eee1', '#e8c9b0', '#c9a24f'];
     const n = Math.round(170 * power);
     for (let i = 0; i < n; i++) {
       const side = i % 3, x = side === 0 ? this.w * .5 : side === 1 ? -10 : this.w + 10, y = side === 0 ? this.h * .38 : this.h * .72;
       const ang = side === 0 ? Math.random() * Math.PI * 2 : side === 1 ? -Math.PI / 2 + .25 + Math.random() * .6 : -Math.PI / 2 - .25 - Math.random() * .6;
       const sp = (side === 0 ? 300 + Math.random() * 520 : 700 + Math.random() * 700) * Math.min(1.4, this.h / 800 + .4);
-      this.ps.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, w: 6 + Math.random() * 8, h: 3 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - .5) * 14,
+      this.ps.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, w: sweet ? 7 + Math.random() * 6 : 6 + Math.random() * 8, h: sweet ? 2.6 + Math.random() * 1.4 : 3 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - .5) * 14,
         ph: Math.random() * 6, vp: 6 + Math.random() * 10, col: cols[i % cols.length], life: 0, max: 2.6 + Math.random() * 2.2, star: Math.random() < .12 });
     }
   },
@@ -1123,11 +1176,12 @@ const FX = {
    ===================================================================== */
 const Reveal = {
   open: false, resolve: null, seq: null,
-  show({ tier, persons, method, ranked = false }) {
+  show({ tier, persons, method, ranked = false, flavors = null, board = false }) {
     const t = S.tiers[tier], card = $('#card');
     const one = persons.length === 1, p = persons[0], d = one ? disp(p) : null;
     const orn = '<div class="orn"><i></i></div>';
-    const head = `${orn}<div class="rv-tier">${esc(t.label)}</div><div class="rv-prize">${esc(t.name)}</div>`;
+    const chip = fi => `<i style="background:radial-gradient(circle at 35% 30%,${FLAVORS[fi % FLAVORS.length].c[0]},${FLAVORS[fi % FLAVORS.length].c[1]} 55%,${FLAVORS[fi % FLAVORS.length].c[2]})"></i>`;
+    const head = `${orn}<div class="rv-tier">${esc(t.label)}</div><div class="rv-prize">${esc(t.name)}</div>${one && flavors ? `<div class="rv-flavor">${chip(flavors[0])}${esc(FLAVORS[flavors[0] % FLAVORS.length].n)} 스쿱의 주인공</div>` : ''}`;
     let body;
     const staged = one && !REDUCED;
     if (one) {
@@ -1138,14 +1192,16 @@ const Reveal = {
         ${S.opts.comment && p.comment ? `<p class="rv-comment" id="rv-cm" ${staged ? 'hidden' : ''}>${esc(shortComment(p.comment, 90))}</p>` : ''}
         <div class="rv-congrats" id="rv-cg" ${staged ? 'hidden' : ''}>CONGRATULATIONS · 축하드립니다</div>`;
     } else {
-      body = `<div class="rv-name" id="rv-name" style="font-size:clamp(32px,5.4vw,52px)">${persons.length}분 당첨</div>
-        <div class="rv-grid">${persons.map((q, i) => { const e = disp(q); return `<div style="animation-delay:${Math.min(i * 90, 2400)}ms">${ranked ? `<em>${i + 1}${['st', 'nd', 'rd'][i] || 'th'}</em>` : ''}<b>${esc(e.name)}</b><small>${esc(e.sub)}</small></div>`; }).join('')}</div>`;
+      body = `<div class="rv-name" id="rv-name" style="font-size:clamp(32px,5.4vw,52px)">${board ? `${persons.length}분의 주인공` : `${persons.length}분 당첨`}</div>
+        <div class="rv-grid">${persons.map((q, i) => { const e = disp(q); const fl = flavors ? `<span class="fl">${board ? `<em>${i + 1}</em>` : ''}${chip(flavors[i])}${esc(FLAVORS[flavors[i] % FLAVORS.length].n)}</span>` : (ranked ? `<em>${i + 1}${['st', 'nd', 'rd'][i] || 'th'}</em>` : ''); return `<div style="animation-delay:${Math.min(i * 90, 2400)}ms">${fl}<b>${esc(e.name)}</b><small>${esc(e.sub)}</small></div>`; }).join('')}</div>`;
     }
+    card.classList.toggle('wide', board);
     card.innerHTML = head + body + `<div class="rv-cta"><button type="button" class="btn gold big" id="rv-next">${staged ? '바로 공개' : '계속'}</button></div>`;
     $('#reveal').hidden = false; this.open = true;
     $('#rv-next').onclick = () => this.advance();
     setTimeout(() => $('#rv-next')?.focus(), 60);
     const done = new Promise(res => { this.resolve = res; });
+    this.board = board;
     if (staged) this.play(p, d); else this.finale(one);
     return done;
   },
@@ -1182,6 +1238,7 @@ const Reveal = {
     Snd.heartOff();
     const nb = $('#rv-next'); if (nb) nb.textContent = '계속';
     FX.burst(one ? 1.15 : .85); Snd.chime(); setTimeout(() => Snd.fanfare(), 200);
+    if (this.board) { setTimeout(() => FX.burst(1.3), 500); setTimeout(() => FX.burst(1), 1300); }
   },
   advance() {
     if (this.seq) { this.seq.skip = true; this.finale(true); return; }
@@ -1238,7 +1295,7 @@ const Stage = {
     if (this.busy || (!force && this.mode?.id === id)) return;
     this.mode?.leave?.();
     S.mode = id; saveSettings();
-    this.mode = { drum: Drum, race: Race, ladder: Ladder, slot: Slot }[id];
+    this.mode = { scoop: Scoop, drum: Drum, race: Race, ladder: Ladder, slot: Slot }[id] || Scoop;
     $('#slot').hidden = true; $('#flap').hidden = true; $('#leader').hidden = true; this.msg(''); this.tense(false);
     this.mode.enter();
     this.renderTabs(); this.renderControls();
@@ -1256,7 +1313,7 @@ const Stage = {
     this.mode?.resize?.();
   },
   renderTabs() {
-    $('#tabs').innerHTML = MODES.map(m => `<button type="button" data-mode="${m.id}" aria-pressed="${S.mode === m.id}" ${this.busy ? 'disabled' : ''}>${m.name}</button>`).join('');
+    $('#tabs').innerHTML = MODES.map(m => `<button type="button" data-mode="${m.id}" aria-pressed="${S.mode === m.id}" ${this.busy ? 'disabled' : ''}>${m.tab || m.name}</button>`).join('');
     $$('#tabs button').forEach(b => b.onclick = () => this.setMode(b.dataset.mode));
   },
   renderRail() {
@@ -1317,27 +1374,40 @@ const JEWELS = [
   ['#fffaf0', '#e9dcc0', '#b9a37a'], ['#ffeec4', '#d8ba7a', '#8a6528'], ['#f7d4c8', '#d29b8a', '#8c5a4c'], ['#c9dcff', '#5f86d6', '#22397a'],
   ['#c8f0de', '#4fae88', '#1f5c47'], ['#ffc9cf', '#d85a69', '#7a1f2c'], ['#e4d4ff', '#9a7ad6', '#4b2f80'], ['#fff1d8', '#e3c48c', '#9c7a3e'], ['#c9ccd6', '#4a5068', '#14182a'],
 ];
+/* 아이스크림 맛 (일반 맛 이름만 사용) */
+const FLAVORS = [
+  { n: '딸기', c: ['#ffe1ec', '#ff8fb8', '#d4497f'] }, { n: '민트초코', c: ['#e6fff7', '#8fe6cf', '#3fa58a'], chips: '#4a2a1e' },
+  { n: '바닐라', c: ['#fffaf0', '#ffeccb', '#d9b77e'] }, { n: '초콜릿', c: ['#d9a98c', '#7a4a35', '#3e2219'] },
+  { n: '망고', c: ['#fff1c2', '#ffc560', '#d98a1c'] }, { n: '블루베리', c: ['#e6e9ff', '#9aa8ff', '#5560c9'] },
+  { n: '녹차', c: ['#eef7da', '#b5d68a', '#6f9440'] }, { n: '쿠키앤크림', c: ['#ffffff', '#ece6de', '#b8ab9c'], chips: '#2b1d18' },
+  { n: '솜사탕', c: ['#fff0fb', '#ffc2ec', '#d47ab6'] }, { n: '체리', c: ['#ffd3dc', '#ff5f7e', '#b0213f'] },
+  { n: '캐러멜', c: ['#ffe6c4', '#e3a25a', '#9c5e1f'] }, { n: '요거트', c: ['#ffffff', '#f3f5ff', '#bfc6e6'] },
+  { n: '피스타치오', c: ['#f2f8df', '#c8dd9a', '#83a04a'] }, { n: '레몬', c: ['#fffbd6', '#fff07a', '#d6c22a'] },
+  { n: '라즈베리', c: ['#ffd6e8', '#e8558f', '#9c1f52'] }, { n: '소다', c: ['#e3f7ff', '#7fd4ff', '#2b8fc4'] },
+];
+const FLAVOR_PAL = FLAVORS.map(f => f.c);
+const palette = () => S.skin === 'sweet' ? FLAVOR_PAL : JEWELS;
 const spriteCache = new Map();
-function ballSprite(ci, r, dpr) {
-  const key = `${ci}|${Math.round(r * 4)}|${dpr}`;
+function ballSprite(ci, r, dpr, pal = palette()) {
+  const key = `${pal === JEWELS ? 'j' : 'f'}|${ci}|${Math.round(r * 4)}|${dpr}`;
   let s = spriteCache.get(key);
   if (s) return s;
   const size = Math.ceil((r * 2 + 4) * dpr), cv = document.createElement('canvas');
   cv.width = cv.height = size;
-  const c = cv.getContext('2d'), m = size / 2, rr = r * dpr, [hi, mid, lo] = JEWELS[ci % JEWELS.length];
+  const c = cv.getContext('2d'), m = size / 2, rr = r * dpr, [hi, mid, lo] = pal[ci % pal.length];
   const g = c.createRadialGradient(m - rr * .35, m - rr * .4, rr * .08, m, m, rr);
   g.addColorStop(0, '#ffffff'); g.addColorStop(.18, hi); g.addColorStop(.62, mid); g.addColorStop(1, lo);
   c.fillStyle = g; c.beginPath(); c.arc(m, m, rr, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = 'rgba(244,226,180,.55)'; c.lineWidth = Math.max(1, rr * .06); c.stroke();
+  c.strokeStyle = pal === JEWELS ? 'rgba(244,226,180,.55)' : 'rgba(255,255,255,.4)'; c.lineWidth = Math.max(1, rr * .06); c.stroke();
   c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(m - rr * .3, m - rr * .42, rr * .32, rr * .18, -.5, 0, Math.PI * 2); c.fill();
   spriteCache.set(key, cv);
   if (spriteCache.size > 400) spriteCache.delete(spriteCache.keys().next().value);
   return cv;
 }
-function drawBall(c, x, y, r, ci) { const sp = ballSprite(ci, r, A.dpr); const s = sp.width / A.dpr; c.drawImage(sp, x - s / 2, y - s / 2, s, s); }
+function drawBall(c, x, y, r, ci, pal) { const sp = ballSprite(ci, r, A.dpr, pal); const s = sp.width / A.dpr; c.drawImage(sp, x - s / 2, y - s / 2, s, s); }
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function fitText(c, s, maxW) { s = String(s); if (c.measureText(s).width <= maxW) return s; while (s.length > 1 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
-const FONT_D = '"Noto Serif KR","Nanum Myeongjo","Batang",serif', FONT_L = '"Cinzel","Noto Serif KR","Times New Roman",serif', FONT_N = '"Bodoni Moda","Didot","Times New Roman",serif', FONT_B = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+const FONT_F = '"Fraunces","Noto Serif KR",serif', FONT_D = '"Noto Serif KR","Nanum Myeongjo","Batang",serif', FONT_L = '"Cinzel","Noto Serif KR","Times New Roman",serif', FONT_N = '"Bodoni Moda","Didot","Times New Roman",serif', FONT_B = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
 
 function roundedPath(P, rad) {
   const out = [P[0]];
@@ -2153,6 +2223,394 @@ const Slot = {
 };
 
 /* =====================================================================
+   모드 0 · 스윗 스쿱 — 아이스크림 케이크 완성형 추첨
+   쇼케이스 구슬 = 응모권(Web Crypto로 선택), 케이크 자리 = 상품 인원.
+   한 스쿱마다 초 하나에 불이 붙고, 마지막 스쿱에서 피날레.
+   ===================================================================== */
+function applySkin() {
+  document.documentElement.dataset.skin = S.skin;
+  const wm = $('#wordmark'); if (wm) wm.innerHTML = S.skin === 'sweet' ? 'EDGE <i>Sweet Scoop</i>' : 'EDGE <i>Grand Draw</i>';
+  spriteCache.clear();
+  if (Stage.active && Stage.mode) Stage.mode.resize?.();
+}
+function seeded(n) { let x = (n * 7919 + 13) % 233280; return () => (x = (x * 9301 + 49297) % 233280) / 233280; }
+function drawScoop(c, x, y, r, fi, sq = 1) {
+  const f = FLAVORS[fi % FLAVORS.length], [hi, mid, lo] = f.c;
+  c.save(); c.translate(x, y); c.scale(1 + (1 - sq) * .7, sq);
+  c.fillStyle = 'rgba(30,6,20,.28)'; c.beginPath(); c.ellipse(0, r * .66, r * 1.05, r * .24, 0, 0, Math.PI * 2); c.fill();
+  const g = c.createRadialGradient(-r * .38, -r * .5, r * .08, 0, 0, r * 1.15);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.22, hi); g.addColorStop(.68, mid); g.addColorStop(1, lo);
+  c.fillStyle = g; c.beginPath();
+  c.arc(0, 0, r, Math.PI - .15, Math.PI * 2 + .15);
+  c.lineTo(r * 1.05, r * .4);
+  for (let i = 0; i < 6; i++) { const xa = r * 1.05 - 2.1 * r * i / 6, xb = r * 1.05 - 2.1 * r * (i + 1) / 6; c.quadraticCurveTo((xa + xb) / 2, r * .76, xb, r * .4); }
+  c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = Math.max(1, r * .05); c.stroke();
+  if (f.chips && r > 5) {
+    const rnd = seeded(fi + 7); c.fillStyle = f.chips;
+    for (let k = 0; k < 9; k++) { const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * r * .76; c.beginPath(); c.ellipse(Math.cos(a) * d, Math.sin(a) * d * .8 - r * .05, r * .09, r * .06, a, 0, Math.PI * 2); c.fill(); }
+  }
+  c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-r * .34, -r * .48, r * .3, r * .16, -.55, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+function drawCandle(c, x, base, r, grow, lit, t, ph, boost = 0) {
+  const h = r * 1.25 * grow, w = Math.max(3, r * .22);
+  if (h < 1) return;
+  const x0 = x - w / 2, y0 = base - h;
+  c.save();
+  roundRect(c, x0, y0, w, h, w * .3); c.fillStyle = '#fff6f0'; c.fill(); c.clip();
+  c.strokeStyle = '#ff8fb8'; c.lineWidth = w * .34;
+  for (let s = 0; s < h + w; s += w * 1.3) { c.beginPath(); c.moveTo(x0, y0 + s); c.lineTo(x0 + w, y0 + s - w * .9); c.stroke(); }
+  c.restore();
+  c.strokeStyle = '#3a2418'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y0 - w * .5); c.stroke();
+  if (lit <= 0) return;
+  const fl = 1 + Math.sin(t * 13 + ph) * .09 + Math.sin(t * 23 + ph * 2) * .05;
+  const fh = w * 2.7 * fl * lit, fw = w * 1.05 * lit, fx = x + Math.sin(t * 7 + ph) * w * .14, fy = y0 - w * .45;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  const R = fh * (2.2 + boost);
+  const gl = c.createRadialGradient(fx, fy - fh * .4, 0, fx, fy - fh * .4, R); gl.addColorStop(0, `rgba(255,190,100,${(.32 + boost * .15) * lit})`); gl.addColorStop(1, 'rgba(255,190,100,0)');
+  c.fillStyle = gl; c.beginPath(); c.arc(fx, fy - fh * .4, R, 0, Math.PI * 2); c.fill();
+  c.restore();
+  const g = c.createRadialGradient(fx, fy - fh * .3, 0, fx, fy - fh * .35, fh * .8); g.addColorStop(0, '#fffbe6'); g.addColorStop(.45, '#ffd36b'); g.addColorStop(1, 'rgba(255,120,40,.1)');
+  c.fillStyle = g; c.beginPath(); c.moveTo(fx, fy - fh); c.quadraticCurveTo(fx + fw, fy - fh * .32, fx, fy); c.quadraticCurveTo(fx - fw, fy - fh * .32, fx, fy - fh); c.fill();
+}
+function drawSpoon(c, x, y, a, s) {
+  c.save(); c.translate(x, y); c.rotate(a);
+  const g = c.createLinearGradient(0, -s * .2, 0, s * .2); g.addColorStop(0, '#fff1f6'); g.addColorStop(.5, '#d9a2b8'); g.addColorStop(1, '#8a4f67');
+  c.fillStyle = g; roundRect(c, s * .5, -s * .12, s * 2.2, s * .24, s * .12); c.fill();
+  c.fillStyle = '#5a2a40'; roundRect(c, s * 1.7, -s * .16, s * 1.1, s * .32, s * .16); c.fill();
+  const b = c.createRadialGradient(-s * .2, -s * .25, s * .05, 0, 0, s * .75); b.addColorStop(0, '#ffffff'); b.addColorStop(.45, '#e9dfe6'); b.addColorStop(1, '#8b7d88');
+  c.fillStyle = b; c.beginPath(); c.arc(0, 0, s * .62, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(80,40,60,.45)'; c.lineWidth = Math.max(1, s * .06); c.beginPath(); c.ellipse(0, -s * .06, s * .46, s * .2, 0, 0, Math.PI * 2); c.stroke();
+  c.restore();
+}
+
+const Scoop = {
+  id: 'scoop', balls: [], acc: 0, slots: [], sparks: [], carry: [], stirring: false, filled: 0, N: 0,
+  label() { const ti = Stage.tier(); return ti != null && S.left[ti] === 1 ? '마지막 스쿱 뜨기' : '스쿱 뜨기'; },
+  batchLabel() { const ti = Stage.tier(); return `${Math.min(5, S.left[ti] || 0)}스쿱 연속`; },
+  enter() { this.sparks = []; this.carry = []; this.finaleT = 0; this.stirring = false; this.layout(); this.fill(); this.buildCake(); this.spoon = { ...this.home, a: -.95 }; },
+  leave() { this.stirring = false; },
+  layout() {
+    const W = A.w, H = A.h;
+    if (W > H * 1.08) {
+      const tw = Math.min(W * .4, H * .95);
+      this.tub = { x0: W * .045, y0: H * .3, x1: W * .045 + tw, y1: H * .87 };
+      this.G = { cx: W * .72, base: H * .9, cw: Math.min(W * .44, H * .9) };
+    } else {
+      this.tub = { x0: W * .07, y0: H * .11, x1: W * .93, y1: H * .38 };
+      this.G = { cx: W / 2, base: H * .965, cw: Math.min(W * .86, H * .62) };
+    }
+    const t = this.tub; t.w = t.x1 - t.x0; t.h = t.y1 - t.y0;
+    this.home = { x: t.x1 - t.w * .1, y: t.y0 - t.h * .2 };
+  },
+  grid() {
+    const t = this.tub, N = this.balls.length;
+    this.r = clamp(Math.sqrt(.42 * t.w * t.h / (Math.PI * Math.max(1, N))), 3, 17);
+    this.cs = 2 * this.r; this.gw = Math.ceil(t.w / this.cs) + 3; this.gh = Math.ceil(t.h / this.cs) + 3;
+    this.head = new Int32Array(this.gw * this.gh); this.next = new Int32Array(Math.max(1, N));
+  },
+  fill() {
+    const t = this.tub, tk = Stage.tickets();
+    this.balls = tk.map(p => ({ x: t.x0 + Math.random() * t.w, y: t.y1 - Math.random() * t.h * .6, vx: 0, vy: 0, p, fi: p.id % FLAVORS.length, glow: 0 }));
+    this.grid();
+    for (const b of this.balls) { b.x = clamp(b.x, t.x0 + this.r + 3, t.x1 - this.r - 3); }
+  },
+  resize() {
+    const o = this.tub; this.layout(); const t = this.tub;
+    if (o) for (const b of this.balls) { b.x = t.x0 + (b.x - o.x0) / o.w * t.w; b.y = t.y0 + (b.y - o.y0) / o.h * t.h; }
+    this.grid(); this.buildCake();
+    if (!Stage.busy) this.spoon = { ...this.home, a: -.95 };
+  },
+  buildCake() {
+    const ti = Stage.tier() ?? this.lastTier ?? S.order[S.order.length - 1] ?? 0;
+    this.ti = ti;
+    const won = S.won.filter(w => w.tier === ti), N = Math.max(1, (S.left[ti] || 0) + won.length), G = this.G, cw = G.cw;
+    G.L = cw * .92; G.Lh = cw * .3; G.Lb = G.base - cw * .025; G.Lt = G.Lb - G.Lh; G.Lry = G.L * .5 * .26;
+    G.U = cw * .58; G.Uh = cw * .23; G.Ub = G.Lt; G.Ut = G.Ub - G.Uh; G.Ury = G.U * .5 * .26;
+    G.plateRx = cw * .58; G.plateRy = G.plateRx * .17;
+    const m = String(S.title || '').match(/(\d[\d,]*)\s*명/);
+    G.topper = m ? m[1] : 'THANK YOU'; G.topperSub = m ? 'THANK YOU' : '';
+    const rnd = seeded(31);
+    G.dripsL = Array.from({ length: 11 }, (_, i) => ({ u: (i + .3 + rnd() * .4) / 11, w: .028 + rnd() * .02, len: .1 + rnd() * .32 }));
+    G.dripsU = Array.from({ length: 8 }, (_, i) => ({ u: (i + .3 + rnd() * .4) / 8, w: .04 + rnd() * .025, len: .1 + rnd() * .3 }));
+    G.twinkle = Array.from({ length: 14 }, () => ({ x: (rnd() - .5) * 1.5, y: -rnd() * 1.05, p: rnd() * 6, s: .5 + rnd() }));
+    // 자리 배치: 아래층 앞쪽 호(왼→오) → 위층 링, 마지막 자리는 위층 정면 가운데
+    const u = N <= 3 ? N : Math.min(10, Math.round(N * .45)), l = N - u, slots = [];
+    const lower = [], upper = [];
+    for (let i = 0; i < l; i++) { const q = l === 1 ? 0 : -.94 + 1.88 * i / (l - 1); lower.push({ x: G.cx + q * G.L * .5 * .87, y: G.Lt + Math.sqrt(1 - q * q) * G.Lry * .87, ring: 'l' }); }
+    if (u === 1) upper.push({ x: G.cx, y: G.Ut + G.Ury * .45, ring: 'u' });
+    else for (let j = 1; j <= u; j++) { const a = Math.PI / 2 + Math.PI * 2 * (j % u) / u; upper.push({ x: G.cx + Math.cos(a) * G.U * .5 * .66, y: G.Ut + Math.sin(a) * G.Ury * .66, ring: 'u' }); }
+    const minGap = arr => { let d = Infinity; for (let i = 1; i < arr.length; i++) d = Math.min(d, Math.hypot(arr[i].x - arr[i - 1].x, arr[i].y - arr[i - 1].y)); if (arr.length > 2 && arr[0].ring === 'u') d = Math.min(d, Math.hypot(arr[0].x - arr[arr.length - 1].x, arr[0].y - arr[arr.length - 1].y)); return d; };
+    const rl = clamp(minGap(lower) * .62, 8, cw * .068), ru = clamp(minGap(upper) * .66, 8, cw * .06);
+    for (const p of lower) slots.push({ ...p, r: rl });
+    for (const p of upper) slots.push({ ...p, r: ru });
+    slots.forEach((sl, i) => { sl.n = i + 1; sl.fi = (i * 5 + 3) % FLAVORS.length; sl.ph = (i * 1.7) % 6; const w = won[i]; if (w) Object.assign(sl, { p: w.p, sq: 1, grow: 1, lit: 1 }); });
+    this.slots = slots; this.N = N; this.filled = won.length;
+  },
+  step(h) {
+    const t = this.tub, r = this.r, g = t.h * 2.6, bs = this.balls, n = bs.length, sp = this.spoon, stir = this.stirring;
+    const R = t.h * .32, K = t.h * 40, damp = 1 - .9 * h, vmax = t.h * 2.6;
+    for (const b of bs) {
+      b.vy += g * h;
+      if (stir) {
+        const dx = b.x - sp.x, dy = b.y - sp.y, d = Math.hypot(dx, dy) || 1;
+        if (d < R) { const f = (1 - d / R) * K * h; b.vx += dx / d * f; b.vy += dy / d * f - f * .8; }
+        b.vx += (Math.random() - .5) * t.h * 7 * h;
+      }
+      b.vx *= damp; b.vy *= damp;
+      const v = Math.hypot(b.vx, b.vy); if (v > vmax) { b.vx *= vmax / v; b.vy *= vmax / v; }
+      b.x += b.vx * h; b.y += b.vy * h;
+    }
+    const cs = this.cs, gw = this.gw, gh = this.gh, x0 = t.x0 - cs, y0 = t.y0 - cs, head = this.head, next = this.next, d2 = 4 * r * r;
+    head.fill(-1);
+    for (let i = 0; i < n; i++) {
+      const b = bs[i], gx = clamp(((b.x - x0) / cs) | 0, 0, gw - 1), gy = clamp(((b.y - y0) / cs) | 0, 0, gh - 1), c = gy * gw + gx;
+      b.gx = gx; b.gy = gy; next[i] = head[c]; head[c] = i;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = bs[i];
+      for (let oy = -1; oy <= 1; oy++) {
+        const yy = a.gy + oy; if (yy < 0 || yy >= gh) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          const xx = a.gx + ox; if (xx < 0 || xx >= gw) continue;
+          for (let j = head[yy * gw + xx]; j !== -1; j = next[j]) {
+            if (j <= i) continue;
+            const b = bs[j], dx = b.x - a.x, dy = b.y - a.y, dd = dx * dx + dy * dy;
+            if (dd >= d2 || dd === 0) continue;
+            const d = Math.sqrt(dd), nx = dx / d, ny = dy / d, ov = (2 * r - d) * .5;
+            a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+            const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            if (rv < 0) { const im = -.8 * rv; a.vx -= im * nx; a.vy -= im * ny; b.vx += im * nx; b.vy += im * ny; }
+          }
+        }
+      }
+    }
+    for (const b of bs) {
+      if (b.x < t.x0 + r + 3) { b.x = t.x0 + r + 3; b.vx = Math.abs(b.vx) * .4; }
+      if (b.x > t.x1 - r - 3) { b.x = t.x1 - r - 3; b.vx = -Math.abs(b.vx) * .4; }
+      if (b.y > t.y1 - r - 3) { b.y = t.y1 - r - 3; b.vy = -Math.abs(b.vy) * .3; }
+      if (b.y < t.y0 + r + 3) { b.y = t.y0 + r + 3; b.vy = Math.abs(b.vy) * .3; }
+    }
+  },
+  frame(dt, now) {
+    if (this.stirring) {
+      const ts = (now - this.stirT0) / 1000, t = this.tub, sp = this.spoon;
+      const tx = t.x0 + t.w * (.5 + .36 * Math.sin(ts * 2.7)), ty = t.y1 - t.h * (.3 + .2 * Math.cos(ts * 3.9));
+      sp.x += (tx - sp.x) * Math.min(1, dt * 7); sp.y += (ty - sp.y) * Math.min(1, dt * 7); sp.a = -.95 + Math.sin(ts * 5) * .25;
+    }
+    const h = 1 / 120; this.acc += dt; let k = 0;
+    while (this.acc >= h && k++ < 4) { this.step(h); this.acc -= h; }
+    if (k >= 4) this.acc = 0;
+    for (let i = this.sparks.length - 1; i >= 0; i--) { const s = this.sparks[i]; s.life += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 160 * dt; if (s.life > s.max) this.sparks.splice(i, 1); }
+    this.draw(now / 1000);
+  },
+  spark(x, y, n = 18) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 120; this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0, max: .5 + Math.random() * .6, s: 1.5 + Math.random() * 2.5 }); } },
+  draw(t) {
+    const c = A.c;
+    this.drawTub(c);
+    this.drawCake(c, t);
+    drawSpoon(c, this.spoon.x, this.spoon.y, this.spoon.a, clamp(this.tub.h * .075, 12, 30));
+    for (const cb of this.carry) {
+      const g = c.createRadialGradient(cb.x, cb.y, cb.r * .4, cb.x, cb.y, cb.r * 3); g.addColorStop(0, 'rgba(255,214,232,.55)'); g.addColorStop(1, 'rgba(255,214,232,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(cb.x, cb.y, cb.r * 3, 0, Math.PI * 2); c.fill();
+      drawScoop(c, cb.x, cb.y, cb.r, cb.fi, 1);
+    }
+    c.fillStyle = '#fff3c4';
+    for (const s of this.sparks) { const a = 1 - s.life / s.max, z = s.s * (.5 + a); c.globalAlpha = a; c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? z * .35 : z * 1.7, an = k * Math.PI / 4; c.lineTo(s.x + Math.cos(an) * rr, s.y + Math.sin(an) * rr); } c.fill(); }
+    c.globalAlpha = 1;
+    c.textAlign = 'right'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(255,217,232,.75)'; c.font = `600 ${clamp(A.w * .012, 11, 14)}px ${FONT_F}`; c.fillText('SCOOPS ON THE CAKE', A.w - 24, 22);
+    c.fillStyle = '#ffd9e8'; c.font = `italic 700 ${clamp(A.w * .036, 26, 54)}px ${FONT_F}`; c.fillText(`${this.filled} / ${this.N}`, A.w - 24, 40);
+  },
+  drawTub(c) {
+    const t = this.tub, rr = Math.min(22, t.w * .05);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.save(); c.shadowColor = '#ff6fa5'; c.shadowBlur = 22; c.fillStyle = '#ffd9e8';
+    c.font = `italic 700 ${clamp(t.w * .09, 22, 48)}px ${FONT_F}`; c.fillText('Sweet Scoop', t.x0 + 2, t.y0 - Math.max(22, t.h * .07));
+    c.restore();
+    let g = c.createLinearGradient(0, t.y0, 0, t.y1); g.addColorStop(0, '#45193a'); g.addColorStop(1, '#22101e');
+    roundRect(c, t.x0, t.y0, t.w, t.h, rr); c.fillStyle = g; c.fill();
+    g = c.createLinearGradient(0, t.y0, 0, t.y0 + t.h * .35); g.addColorStop(0, 'rgba(255,214,232,.2)'); g.addColorStop(1, 'rgba(255,214,232,0)');
+    c.fillStyle = g; c.fill();
+    const r = this.r;
+    for (const b of this.balls) {
+      if (b.glow) { const gg = c.createRadialGradient(b.x, b.y, r * .5, b.x, b.y, r * 4); gg.addColorStop(0, 'rgba(255,230,240,.75)'); gg.addColorStop(1, 'rgba(255,230,240,0)'); c.fillStyle = gg; c.beginPath(); c.arc(b.x, b.y, r * 4, 0, Math.PI * 2); c.fill(); }
+      drawBall(c, b.x, b.y, r, b.fi, FLAVOR_PAL);
+    }
+    c.save(); roundRect(c, t.x0, t.y0, t.w, t.h, rr); c.clip();
+    c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(t.x0, t.y0, t.w, t.h);
+    c.fillStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.moveTo(t.x0 + t.w * .62, t.y0); c.lineTo(t.x0 + t.w * .76, t.y0); c.lineTo(t.x0 + t.w * .5, t.y1); c.lineTo(t.x0 + t.w * .36, t.y1); c.fill();
+    c.restore();
+    g = c.createLinearGradient(t.x0, t.y0, t.x1, t.y1); g.addColorStop(0, '#ffe3ec'); g.addColorStop(.5, '#c9768f'); g.addColorStop(1, '#ffd1df');
+    c.lineWidth = 3; c.strokeStyle = g; roundRect(c, t.x0, t.y0, t.w, t.h, rr); c.stroke();
+    c.fillStyle = g; roundRect(c, t.x0 - 6, t.y0 - 9, t.w + 12, 13, 6.5); c.fill();
+    roundRect(c, t.x0 + 10, t.y1 + 3, t.w - 20, 8, 4); c.fill();
+    c.fillStyle = 'rgba(255,217,232,.85)'; c.font = `500 ${clamp(t.w * .032, 12, 15)}px ${FONT_B}`; c.textBaseline = 'top';
+    c.fillText(`쇼케이스 안 ${this.balls.length.toLocaleString()}명 · 한 스쿱에 한 분`, t.x0 + 2, t.y1 + 18);
+  },
+  tierBody(c, cx, top, bottom, w, ry, cols) {
+    c.beginPath(); c.moveTo(cx - w / 2, top); c.lineTo(cx - w / 2, bottom); c.ellipse(cx, bottom, w / 2, ry, 0, Math.PI, 0, true); c.lineTo(cx + w / 2, top); c.closePath();
+    const g = c.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); [0, .3, .45, .7, 1].forEach((s, i) => g.addColorStop(s, cols[i]));
+    c.fillStyle = g; c.fill();
+  },
+  tierTop(c, cx, y, rx, ry, a, b) {
+    const g = c.createLinearGradient(cx - rx, y - ry, cx + rx, y + ry); g.addColorStop(0, a); g.addColorStop(1, b);
+    c.fillStyle = g; c.beginPath(); c.ellipse(cx, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.stroke();
+  },
+  drip(c, cx, top, rx, ry, drips, th, col, hi) {
+    c.beginPath(); c.ellipse(cx, top, rx * 1.004, ry, 0, 0, Math.PI, false);
+    for (let i = 0; i <= 120; i++) {
+      const u = i / 120, a = Math.PI * (1 - u), x = cx + Math.cos(a) * rx * 1.004, yb = top + Math.sin(a) * ry;
+      let d = ry * .22 + th * .05;
+      for (const dr of drips) { const k = (u - dr.u) / dr.w; if (Math.abs(k) < 1) d += dr.len * th * Math.pow(1 - k * k, 2.2); }
+      c.lineTo(x, yb + d);
+    }
+    c.closePath(); c.fillStyle = col; c.fill();
+    c.strokeStyle = hi; c.lineWidth = Math.max(1, th * .02); c.beginPath(); c.ellipse(cx, top + ry * .12, rx * .97, ry, 0, Math.PI * .12, Math.PI * .88, false); c.stroke();
+  },
+  piping(c, cx, y, rx, ry, n, sz) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (.03 + .94 * i / (n - 1)), x = cx + Math.cos(a) * rx, yy = y + Math.sin(a) * ry;
+      const g = c.createRadialGradient(x - sz * .3, yy - sz * .4, sz * .1, x, yy, sz); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#f3d9c6');
+      c.fillStyle = g; c.beginPath(); c.arc(x, yy, sz, 0, Math.PI * 2); c.fill();
+    }
+  },
+  drawSlot(c, sl, t) {
+    if (!sl.p) {
+      c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(150,50,90,.45)'; c.lineWidth = 1.2;
+      c.beginPath(); c.ellipse(sl.x, sl.y, sl.r * .85, sl.r * .28, 0, 0, Math.PI * 2); c.stroke(); c.restore();
+      c.fillStyle = 'rgba(150,50,90,.55)'; c.font = `600 ${Math.max(9, sl.r * .62)}px ${FONT_F}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(sl.n, sl.x, sl.y - sl.r * .02);
+      return;
+    }
+    const cy = sl.y - sl.r * .5;
+    if (sl.hl) { const g = c.createRadialGradient(sl.x, cy, sl.r * .4, sl.x, cy, sl.r * 2.6); g.addColorStop(0, 'rgba(255,240,200,.55)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.beginPath(); c.arc(sl.x, cy, sl.r * 2.6, 0, Math.PI * 2); c.fill(); }
+    drawScoop(c, sl.x, cy, sl.r, sl.fi, sl.sq ?? 1);
+    drawCandle(c, sl.x, cy - sl.r * .82, sl.r, sl.grow ?? 1, sl.lit ?? 1, t, sl.ph, this.finaleT ? .6 : 0);
+  },
+  drawTopper(c, t) {
+    const G = this.G, cw = G.cw, py = G.Ut - cw * .23;
+    c.strokeStyle = '#c99a4a'; c.lineWidth = Math.max(2, cw * .008); c.beginPath(); c.moveTo(G.cx, G.Ut); c.lineTo(G.cx, py); c.stroke();
+    c.font = `italic 800 ${clamp(cw * .075, 18, 44)}px ${FONT_F}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const w = c.measureText(G.topper).width + cw * .07, hgt = cw * .1;
+    if (this.finaleT) { const gl = c.createRadialGradient(G.cx, py, 0, G.cx, py, w); gl.addColorStop(0, `rgba(255,220,150,${.35 + .2 * Math.sin(t * 4)})`); gl.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = gl; c.beginPath(); c.arc(G.cx, py, w, 0, Math.PI * 2); c.fill(); }
+    const g = c.createLinearGradient(G.cx - w / 2, py - hgt / 2, G.cx + w / 2, py + hgt / 2); g.addColorStop(0, '#fff1c9'); g.addColorStop(.45, '#e8c27a'); g.addColorStop(.55, '#fff4d6'); g.addColorStop(1, '#b8873c');
+    roundRect(c, G.cx - w / 2, py - hgt / 2, w, hgt, hgt * .5); c.fillStyle = g; c.fill();
+    c.fillStyle = '#4a1a33'; c.fillText(G.topper, G.cx, py + hgt * .04);
+    if (G.topperSub) { c.font = `600 ${clamp(cw * .026, 9, 15)}px ${FONT_F}`; c.fillStyle = '#ffe6b5'; c.fillText(G.topperSub, G.cx, py - hgt * .82); }
+  },
+  drawCake(c, t) {
+    const G = this.G, cw = G.cw;
+    let g = c.createRadialGradient(G.cx, G.Ut, 0, G.cx, G.Ut, cw * .95); g.addColorStop(0, 'rgba(255,143,184,.2)'); g.addColorStop(1, 'rgba(255,143,184,0)');
+    c.fillStyle = g; c.fillRect(G.cx - cw, G.Ut - cw, cw * 2, cw * 2);
+    for (const tw of G.twinkle) {
+      const a = Math.pow(Math.max(0, Math.sin(t * 1.6 + tw.p)), 6) * (this.finaleT ? 1 : .7); if (a < .02) continue;
+      const x = G.cx + tw.x * cw * .62, y = G.Ut + tw.y * cw * .55, z = cw * .012 * tw.s * (.6 + a);
+      c.fillStyle = `rgba(255,246,220,${a})`; c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? z * .3 : z * 1.8, an = k * Math.PI / 4; c.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } c.fill();
+    }
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(G.cx, G.base + G.plateRy * .45, G.plateRx * 1.02, G.plateRy * 1.05, 0, 0, Math.PI * 2); c.fill();
+    g = c.createLinearGradient(G.cx - G.plateRx, 0, G.cx + G.plateRx, 0); g.addColorStop(0, '#9c6a80'); g.addColorStop(.45, '#fff2f7'); g.addColorStop(1, '#8a5a70');
+    c.fillStyle = g; c.beginPath(); c.ellipse(G.cx, G.base, G.plateRx, G.plateRy, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.stroke();
+    this.tierBody(c, G.cx, G.Lt, G.Lb, G.L, G.Lry, ['#b83c70', '#ff9cc2', '#ffbdd6', '#e8689e', '#a32f5c']);
+    this.piping(c, G.cx, G.Lb, G.L * .5, G.Lry, 24, cw * .017);
+    this.tierTop(c, G.cx, G.Lt, G.L * .5, G.Lry, '#fffaf3', '#ffe4d2');
+    this.drip(c, G.cx, G.Lt, G.L * .5, G.Lry, G.dripsL, G.Lh, '#6b3a2a', 'rgba(255,220,200,.35)');
+    this.tierBody(c, G.cx, G.Ut, G.Ub, G.U, G.Ury, ['#3f8f79', '#a8f0dc', '#cdf8ec', '#7fd6bf', '#357f6b']);
+    this.piping(c, G.cx, G.Ub, G.U * .5, G.Ury, 16, cw * .014);
+    this.tierTop(c, G.cx, G.Ut, G.U * .5, G.Ury, '#fff7fb', '#ffdcea');
+    this.drip(c, G.cx, G.Ut, G.U * .5, G.Ury, G.dripsU, G.Uh, '#ff8fb8', 'rgba(255,255,255,.45)');
+    const up = this.slots.filter(s => s.ring === 'u').sort((a, b) => a.y - b.y), lo = this.slots.filter(s => s.ring === 'l').sort((a, b) => a.y - b.y);
+    for (const sl of up) if (sl.y < G.Ut) this.drawSlot(c, sl, t);
+    if (this.N >= 4) this.drawTopper(c, t);
+    for (const sl of up) if (sl.y >= G.Ut) this.drawSlot(c, sl, t);
+    for (const sl of lo) this.drawSlot(c, sl, t);
+  },
+  async stirFor(ms) { this.stirring = true; this.stirT0 = performance.now(); Snd.roll(ms / 1000); await wait(ms); this.stirring = false; },
+  async decoy(avoid) {
+    const others = this.balls.filter(b => b.p.id !== avoid.p.id); if (!others.length) return;
+    const d = others[Math.floor(Math.random() * others.length)], sp = this.spoon, sx = sp.x, sy = sp.y;
+    await Tw.add(620, e => { sp.x = lerp(sx, d.x, e); sp.y = lerp(sy, d.y - this.r * .6, e); }, Ease.inOutCubic);
+    d.glow = 1; await wait(1200); d.glow = 0; Snd.whoosh();
+  },
+  async scoopOne(b, fast, slot) {
+    const t = this.tub, sp = this.spoon, k = fast ? .55 : 1, sx = sp.x, sy = sp.y;
+    await Tw.add(520 * k, e => { sp.x = lerp(sx, b.x, e); sp.y = lerp(sy, b.y - this.r * .6, e); }, Ease.inOutCubic);
+    const i = this.balls.indexOf(b); if (i >= 0) this.balls.splice(i, 1);
+    const cb = { x: b.x, y: b.y, r: this.r, fi: slot.fi }; this.carry.push(cb);
+    Snd.tick(1400);
+    const lx = sp.x, ly = sp.y, topY = t.y0 - t.h * .16;
+    await Tw.add(560 * k, e => { sp.x = lerp(lx, lx + (t.x1 - lx) * .3, e); sp.y = lerp(ly, topY, e); cb.r = lerp(this.r, slot.r * .85, e); cb.x = sp.x; cb.y = sp.y - cb.r * .55; }, Ease.outCubic);
+    Snd.whoosh();
+    const fx = sp.x, fy = sp.y, tx = slot.x, ty = slot.y - slot.r * 1.7, mx = (fx + tx) / 2, my = Math.min(fy, ty) - A.h * .2;
+    await Tw.add(1100 * k, e => {
+      const u = 1 - e; sp.x = u * u * fx + 2 * u * e * mx + e * e * tx; sp.y = u * u * fy + 2 * u * e * my + e * e * ty;
+      sp.a = lerp(-.95, -2.1, Math.max(0, (e - .72) / .28)); cb.r = lerp(slot.r * .85, slot.r, e); cb.x = sp.x; cb.y = sp.y - cb.r * .55;
+    }, Ease.inOutCubic);
+    const dx = cb.x, dy = cb.y, land = slot.y - slot.r * .5;
+    await Tw.add(240 * k, e => { cb.x = lerp(dx, slot.x, e); cb.y = lerp(dy, land, e); }, Ease.inCubic);
+    this.carry.splice(this.carry.indexOf(cb), 1);
+    Object.assign(slot, { p: b.p, sq: .6, grow: 0, lit: 0, hl: 1 });
+    Snd.plop();
+    const hx = sp.x, hy = sp.y, ha = sp.a;
+    Tw.add(700 * k, e => { sp.x = lerp(hx, this.home.x, e); sp.y = lerp(hy, this.home.y, e); sp.a = lerp(ha, -.95, e); });
+    await Tw.add(280, e => { slot.sq = lerp(.6, 1, e); }, Ease.outBack);
+    await Tw.add(330 * k, e => { slot.grow = e; }, Ease.outCubic);
+    slot.lit = 1; Snd.ting(); this.spark(slot.x, slot.y - slot.r * 2.9);
+    this.filled++;
+  },
+  dropWinners() { this.balls = this.balls.filter(b => !S.wonIds.has(b.p.id)); },
+  async primary() {
+    const ti = Stage.tier(), slot = this.slots.find(s => !s.p);
+    if (ti == null || !this.balls.length || !slot) return;
+    Stage.setBusy(true);
+    const pick = this.balls[randInt(this.balls.length)]; // 응모권(구슬) 단위 균등 추첨
+    const late = S.left[ti] <= 3;
+    await this.stirFor(REDUCED ? 400 : late ? 2600 : 2000);
+    Stage.tense(true);
+    if (!REDUCED && late && this.balls.length > 3) await this.decoy(pick);
+    await this.scoopOne(pick, REDUCED, slot);
+    Stage.tense(false);
+    await wait(350);
+    await Reveal.show({ tier: ti, persons: [pick.p], flavors: [slot.fi] });
+    Stage.commit(ti, [pick.p], '스윗 스쿱'); this.dropWinners(); slot.hl = 0;
+    if (S.left[ti] === 0) await this.finale(ti);
+    Stage.setBusy(false);
+  },
+  async batch() {
+    const ti = Stage.tier(), free = this.slots.filter(s => !s.p).slice(0, Math.min(5, S.left[ti]));
+    if (ti == null || !free.length) return;
+    Stage.setBusy(true);
+    const picks = [], avail = [...this.balls];
+    while (picks.length < free.length && avail.length) {
+      const b = avail[randInt(avail.length)]; picks.push(b);
+      for (let i = avail.length - 1; i >= 0; i--) if (avail[i].p.id === b.p.id) avail.splice(i, 1);
+    }
+    await this.stirFor(REDUCED ? 400 : 2000);
+    for (let i = 0; i < picks.length; i++) await this.scoopOne(picks[i], true, free[i]);
+    await wait(300);
+    const used = free.slice(0, picks.length);
+    await Reveal.show({ tier: ti, persons: picks.map(b => b.p), flavors: used.map(s => s.fi) });
+    Stage.commit(ti, picks.map(b => b.p), '스윗 스쿱'); this.dropWinners(); used.forEach(s => { s.hl = 0; });
+    if (S.left[ti] === 0) await this.finale(ti);
+    Stage.setBusy(false);
+  },
+  async finale(ti) {
+    this.lastTier = ti; this.finaleT = performance.now();
+    const top = this.G.topper !== 'THANK YOU' ? `Thank you, ${esc(this.G.topper)}!` : 'Thank you!';
+    Stage.msg(`<div class="fin"><b>${top}</b><span>${esc(S.site || '')} ${this.N}분의 주인공이 탄생했습니다</span></div>`);
+    Snd.fanfare(); FX.burst(1.4); setTimeout(() => FX.burst(1.1), 700);
+    await wait(REDUCED ? 600 : 3400);
+    Stage.msg('');
+    const ws = S.won.filter(w => w.tier === ti);
+    await Reveal.show({ tier: ti, persons: ws.map(w => w.p), flavors: ws.map((w, i) => this.slots[i] ? this.slots[i].fi : i), board: true });
+    if (Stage.tier() != null && Stage.mode === this) this.enter();
+  },
+};
+
+/* =====================================================================
    결과 원장
    ===================================================================== */
 const fmtTime = d => d ? `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}` : '-';
@@ -2207,7 +2665,7 @@ const Results = {
 function init() {
   loadSettings();
   A.cv = $('#cv'); A.c = A.cv.getContext('2d');
-  FX.init(); UI.init();
+  applySkin(); FX.init(); UI.init();
   UI.setSource(sampleRows(), '예시 데이터', true);
 
   $('#btn-go').onclick = () => Stage.go();
