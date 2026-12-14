@@ -128,6 +128,34 @@ table.zt .ops .btn{min-height:32px;min-width:32px;padding:0 6px}
 .amsg .done{display:grid;gap:8px;place-items:center;padding:28px 44px;border:1px solid var(--gold);border-radius:6px;background:var(--veil);box-shadow:0 0 0 6px var(--ink),0 0 0 7px var(--line-2);animation:pop 2.2s ease-out both}
 .amsg .done b{font:900 clamp(28px,4vw,52px)/1.2 var(--f-display);color:var(--gold-hi)}
 .amsg .done span{color:var(--muted)}
+/* 공정성 인증 */
+.proof-stage{display:grid;gap:clamp(14px,2.2vh,24px);max-width:1400px;width:100%;margin:0 auto;animation:rise .6s ease-out both}
+.proof-stage .ph{text-align:center;display:grid;gap:6px}
+.proof-stage h2{margin:0;font:900 clamp(22px,2.8vw,40px)/1.3 var(--f-display);color:var(--ivory);text-wrap:balance}
+.psteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ps{display:grid;gap:10px;align-content:start;padding:18px;border:1px solid var(--line-2);border-radius:6px;background:linear-gradient(160deg,var(--navy-3),var(--navy))}
+.ps > b{display:flex;align-items:center;gap:10px;font:900 20px/1.3 var(--f-display);color:var(--gold-hi)}
+.ps > b i{display:inline-grid;place-items:center;width:30px;height:30px;border:1px solid var(--line-2);border-radius:50%;font:600 15px/1 var(--f-caps);font-style:normal;color:var(--gold)}
+.ps p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.6}
+.ps .btn{justify-self:start}
+.pc{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pc b{color:var(--gold-hi);font-family:var(--f-latin);font-size:18px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--gold-hi)}
+#mix-fp.tick{animation:fpflash .35s ease-out}
+@keyframes fpflash{from{color:#fff;text-shadow:0 0 12px var(--gold)}to{color:var(--gold-hi);text-shadow:none}}
+.tests{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.tests .tz{border:1px dashed var(--line-2);border-radius:4px;padding:10px 12px;background:var(--ink)}
+.tests .tz h4{margin:0 0 6px;font:700 15px/1.3 var(--f-display);color:var(--gold)}
+.tests ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px}
+.tests li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px;border-radius:3px;padding:1px 4px}
+.tests li span{color:var(--muted)}
+.tests li.chg{background:rgba(216,186,122,.16);animation:fpflash .6s ease-out}
+.tests .cap{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.seal-code{font:700 clamp(26px,3.6vw,46px)/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--gold-hi)}
+.st-top .meta code{font-size:13px}
+.verify{display:grid;gap:8px}
+.verify .key{word-break:break-all;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:var(--navy);user-select:all}
+.verify .ok{color:#9fe0b8;font-weight:700}.verify .bad{color:var(--ruby);font-weight:700}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes pop{0%{opacity:0;transform:scale(.85)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
@@ -163,6 +191,7 @@ table.zt .ops .btn{min-height:32px;min-width:32px;padding:0 6px}
 .proof dd{margin:0;font-variant-numeric:tabular-nums}
 
 @media (max-width:900px){ .grid{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:980px){ .psteps{grid-template-columns:minmax(0,1fr)} }
 @media (max-width:700px){
   .st-top{grid-template-columns:minmax(0,1fr) auto}.st-top .mk{display:none}.st-top .ttl{text-align:left}
   .kbd{display:none}
@@ -214,6 +243,18 @@ table.zt .ops .btn{min-height:32px;min-width:32px;padding:0 6px}
   <div class="meta" id="st-meta"></div>
  </header>
  <div class="arena" id="arena">
+  <div class="proof-stage" id="proof" hidden>
+   <div class="ph"><div class="eyebrow">Fairness Check · 공정성 인증</div><h2>추첨 전, 결과가 정해져 있지 않다는 것을 먼저 보여드립니다</h2></div>
+   <div class="psteps">
+    <section class="ps"><b><i>1</i>테스트 섞기</b><p>몇 번이든 눌러보세요. 누를 때마다 결과가 바뀝니다. 미리 정해진 결과가 없다는 뜻입니다. (실제 추첨과 무관)</p>
+     <button class="btn" id="btn-test" type="button">테스트 섞기</button><span class="pc">테스트 <b id="test-n">0</b>회</span></section>
+    <section class="ps"><b><i>2</i>현장 섞기</b><p>업체 대표님이 직접 원하는 만큼 눌러주세요. 누른 횟수와 그 순간이 추첨 열쇠에 섞여 주관사도 결과를 알 수 없게 됩니다.</p>
+     <button class="btn" id="btn-mix" type="button">섞기</button><span class="pc">섞은 횟수 <b id="mix-n">0</b>회 · 열쇠 지문 <code id="mix-fp">····-····-····-····</code></span></section>
+    <section class="ps"><b><i>3</i>봉인하고 시작</b><p>지금 열쇠로 모든 자리가 확정되고 봉인 코드가 공개됩니다. 추첨이 끝나면 열쇠를 공개해 누구나 같은 결과를 다시 계산해 볼 수 있습니다.</p>
+     <button class="btn gold" id="btn-seal" type="button">봉인하고 추첨 시작</button></section>
+   </div>
+   <div class="tests" id="test-out"></div>
+  </div>
   <div class="zone-head" id="zhead"></div>
   <div class="booths" id="booths"></div>
   <div class="pool"><div class="eyebrow">Waiting · 추첨 대기 업체</div><div class="chips" id="chips"></div></div>
@@ -236,7 +277,11 @@ table.zt .ops .btn{min-height:32px;min-width:32px;padding:0 6px}
  <div class="wrap">
   <header class="res-h"><div class="eyebrow">Booth Assignment</div><h1 id="res-title">부스 자리 배정표</h1><p id="res-sub"></p></header>
   <div class="ledger" id="ledger"></div>
-  <div class="proof"><div class="eyebrow">Fairness Record · 공정성 기록</div><dl id="proof"></dl>
+  <div class="proof"><div class="eyebrow">Fairness Record · 공정성 기록</div><dl id="proof-dl"></dl>
+   <div class="verify"><div class="eyebrow" style="margin-top:6px">Seal Verification · 봉인 검증</div>
+    <p class="note">추첨 전에 공개한 봉인 코드는 아래 열쇠의 지문입니다. 검증 버튼을 누르면 열쇠의 지문과 봉인 코드, 열쇠로 다시 계산한 자리와 실제 배정을 비교합니다.</p>
+    <div class="key" id="seal-key"></div>
+    <div class="row"><button class="btn sm" id="btn-verify" type="button">결과 검증</button><span id="verify-out"></span></div></div>
    <p class="note">이 화면을 캡처해 업체 단톡방에 공유하면 자리 배정 이의를 미리 막을 수 있습니다.</p></div>
   <div class="row" style="justify-content:center">
    <button class="btn gold" id="btn-copy-notice" type="button">업체 공지문 복사</button>
@@ -570,11 +615,56 @@ const FX = {
    구역마다 부스 1번 칸부터 차례로, 남은 업체 중 한 곳을 Web Crypto 난수로 고른다
    (구역 안에서 모든 순서가 같은 확률인 무작위 순열)
    ===================================================================== */
-const S = { skin: 'gold', site: '', src: null, zones: [], cur: 0, log: [], startedAt: null, dup: [] };
+const S = { skin: 'gold', site: '', src: null, zones: [], cur: 0, log: [], startedAt: null, dup: [], key: null, sealed: false, mixes: 0, tests: 0, sealedAt: null, commit: '' };
 const STORE = 'edge-booth-draw-v1';
 try { S.site = JSON.parse(localStorage.getItem(STORE) || '{}').site || ''; } catch (e) { /* 저장 불가 환경 */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ site: S.site })); } catch (e) { /* 무시 */ } };
 const label = (z, i) => `${z.prefix}${i + 1}`;
+
+/* ---------- 봉인(커밋-공개) 추첨: 열쇠 하나로 모든 자리가 정해지고, 열쇠의 지문을 먼저 공개한다 ---------- */
+const SHA_K = Uint32Array.from([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(msg) { // 표준 SHA-256 (어느 계산기로 검증해도 같은 값)
+  const ml = msg.length, nb = ((ml + 9 + 63) >> 6) << 6, m = new Uint8Array(nb);
+  m.set(msg); m[ml] = 0x80;
+  const dv = new DataView(m.buffer), bits = ml * 8;
+  dv.setUint32(nb - 4, bits >>> 0); dv.setUint32(nb - 8, Math.floor(bits / 0x100000000));
+  const H = Uint32Array.from([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]), W = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < nb; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3), s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+      W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + W[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const out = new Uint8Array(32), ov = new DataView(out.buffer);
+  H.forEach((x, i) => ov.setUint32(i * 4, x));
+  return out;
+}
+const utf8 = new TextEncoder();
+const cat = (...parts) => { const bs = parts.map(p => typeof p === 'string' ? utf8.encode(p) : p), out = new Uint8Array(bs.reduce((n, b) => n + b.length, 0)); let o = 0; for (const b of bs) { out.set(b, o); o += b.length; } return out; };
+const toHex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const fromHex = h => new Uint8Array((h.match(/[0-9a-f]{2}/gi) || []).map(x => parseInt(x, 16)));
+const sealCode = key => toHex(sha256(key)).slice(0, 16).toUpperCase().match(/.{4}/g).join('-');
+const freshKey = () => crypto.getRandomValues(new Uint8Array(32));
+function keyedRand(key, label) { // 열쇠 + 구역 이름으로 만드는 결정적 난수 (거부 샘플링으로 편향 없음)
+  let ctr = 0, words = [], wi = 0;
+  const next = () => { if (wi >= words.length) { const blk = sha256(cat(key, `|${label}|${ctr++}`)), dv = new DataView(blk.buffer); words = Array.from({ length: 8 }, (_, i) => dv.getUint32(i * 4)); wi = 0; } return words[wi++]; };
+  return n => { if (n <= 1) return 0; const lim = Math.floor(0x100000000 / n) * n; let x; do x = next(); while (x >= lim); return x % n; };
+}
+function planFor(key) { // 구역마다 1번 칸부터 들어갈 업체 순서
+  const plan = {};
+  for (const z of S.zones) { const R = keyedRand(key, `zone:${z.name}`), pool = [...z.vendors], order = []; while (pool.length) order.push(pool.splice(R(pool.length), 1)[0]); plan[z.name] = order; }
+  return plan;
+}
 
 /* ---------- 명단 읽기 ---------- */
 const ZONE_RE = /(구역|업종|카테고리|품목|분야|종류|구분|zone)/i, NAME_RE = /(업체|상호|회사|브랜드|이름|name)/i;
@@ -636,7 +726,7 @@ const UI = {
     $('#btn-paste').onclick = () => { const b = $('#paste-box'); b.hidden = !b.hidden; if (!b.hidden) $('#paste').focus(); };
     $('#btn-paste-apply').onclick = () => { const t = $('#paste').value; if (!t.trim()) return this.status('붙여넣은 내용이 없습니다.', true); this.setSource(parseDelimited(t), '붙여넣기'); };
     $('#btn-sample').onclick = () => this.setSource(sampleRows(), '예시 명단', true);
-    $('#btn-launch').onclick = () => Stage.open(!S.log.length);
+    $('#btn-launch').onclick = () => Stage.open(!S.sealed);
   },
   status(msg, err = false) { const el = $('#status'); el.innerHTML = msg; el.classList.toggle('err', err); },
   async loadFile(f) {
@@ -645,7 +735,7 @@ const UI = {
     catch (e) { this.status(`파일을 읽지 못했습니다. ${esc(e.message || '')} 엑셀에서 범위를 복사해 붙여넣기로도 넣을 수 있습니다.`, true); }
   },
   setSource(rows, fileName, sample = false) {
-    S.src = { ...detect(rows), fileName, sample }; S.zones = []; S.log = [];
+    S.src = { ...detect(rows), fileName, sample }; S.zones = []; S.log = []; S.sealed = false;
     buildZones(); this.refresh();
   },
   refresh() {
@@ -661,9 +751,9 @@ const UI = {
       <td class="n">${i + 1}</td>
       <td><div class="zn">${esc(z.name)}</div><div class="vs" title="${esc(z.vendors.join(', '))}">${esc(z.vendors.join(', '))}</div></td>
       <td class="n">${z.vendors.length}곳</td>
-      <td><input type="number" id="zb-${i}" data-k="booths" min="${z.vendors.length}" max="99" value="${z.booths}" style="width:84px"></td>
-      <td><input type="text" id="zp-${i}" data-k="prefix" value="${esc(z.prefix)}" style="width:110px"> <span class="note">${esc(label(z, 0))}${z.booths > 1 ? ` ~ ${esc(label(z, z.booths - 1))}` : ''}</span></td>
-      <td><div class="ops"><button type="button" class="btn" data-op="up" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button><button type="button" class="btn" data-op="down" aria-label="아래로" ${i === S.zones.length - 1 ? 'disabled' : ''}>↓</button></div></td></tr>`).join('');
+      <td><input type="number" id="zb-${i}" data-k="booths" min="${z.vendors.length}" max="99" value="${z.booths}" style="width:84px" ${S.sealed ? 'disabled' : ''}></td>
+      <td><input type="text" id="zp-${i}" data-k="prefix" value="${esc(z.prefix)}" style="width:110px" ${S.sealed ? 'disabled' : ''}> <span class="note">${esc(label(z, 0))}${z.booths > 1 ? ` ~ ${esc(label(z, z.booths - 1))}` : ''}</span></td>
+      <td><div class="ops"><button type="button" class="btn" data-op="up" aria-label="위로" ${i === 0 || S.sealed ? 'disabled' : ''}>↑</button><button type="button" class="btn" data-op="down" aria-label="아래로" ${i === S.zones.length - 1 || S.sealed ? 'disabled' : ''}>↓</button></div></td></tr>`).join('');
     $$('#zones input').forEach(inp => inp.addEventListener('change', () => {
       const z = S.zones[+inp.closest('tr').dataset.i];
       if (inp.dataset.k === 'booths') z.booths = clamp(parseInt(inp.value, 10) || z.vendors.length, z.vendors.length, 99);
@@ -679,7 +769,8 @@ const UI = {
     const v = S.zones.reduce((s, z) => s + z.vendors.length, 0), b = S.zones.reduce((s, z) => s + z.booths, 0);
     $('#launch-sum').innerHTML = v ? `<b>${S.zones.length}개 구역</b> · 업체 <b>${v}곳</b> · 부스 <b>${b}칸</b>${b > v ? ` (공석 ${b - v}칸)` : ''}${S.log.length ? `<br>진행 중인 추첨이 있습니다 (배정 ${S.log.length}곳). 지우려면 배정표 화면의 '처음부터 다시'를 누르세요.` : ''}` : '업체 명단을 먼저 불러와 주세요.';
     $('#btn-launch').disabled = !v;
-    $('#btn-launch').textContent = S.log.length ? '무대로 돌아가기' : '추첨 무대 열기';
+    $('#btn-launch').textContent = S.sealed ? '무대로 돌아가기' : '추첨 무대 열기';
+    if (S.sealed) $('#launch-sum').innerHTML += `<br>봉인된 추첨이 진행 중이라 구역을 바꿀 수 없습니다 (봉인 코드 ${esc(S.commit)}).`;
   },
 };
 
@@ -687,7 +778,10 @@ const UI = {
 const Stage = {
   busy: false, full: false,
   open(fresh) {
-    if (fresh) { S.zones.forEach(z => { z.assign = []; z.pool = [...z.vendors]; }); S.log = []; S.cur = 0; S.startedAt = new Date(); }
+    if (fresh) {
+      S.zones.forEach(z => { z.assign = []; z.pool = [...z.vendors]; delete z.plan; }); S.log = []; S.cur = 0; S.startedAt = new Date();
+      S.key = freshKey(); S.sealed = false; S.mixes = 0; S.tests = 0; S.commit = ''; this.lastTest = null;
+    }
     $('#setup').hidden = true; $('#results').hidden = true; $('#stage').hidden = false;
     $('#st-site').textContent = S.site || '엣지컴퍼니 입주박람회';
     this.render();
@@ -699,7 +793,35 @@ const Stage = {
     $('#stage').hidden = true; $(to).hidden = false; scrollTo(0, 0);
     try { this.lock?.release(); } catch (e) { /* 무시 */ }
   },
+  renderProof() {
+    $('#test-n').textContent = S.tests; $('#mix-n').textContent = S.mixes; $('#mix-fp').textContent = sealCode(S.key);
+  },
+  test() { // 시연용: 매번 새 난수로 전 구역을 섞어 보여준다 (봉인 열쇠와 무관)
+    Snd.init(); S.tests++;
+    const plan = planFor(freshKey()), prev = this.lastTest;
+    $('#test-out').innerHTML = `<p class="cap">테스트 ${S.tests}회차 결과 · 실제 추첨과 무관합니다${prev ? ' · 직전 테스트와 달라진 칸은 밝게 표시' : ''}</p>` + S.zones.map(z => `<div class="tz"><h4>${esc(z.name)}</h4><ol>${plan[z.name].map((v, b) => `<li class="${prev && prev[z.name][b] !== v ? 'chg' : ''}"><span>${esc(label(z, b))}</span>${esc(v)}</li>`).join('')}</ol></div>`).join('');
+    this.lastTest = plan; Snd.tick(1500); this.renderProof();
+  },
+  mix() { // 현장 섞기: 지금 열쇠 + 새 난수 + 누른 순간을 합쳐 새 열쇠로
+    Snd.init(); S.mixes++;
+    S.key = sha256(cat(S.key, crypto.getRandomValues(new Uint8Array(16)), `|${performance.now()}|${Date.now()}|${S.mixes}`));
+    this.renderProof(); const fp = $('#mix-fp'); fp.classList.remove('tick'); void fp.offsetWidth; fp.classList.add('tick');
+    Snd.tone(600 + (S.mixes % 8) * 60, 0, .12, 'triangle', .1);
+  },
+  async seal() {
+    Snd.init();
+    const plan = planFor(S.key);
+    S.zones.forEach(z => { z.plan = plan[z.name]; });
+    S.sealed = true; S.sealedAt = new Date(); S.commit = sealCode(S.key);
+    this.setBusy(true); this.render();
+    $('#amsg').innerHTML = `<div class="done"><div class="eyebrow">Sealed · 봉인 완료</div><span>모든 자리가 이 순간 확정되었습니다</span><div class="seal-code">${esc(S.commit)}</div><span>${fmtTime(S.sealedAt)} · 현장 섞기 ${S.mixes}회 · 테스트 ${S.tests}회</span></div>`;
+    Snd.chime(); await wait(REDUCED ? 400 : 3200); $('#amsg').innerHTML = '';
+    this.setBusy(false);
+  },
   render() {
+    const sealed = S.sealed;
+    $('#proof').hidden = sealed; ['#zhead', '#booths', '.pool', '#ztabs'].forEach(q => { $(q).hidden = !sealed; });
+    if (!sealed) { this.renderProof(); this.renderMeta(); this.renderControls(); return; }
     const z = S.zones[S.cur], i = S.cur;
     $('#zhead').innerHTML = `<div class="eyebrow">Zone ${i + 1} / ${S.zones.length}</div><h2>${esc(z.name)} 구역</h2><p>${z.vendors.length}개 업체 · 부스 ${z.booths}칸 · ${esc(label(z, 0))}${z.booths > 1 ? `부터 ${esc(label(z, z.booths - 1))}까지` : ''}</p>`;
     $('#zhead').style.animation = 'none'; void $('#zhead').offsetWidth; $('#zhead').style.animation = '';
@@ -722,10 +844,11 @@ const Stage = {
   },
   renderMeta() {
     const v = S.zones.reduce((s, z) => s + z.vendors.length, 0);
-    $('#st-meta').innerHTML = `구역 <b>${S.cur + 1}</b> / ${S.zones.length}<br>배정 <b>${S.log.length}</b> / ${v}곳`;
+    $('#st-meta').innerHTML = S.sealed ? `구역 <b>${S.cur + 1}</b> / ${S.zones.length} · 배정 <b>${S.log.length}</b> / ${v}곳<br>봉인 <code>${esc(S.commit)}</code>` : `업체 <b>${v}</b>곳<br>봉인 전`;
   },
   renderControls() {
     const z = S.zones[S.cur], go = $('#btn-go'), batch = $('#btn-batch');
+    if (!S.sealed) { go.textContent = '봉인하고 추첨 시작'; batch.hidden = true; go.disabled = this.busy; return; }
     const left = z.booths - z.assign.length, next = S.zones.find(q => q.assign.length < q.booths);
     if (left > 0) { go.textContent = z.pool.length === 1 ? '마지막 부스 뽑기' : '다음 부스 뽑기'; batch.hidden = z.pool.length < 2; batch.textContent = `이 구역 한 번에 (${z.pool.length}곳)`; }
     else { go.textContent = next ? `다음 구역 · ${next.name}` : '배정표 보기'; batch.hidden = true; }
@@ -736,7 +859,7 @@ const Stage = {
     const z = S.zones[S.cur], bi = z.assign.length;
     if (bi >= z.booths || !z.pool.length) return;
     const card = $$('#booths .booth')[bi], roll = card.querySelector('.b-roll');
-    const pick = z.pool[randInt(z.pool.length)]; // 남은 업체 중 균등 추첨
+    const pick = z.plan[bi]; // 봉인 열쇠로 확정된 순서를 1번 칸부터 공개
     card.classList.add('active', 'rolling');
     card.scrollIntoView({ block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
     const total = REDUCED ? 200 : fast ? 650 : z.pool.length === 1 ? 700 : 2300;
@@ -769,6 +892,7 @@ const Stage = {
   async go() {
     Snd.init();
     if (this.busy) return;
+    if (!S.sealed) return this.seal();
     const z = S.zones[S.cur];
     if (z.assign.length < z.booths) {
       this.setBusy(true); await this.drawOne(false);
@@ -818,18 +942,31 @@ const Results = {
       return `<li class="${v ? '' : 'e'}"><span>${esc(label(z, b))}</span><b>${v ? esc(v) : v === null ? '공석' : '추첨 전'}</b></li>`;
     }).join('')}</ol></section>`).join('');
     const v = S.zones.reduce((s, z) => s + z.vendors.length, 0), b = S.zones.reduce((s, z) => s + z.booths, 0), last = S.log.length ? S.log[S.log.length - 1].at : null;
-    $('#proof').innerHTML = [['업체', `${v}곳`], ['구역', `${S.zones.length}개`], ['부스', `${b}칸${b > v ? ` (공석 ${b - v})` : ''}`], ['배정 완료', `${S.log.length}곳`],
-      ['방식', '구역별 1번 칸부터 순서대로 남은 업체 중 무작위'], ['난수', 'Web Crypto API (crypto.getRandomValues)'], ['시작', fmtTime(S.startedAt)], ['마지막 배정', fmtTime(last)]]
+    $('#proof-dl').innerHTML = [['업체', `${v}곳`], ['구역', `${S.zones.length}개`], ['부스', `${b}칸${b > v ? ` (공석 ${b - v})` : ''}`], ['배정 완료', `${S.log.length}곳`],
+      ['봉인 코드', S.commit || '봉인 전'], ['봉인 시각', fmtTime(S.sealedAt)], ['현장 섞기 · 테스트', `${S.mixes}회 · ${S.tests}회`], ['마지막 배정', fmtTime(last)],
+      ['방식', '봉인 열쇠(SHA-256)로 구역별 순서 확정 → 1번 칸부터 공개'], ['난수', 'Web Crypto API + 현장 섞기']]
       .map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('');
+    const done = S.sealed && S.zones.every(z => (z.assign || []).length >= z.booths);
+    $('#seal-key').textContent = !S.sealed ? '봉인 전입니다.' : done ? `열쇠: ${toHex(S.key)}` : '열쇠는 모든 구역 추첨이 끝나면 공개됩니다.';
+    $('#btn-verify').disabled = !done; $('#verify-out').textContent = '';
     $('#reset-confirm').hidden = true; this.armed = false;
   },
+  verify() {
+    const key = fromHex(($('#seal-key').textContent.match(/[0-9a-f]{64}/i) || [''])[0]);
+    const codeOk = key.length === 32 && sealCode(key) === S.commit, plan = codeOk ? planFor(key) : null;
+    const planOk = codeOk && S.zones.every(z => plan[z.name].every((v, b) => z.assign[b] === v));
+    const out = $('#verify-out');
+    out.className = codeOk && planOk ? 'ok' : 'bad';
+    out.textContent = codeOk && planOk ? `✓ 열쇠의 지문이 봉인 코드(${S.commit})와 같고, 열쇠로 다시 계산한 자리가 실제 배정과 모두 일치합니다.` : '✗ 일치하지 않습니다. 열쇠나 명단이 바뀌었는지 확인하세요.';
+  },
   notice() {
-    const L = [`[${S.site || '입주박람회'}] 부스 자리 추첨 결과`, `${fmtTime(S.startedAt)} 공개 추첨 (Web Crypto 난수)`, ''];
+    const L = [`[${S.site || '입주박람회'}] 부스 자리 추첨 결과`, `${fmtTime(S.sealedAt || S.startedAt)} 공개 추첨 · 봉인 코드 ${S.commit || '-'} · 현장 섞기 ${S.mixes}회`, ''];
     for (const z of S.zones) {
       L.push(`■ ${z.name}`);
       for (let b = 0; b < z.booths; b++) { const v = z.assign?.[b]; L.push(`${label(z, b)}  ${v ? v : v === null ? '(공석)' : '(추첨 전)'}`); }
       L.push('');
     }
+    if (S.sealed && S.zones.every(z => (z.assign || []).length >= z.booths)) L.push(`검증용 열쇠: ${toHex(S.key)}`, '(열쇠의 SHA-256 앞 16자리가 추첨 전 공개한 봉인 코드와 같습니다)', '');
     L.push('자리 관련 문의는 주관사 엣지컴퍼니로 연락 주세요.');
     copyText(L.join('\n'), '업체 공지문을 복사했습니다. 단톡방에 붙여넣으세요.');
   },
@@ -853,14 +990,18 @@ function init() {
   $('#btn-fs').onclick = () => Stage.setFull(!Stage.full);
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && Stage.full) Stage.setFull(false); });
   ['mousemove', 'pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, () => { if (Stage.full) Stage.wake(); }, { passive: true }));
-  $('#arena').addEventListener('click', () => { if (Stage.full) Stage.go(); });
+  $('#arena').addEventListener('click', e => { if (Stage.full && S.sealed && !e.target.closest('button')) Stage.go(); }); // 봉인 전에는 클릭으로 시작하지 않음
   $('#amsg').addEventListener('click', () => { $('#amsg').innerHTML = ''; });
+  $('#btn-test').onclick = e => { e.stopPropagation(); Stage.test(); };
+  $('#btn-mix').onclick = e => { e.stopPropagation(); Stage.mix(); };
+  $('#btn-seal').onclick = e => { e.stopPropagation(); if (!Stage.busy && !S.sealed) Stage.seal(); };
+  $('#btn-verify').onclick = () => Results.verify();
   $('#btn-copy-notice').onclick = () => Results.notice();
   $('#btn-copy-xls').onclick = () => Results.xls();
   $('#btn-res-back').onclick = () => { $('#results').hidden = true; Stage.open(false); };
   $('#btn-reset').onclick = () => {
     if (!Results.armed) { Results.armed = true; const n = $('#reset-confirm'); n.hidden = false; n.textContent = '한 번 더 누르면 배정 기록이 모두 지워지고 준비 화면으로 돌아갑니다.'; return; }
-    S.log = []; S.zones.forEach(z => { delete z.assign; delete z.pool; }); Results.armed = false;
+    S.log = []; S.sealed = false; S.commit = ''; S.zones.forEach(z => { delete z.assign; delete z.pool; delete z.plan; }); Results.armed = false;
     $('#results').hidden = true; $('#setup').hidden = false; UI.renderLaunch(); scrollTo(0, 0);
   };
   addEventListener('keydown', e => {
