@@ -16,7 +16,8 @@ from statistics import mean
 from typing import Optional, Tuple
 
 from .config import OutputConfig
-from .ffmpeg import FFmpegError, probe_duration, run
+from . import ffmpeg as ff
+from .ffmpeg import encode_args, FFmpegError, probe_duration, run
 from .utils import logger
 
 
@@ -71,32 +72,32 @@ def enhance_video(
         if f:
             filters.append(f)
     if stabilize:
-        logger.info("손떨림 분석 중...")
-        trf = "stab.trf"  # 작업 폴더 기준 상대경로 (윈도우 경로의 ':' 이스케이프 문제 회피)
+        logger.info("손떨림 분석 중... (영상 길이만큼 걸려요)")
+        # 필터 안의 경로는 ':' 와 '\\' 를 이스케이프해야 한다 (윈도우 드라이브 문자)
+        trf_abs = str((work_dir / "stab.trf").resolve())
+        trf = trf_abs.replace("\\", "/").replace(":", "\\:")
         try:
-            subprocess.run(
-                ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
+            ff.PROGRESS_LABEL = "손떨림 분석"
+            run(["ffmpeg", "-y", "-i", str(video),
                  "-vf", f"vidstabdetect=shakiness=6:accuracy=12:result={trf}", "-f", "null", "-"],
-                cwd=str(work_dir), check=True,
-            )
+                show_progress=True)
             filters.insert(0, f"vidstabtransform=input={trf}:smoothing=14:zoom=2:optzoom=0:interpol=bicubic,unsharp=5:5:0.5")
             logger.info("손떨림 보정 적용")
-        except subprocess.CalledProcessError:
+        except FFmpegError:
             logger.warning("손떨림 분석 실패 → 보정 없이 진행")
+        finally:
+            ff.PROGRESS_LABEL = "인코딩"
     if not filters:
         return video
     vf = ",".join(filters)
     args = [
         "ffmpeg", "-y", "-i", str(video), "-vf", vf,
-        "-c:v", out_cfg.video_codec, "-crf", str(out_cfg.inter_crf), "-preset", out_cfg.inter_preset,
+        *encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
         "-pix_fmt", "yuv420p", "-c:a", "copy", str(out_path),
     ]
-    if stabilize:
-        # vidstabtransform 이 상대경로 trf 를 읽도록 작업 폴더에서 실행
-        proc = subprocess.run(args, cwd=str(work_dir), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                              text=True, encoding="utf-8", errors="replace")
-        if proc.returncode != 0:
-            raise FFmpegError("화면 보정 실패:\n" + "\n".join(proc.stderr.splitlines()[-8:]))
-    else:
+    ff.PROGRESS_LABEL = "화면 보정"
+    try:
         run(args, show_progress=True)
+    finally:
+        ff.PROGRESS_LABEL = "인코딩"
     return out_path

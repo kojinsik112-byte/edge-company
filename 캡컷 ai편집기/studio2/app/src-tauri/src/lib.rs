@@ -88,6 +88,17 @@ fn spawn_engine(app: &tauri::AppHandle) -> Option<Child> {
     cmd.spawn().ok()
 }
 
+/// 자식 프로세스를 손자(ffmpeg 등)까지 함께 끝낸다 — 그냥 kill() 하면 돌던 인코딩이 혼자 남아 CPU 를 먹는다
+fn kill_tree(child: &mut Child) {
+    let pid = child.id().to_string();
+    let mut cmd = Command::new("taskkill");
+    cmd.args(["/PID", &pid, "/T", "/F"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    no_window(&mut cmd);
+    let _ = cmd.status();
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 fn port_open() -> bool {
     std::net::TcpStream::connect_timeout(&"127.0.0.1:8818".parse().unwrap(), std::time::Duration::from_millis(300)).is_ok()
 }
@@ -105,7 +116,7 @@ fn engine_running(state: tauri::State<'_, Engine>) -> bool {
 fn restart_engine(app: tauri::AppHandle, state: tauri::State<'_, Engine>) -> bool {
     let mut guard = state.0.lock().unwrap();
     if let Some(mut c) = guard.take() {
-        let _ = c.kill();
+        kill_tree(&mut c);
     }
     *guard = spawn_engine(&app);
     guard.is_some()
@@ -194,10 +205,10 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
                 if let Some(mut c) = window.app_handle().state::<Engine>().0.lock().unwrap().take() {
-                    let _ = c.kill();
+                    kill_tree(&mut c);
                 }
                 if let Some(mut c) = window.app_handle().state::<Bootstrap>().0.lock().unwrap().take() {
-                    let _ = c.kill();
+                    kill_tree(&mut c);
                 }
             }
         })

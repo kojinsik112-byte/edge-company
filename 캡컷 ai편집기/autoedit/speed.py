@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from .config import OutputConfig
-from .ffmpeg import has_audio, run
+from .ffmpeg import encode_args, has_audio, run
 from .transcribe import Caption, Word
 
 
@@ -22,7 +22,7 @@ def change_speed(video: Path, speed: float, out_path: Path, out_cfg: OutputConfi
                  "-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", out_cfg.audio_bitrate]
     else:
         args += ["-vf", f"setpts=PTS/{speed:.4f}"]
-    args += ["-c:v", out_cfg.video_codec, "-crf", str(out_cfg.inter_crf), "-preset", out_cfg.inter_preset,
+    args += [*encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
              "-pix_fmt", "yuv420p", "-r", str(out_cfg.fps), str(out_path)]
     run(args, show_progress=True)
     return out_path

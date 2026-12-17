@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .config import OutputConfig
-from .ffmpeg import probe_dimensions, run
+from .ffmpeg import encode_args, probe_dimensions, run
 from .utils import logger
 
 POSITIONS = {
@@ -117,7 +117,7 @@ def apply_overlays(
             "ffmpeg", "-y", *inputs,
             "-filter_complex", ";".join(chains),
             "-map", f"[{last}]", "-map", "0:a?",
-            "-c:v", out_cfg.video_codec, "-crf", str(out_cfg.crf), "-preset", out_cfg.preset,
+            *encode_args(out_cfg, out_cfg.crf, out_cfg.preset),
             "-pix_fmt", "yuv420p", "-c:a", "copy",
             str(out_path),
         ],

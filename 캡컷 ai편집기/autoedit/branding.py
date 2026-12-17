@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from .config import BrandingConfig, OutputConfig
-from .ffmpeg import has_audio, run
+from .ffmpeg import encode_args, has_audio, run
 from .utils import logger
 
 
@@ -88,12 +88,7 @@ def _normalize_clip(
         f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p"
     )
     common = [
-        "-c:v",
-        out_cfg.video_codec,
-        "-crf",
-        str(out_cfg.crf),
-        "-preset",
-        out_cfg.preset,
+        *encode_args(out_cfg, out_cfg.crf, out_cfg.preset),
         "-c:a",
         "aac",
         "-b:a",

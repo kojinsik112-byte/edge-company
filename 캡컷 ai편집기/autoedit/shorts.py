@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import List, Optional, Set
 
 from .config import OutputConfig, ShortsConfig, SubtitleConfig
-from .ffmpeg import probe_duration, run
+from .ffmpeg import encode_args, probe_duration, run
 from .subtitles import burn_subtitles
 from .transcribe import Caption, slice_captions, write_srt
 from .utils import fmt_duration, logger
@@ -160,12 +160,7 @@ def render_short(
             vf,
             "-r",
             str(out_cfg.fps),
-            "-c:v",
-            out_cfg.video_codec,
-            "-crf",
-            str(out_cfg.inter_crf if (cfg.burn_subtitles and captions) else out_cfg.crf),
-            "-preset",
-            out_cfg.inter_preset if (cfg.burn_subtitles and captions) else out_cfg.preset,
+            *encode_args(out_cfg, out_cfg.inter_crf if (cfg.burn_subtitles and captions) else out_cfg.crf, out_cfg.inter_preset if (cfg.burn_subtitles and captions) else out_cfg.preset),
             "-pix_fmt",
             "yuv420p",
             "-c:a",

@@ -24,6 +24,56 @@ class FFmpegError(RuntimeError):
 
 # 화면 프로그램(스튜디오)이 인코딩 진행 시간을 받아 갈 수 있는 콜백. fn(처리한 초)
 PROGRESS_HOOK = None
+PROGRESS_LABEL = "인코딩"   # 진행 문구 앞말 (손떨림 분석 / 화면 보정 / 인코딩) — 화면의 "m:ss / M:SS" 앞에 붙는다
+
+# ── GPU 인코딩(NVENC) 자동 감지 ───────────────────────────────────────────
+# 4K 폰 영상은 CPU(libx264)로 한 번 다시 압축하는 데만 5분 영상 기준 10분 넘게 걸린다.
+# NVIDIA 카드가 있으면 h264_nvenc 로 같은 화질 등급(cq)로 5~10배 빠르게 처리한다.
+_NVENC: Optional[bool] = None
+_NV_PRESET = {"ultrafast": "p1", "superfast": "p1", "veryfast": "p2", "faster": "p3", "fast": "p3",
+              "medium": "p4", "slow": "p5", "slower": "p6", "veryslow": "p7"}
+
+
+def nvenc_available() -> bool:
+    """h264_nvenc 로 실제 3프레임을 인코딩해 본다(드라이버 없이 목록에만 있는 경우를 거른다). 결과는 캐시."""
+    global _NVENC
+    if _NVENC is None:
+        _NVENC = False
+        if not os.environ.get("EDGE_NO_NVENC"):
+            try:
+                ensure_ffmpeg()
+                p = subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=256x256:r=30",
+                     "-frames:v", "3", "-c:v", "h264_nvenc", "-f", "null", "-"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30,
+                )
+                _NVENC = p.returncode == 0
+            except Exception:  # noqa: BLE001
+                _NVENC = False
+        logger.info("영상 인코더: %s", "그래픽카드(NVENC)" if _NVENC else "CPU(libx264)")
+    return _NVENC
+
+
+def _with_hw_decode(args: List[str]) -> List[str]:
+    """입력이 하나뿐인 ffmpeg 명령이면 `-hwaccel cuda` 로 디코딩도 그래픽카드에 맡긴다 (4K 에서 1.4배 더 빠름).
+    오디오·이미지 입력이면 ffmpeg 이 알아서 무시하고, 필터는 그대로 CPU 에서 돈다."""
+    if not args or not Path(args[0]).name.lower().startswith("ffmpeg"):
+        return args
+    if args.count("-i") != 1 or "-hwaccel" in args or not nvenc_available():
+        return args
+    i = args.index("-i")
+    return [*args[:i], "-hwaccel", "cuda", *args[i:]]
+
+
+def encode_args(out_cfg, crf, preset: str) -> List[str]:
+    """`-c:v … -crf … -preset …` 자리에 들어갈 인코더 인수. video_codec 이 auto/libx264 이고 NVENC 가 되면 GPU 로."""
+    codec = getattr(out_cfg, "video_codec", "auto") or "auto"
+    if codec in ("auto", "libx264") and nvenc_available():
+        return ["-c:v", "h264_nvenc", "-preset", _NV_PRESET.get(str(preset), "p4"), "-tune", "hq",
+                "-rc", "vbr", "-cq", str(crf), "-b:v", "0", "-spatial-aq", "1", "-temporal-aq", "1"]
+    if codec == "auto":
+        codec = "libx264"
+    return ["-c:v", codec, "-crf", str(crf), "-preset", str(preset)]
 _TIME_RE = re.compile(r"time=(\d+):(\d+):(\d+(?:\.\d+)?)")
 
 
@@ -118,6 +168,7 @@ def run(
     실시간으로 보이게 한다. 인코딩처럼 오래 걸리는 단계에서 '멈춘 듯' 보이는 문제를 막는다.
     그 외에는 출력을 캡처해 실패 시 마지막 로그를 예외에 담는다.
     """
+    args = _with_hw_decode(args)
     logger.debug("실행: %s", " ".join(args))
     if show_progress and PROGRESS_HOOK is not None:
         return _run_with_hook(args)

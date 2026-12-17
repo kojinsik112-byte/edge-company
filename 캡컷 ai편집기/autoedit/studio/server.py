@@ -172,7 +172,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
 def load_settings() -> Dict[str, Any]:
     s = dict(DEFAULT_SETTINGS)
     try:
-        s.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
+        s.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8-sig")))  # BOM 이 붙어도 읽는다
     except Exception:  # noqa: BLE001
         pass
     return s
@@ -430,7 +430,8 @@ def _attach(job: Job, table) -> JobLog:
 
     def hook(sec: float):
         if job.duration:
-            job.detail = f"인코딩 {int(sec // 60)}:{int(sec % 60):02d} / {int(job.duration // 60)}:{int(job.duration % 60):02d}"
+            label = getattr(ff, "PROGRESS_LABEL", "인코딩") or "인코딩"
+            job.detail = f"{label} {int(sec // 60)}:{int(sec % 60):02d} / {int(job.duration // 60)}:{int(job.duration % 60):02d}"
 
     ff.PROGRESS_HOOK = hook
     return h

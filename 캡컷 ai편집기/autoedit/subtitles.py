@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import List, Optional, Set
 
 from .config import OutputConfig, SubtitleConfig
-from .ffmpeg import probe_dimensions, run
+from .ffmpeg import encode_args, probe_dimensions, run
 from .transcribe import Caption
 
 
@@ -167,12 +167,7 @@ def _encode(video: Path, vf: str, out_path: Path, out_cfg: OutputConfig) -> None
             str(video),
             "-vf",
             vf,
-            "-c:v",
-            out_cfg.video_codec,
-            "-crf",
-            str(out_cfg.crf),
-            "-preset",
-            out_cfg.preset,
+            *encode_args(out_cfg, out_cfg.crf, out_cfg.preset),
             "-pix_fmt",
             "yuv420p",
             "-c:a",

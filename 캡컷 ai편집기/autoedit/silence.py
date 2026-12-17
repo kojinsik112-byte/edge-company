@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 from .config import SilenceConfig, OutputConfig
-from .ffmpeg import probe_duration, run
+from .ffmpeg import encode_args, probe_duration, run
 from .utils import Segment, invert_intervals, logger, merge_intervals
 
 
@@ -95,12 +95,7 @@ def render_cut(
             "[v]",
             "-map",
             "[a]",
-            "-c:v",
-            out_cfg.video_codec,
-            "-crf",
-            str(out_cfg.inter_crf),
-            "-preset",
-            out_cfg.inter_preset,
+            *encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
             "-pix_fmt",
             "yuv420p",
             "-r",

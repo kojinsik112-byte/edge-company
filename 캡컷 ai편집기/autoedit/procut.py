@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .config import OutputConfig
-from .ffmpeg import _header, has_audio, probe_duration, run
+from .ffmpeg import encode_args, _header, has_audio, probe_duration, run
 from .transcribe import Caption, Word
 from .utils import logger
 
@@ -73,7 +73,7 @@ def normalize_source(
         "ffmpeg", "-y", "-i", str(video),
         "-vf", ",".join(vf),
         "-r", str(fps or out_cfg.fps), "-fps_mode", "cfr",
-        "-c:v", out_cfg.video_codec, "-crf", str(out_cfg.inter_crf), "-preset", out_cfg.inter_preset,
+        *encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
         "-pix_fmt", "yuv420p",
     ]
     if af:
@@ -195,7 +195,7 @@ def render_cut_xfade(
     if audio:
         args += ["-map", aout, "-c:a", "aac", "-b:a", out_cfg.audio_bitrate]
     args += [
-        "-c:v", out_cfg.video_codec, "-crf", str(out_cfg.inter_crf), "-preset", out_cfg.inter_preset,
+        *encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
         "-pix_fmt", "yuv420p", "-r", str(fps), str(out_path),
     ]
     logger.info("전문가 컷: %d구간, 컷 %d곳에 %d프레임 크로스페이드", n, n - 1, fade_frames if n > 1 else 0)
@@ -363,9 +363,7 @@ def burn_ass(video: Path, ass_path: Path, out_path: Path, out_cfg: OutputConfig,
         vf += f":fontsdir='{_escape_filter_path(fonts_dir)}'"
     run([
         "ffmpeg", "-y", "-i", str(video), "-vf", vf,
-        "-c:v", out_cfg.video_codec,
-        "-crf", str(out_cfg.crf if final else out_cfg.inter_crf),
-        "-preset", out_cfg.preset if final else out_cfg.inter_preset,
+        *encode_args(out_cfg, out_cfg.crf if final else out_cfg.inter_crf, out_cfg.preset if final else out_cfg.inter_preset),
         "-pix_fmt", "yuv420p", "-c:a", "copy", str(out_path),
     ], show_progress=True)
     return out_path
@@ -375,7 +373,7 @@ def encode_final(video: Path, out_path: Path, out_cfg: OutputConfig) -> Path:
     """최종 배포용 인코딩 (crf/preset 은 설정값, faststart)."""
     run([
         "ffmpeg", "-y", "-i", str(video),
-        "-c:v", out_cfg.video_codec, "-crf", str(out_cfg.crf), "-preset", out_cfg.preset,
+        *encode_args(out_cfg, out_cfg.crf, out_cfg.preset),
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", out_cfg.audio_bitrate,
         "-movflags", "+faststart", str(out_path),
     ], show_progress=True)
@@ -559,7 +557,7 @@ def render_cut_pro(
     if audio:
         args += ["-map", aout, "-c:a", "aac", "-b:a", out_cfg.audio_bitrate]
     args += [
-        "-c:v", out_cfg.video_codec, "-crf", str(out_cfg.inter_crf), "-preset", out_cfg.inter_preset,
+        *encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
         "-pix_fmt", "yuv420p", "-r", str(fps), "-movflags", "+faststart", str(out_path),
     ]
     logger.info(
