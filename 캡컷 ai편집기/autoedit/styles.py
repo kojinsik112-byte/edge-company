@@ -54,6 +54,9 @@ class SubStyle:
     strip_punct: bool = True     # 마침표·쉼표 숨기기 (캡컷식 깔끔한 자막)
     preview_bg: str = "#2B3440"  # 미리보기 카드 배경
     anim: str = "pop"            # 단어 애니메이션 pop(팝업)/bounce(바운스)/typing(타이핑)/sweep(하이라이트 스윕)/none
+    outline_alpha: int = 0       # 외곽선 투명도 (0=불투명, 255=투명) — 고급 스타일은 반투명 얇은 선으로 '테두리 티'를 없앤다
+    blur: float = 0.0            # 외곽선·그림자 가장자리 번짐 (글자 크기 대비) — 딱딱한 선 대신 부드러운 후광
+    fallback: Optional[str] = None  # 동봉 글꼴이 없을 때 쓸 시스템 글꼴 (없으면 맑은 고딕)
 
 
 STYLES: Dict[str, SubStyle] = {
@@ -179,6 +182,100 @@ STYLES: Dict[str, SubStyle] = {
             pos=0.07,
             anim="none",
         ),
+        # ── 고급·미니멀 계열 (회장 요청 2026-12-17: "깔끔하고 고급스러운") ──
+        SubStyle(
+            key="premium",
+            label="프리미엄",
+            desc="가는 흰 글씨, 넓은 자간, 금빛 포인트. 테두리 없이 부드러운 후광만 — 브랜드 필름·고급 제품",
+            font="Pretendard",
+            bold=False,
+            size=0.052,
+            size_v=0.066,
+            max_chars=24,
+            max_chars_v=13,
+            text="#F7F4EC",
+            outline=0.05,
+            outline_color="#000000",
+            outline_alpha=0x70,
+            blur=0.06,
+            shadow=0.0,
+            spacing=0.05,
+            keyword="#E3C27A",
+            pop_in=False,
+            fade_ms=220,
+            pos=0.09,
+            preview_bg="#1C1A17",
+            anim="none",
+        ),
+        SubStyle(
+            key="editorial",
+            label="에디토리얼",
+            desc="명조(바탕)체, 잡지 캡션처럼 차분하게. 금빛 포인트 — 인터뷰·공간·스토리",
+            font="Gowun Batang",
+            fallback="Batang",
+            bold=False,
+            size=0.052,
+            size_v=0.066,
+            max_chars=22,
+            max_chars_v=12,
+            text="#FFFFFF",
+            outline=0.045,
+            outline_color="#000000",
+            outline_alpha=0x60,
+            blur=0.05,
+            shadow=0.0,
+            spacing=0.035,
+            keyword="#E3C27A",
+            pop_in=False,
+            fade_ms=280,
+            pos=0.09,
+            preview_bg="#1F1D1B",
+            anim="none",
+        ),
+        SubStyle(
+            key="glass",
+            label="글래스",
+            desc="아주 옅은 검정 유리판 위 가는 흰 글씨. 말하는 단어가 은은하게 밝아져요 — 설명·강의·프레젠테이션",
+            font="Pretendard",
+            bold=False,
+            size=0.050,
+            size_v=0.064,
+            max_chars=24,
+            max_chars_v=13,
+            box=True,
+            box_color="#0B0D12",
+            box_alpha=0x78,
+            outline=0.38,           # 박스 여백
+            spacing=0.03,
+            active="#DDEBFF",
+            keyword="#9ED8FF",
+            pop_in=False,
+            fade_ms=150,
+            preview_bg="#2A2F3A",
+            anim="sweep",
+        ),
+        SubStyle(
+            key="white",
+            label="화이트",
+            desc="반투명 흰 판 위 짙은 글씨. 밝고 정돈된 느낌 — 아파트·인테리어·상담 영상",
+            font="Pretendard",
+            bold=True,
+            size=0.050,
+            size_v=0.064,
+            max_chars=24,
+            max_chars_v=13,
+            box=True,
+            box_color="#FFFFFF",
+            box_alpha=0x38,
+            outline=0.36,           # 박스 여백
+            text="#15181E",
+            spacing=0.02,
+            keyword="#B8862B",
+            pop_in=False,
+            fade_ms=150,
+            preview_bg="#C9CDD4",
+            anim="none",
+        ),
     ]
 }
 
@@ -208,6 +305,8 @@ FONT_FILES: Dict[str, Sequence[str]] = {
     "Jua": ("Jua-Regular.ttf",),
     "Pretendard": ("Pretendard-Bold.otf", "Pretendard-Regular.otf", "PretendardVariable.ttf"),
     "Malgun Gothic": ("malgun.ttf", "malgunbd.ttf"),
+    "Gowun Batang": ("GowunBatang-Regular.ttf", "GowunBatang-Bold.ttf"),
+    "Batang": ("batang.ttc",),
 }
 FALLBACK_FONT = "Malgun Gothic"
 
@@ -239,6 +338,8 @@ def resolve_font(style: SubStyle) -> SubStyle:
     """원하는 글꼴이 없으면 맑은 고딕(굵게)으로 바꾼다."""
     if font_available(style.font):
         return style
+    if style.fallback and font_available(style.fallback):
+        return replace(style, font=style.fallback)
     return replace(style, font=FALLBACK_FONT, bold=True)
 
 
@@ -660,7 +761,7 @@ def build_ass(
         back_col = ass_color(st.box_color, st.box_alpha)
     else:
         border_style = 1
-        outline_col = ass_color(st.outline_color)
+        outline_col = ass_color(st.outline_color, st.outline_alpha)
         back_col = ass_color(st.shadow_color, st.shadow_alpha)
 
     bold = -1 if st.bold else 0
@@ -737,6 +838,8 @@ def build_ass(
                 lead += f"\\pos({x},{y})"
             if st.fade_ms and (first or last):
                 lead += f"\\fad({st.fade_ms if first else 0},{st.fade_ms if last else 0})"
+            if st.blur:
+                lead += f"\\blur{max(1.0, fs * st.blur):.1f}"
             body = _render_text(ph, st, active, outline=outline, anim=anim)
             lines.append(f"Dialogue: 2,{_t(s)},{_t(e)},Main,,0,0,0,,{{{lead}}}{body}\n")
             if has_marker:
