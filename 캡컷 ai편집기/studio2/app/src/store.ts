@@ -109,6 +109,7 @@ export async function boot() {
       follow(init.active.id)
     }
     if (state.update === null) void checkUpdate().then((u) => { if (u) set({ update: u }) })
+    watchActive()
   } catch {
     set((s) => ({ offline: true, offlineSince: s.offlineSince || Date.now() }))
     window.setTimeout(boot, 1500)
@@ -156,6 +157,20 @@ async function startAnalyze(job: Job) {
 }
 
 let unfollow: (() => void) | null = null
+let activeTimer = 0
+
+/** 시작 화면에 있을 때 엔진에 이미 돌고 있는 작업(다른 창·자동 실행·앱 재시작 전 작업)이 있으면 그 화면으로 붙는다. */
+function watchActive() {
+  if (activeTimer) return
+  activeTimer = window.setInterval(async () => {
+    if (state.screen !== 'home' || state.job) return
+    const a = await api.active().then((r) => r.job).catch(() => null)
+    if (a && (a.stage === 'analyzing' || a.stage === 'rendering')) {
+      set({ job: a, screen: a.stage === 'rendering' ? 'export' : 'working' })
+      follow(a.id)
+    }
+  }, 4000)
+}
 function follow(id: string) {
   unfollow?.()
   unfollow = api.events(id, (j) => set({ job: j }), async () => {

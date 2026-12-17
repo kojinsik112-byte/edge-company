@@ -41,6 +41,11 @@ def _startup() -> None:
         ff.ensure_ffmpeg()
     except Exception:  # noqa: BLE001
         pass
+    # 앱이 꺼지며 끊긴 분석이 있으면 이어서 돌린다 — 화면은 /api/init 의 active 로 그 작업에 붙는다
+    try:
+        st.resume_inflight(_new_job)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("끊긴 분석 이어받기 실패: %s", exc)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost",
@@ -322,6 +327,7 @@ def analyze(jid: str, body: Dict[str, Any] = Body(default={})):
     opts = {**st.load_settings(), **body.get("options", {})}
     st.save_settings(opts)
     job.stage, job.error, job.progress = "analyzing", "", 0  # 스레드가 뜨기 전에 상태를 바꿔 둬야 SSE 가 바로 끝나지 않는다
+    st.mark_inflight(job, body.get("options", {}))
     threading.Thread(target=st._run_analyze, args=(job, opts), daemon=True).start()
     return public(job)
 

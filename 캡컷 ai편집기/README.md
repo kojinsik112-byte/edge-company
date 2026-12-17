@@ -93,6 +93,15 @@ assets/bgm/            로열티프리 BGM(Epidemic Sound) + sources.json — �
 - **자동 업데이트** — `tauri-plugin-updater`. 앱이 켜질 때 `https://github.com/kojinsik112-byte/edge-company/releases/latest/download/latest.json` 을 확인해 새 버전이 있으면 제목줄에 '새 버전 x.y.z 설치' 버튼 → 내려받기 진행률 → 설치 후 재시작. 서명 키는 저장소 밖 `%USERPROFILE%\.tauri\edge-studio.key` (공개키만 `tauri.conf.json` 에). **릴리스 절차**: `tauri.conf.json`·`Cargo.toml` 버전 올림 → `TAURI_SIGNING_PRIVATE_KEY=%USERPROFILE%\.tauri\edge-studio.key` 로 `npx tauri build` → `python studio2/release/make_latest.py 2.0.1 "고친 내용"` → GitHub 릴리스(태그 `v2.0.1`)에 `.msi`·`.msi.sig`·`latest.json` 업로드.
 - **검증 방법** — `msiexec /a <msi> /qn TARGETDIR=<폴더>` 로 풀어 `engine/` 구성 확인 → 앱 실행 → 첫 실행 안내가 뜨고 엔진 준비가 끝나면 홈 → 영상 하나로 완성본까지. 영어 오류·콘솔·경로 입력창 0, 모든 문구 한국어.
 
+### 2.0.1 → 2.0.2 · 실제 4K 영상(5분 21초, 3840×2160)에서 드러난 문제와 고친 것 (2026-12-17)
+- **그래픽카드 인코딩** — `ffmpeg.encode_args()` 한 곳에서 인코더를 정한다. NVIDIA 카드가 있으면 `h264_nvenc`(`-cq` = 기존 crf 값, 프리셋 p1~p7 매핑), 없으면 `libx264`. 입력이 하나뿐인 명령은 `-hwaccel cuda` 로 디코딩도 GPU. 12개 인코딩 지점 전부 이 함수를 쓴다(`EDGE_NO_NVENC=1` 이면 강제 CPU). 실측(위 영상 20초 구간): CPU 40.8초 → GPU 12.1초 → 디코딩까지 GPU 9.2초. 전체 분석 7분 30초+ → **3분 3초**.
+- **진행 표시** — `ffmpeg.PROGRESS_LABEL` 로 단계 이름(음질 개선 / 손떨림 분석 / 화면 보정 / 인코딩)을 "m:ss / M:SS" 앞에 붙인다. 예전엔 손떨림 분석 중에 직전 단계의 "인코딩 5:21 / 5:21" 이 남아 멈춘 듯 보였다.
+- **끊긴 분석 이어받기** — 분석 시작 때 `%LOCALAPPDATA%\EdgeStudio\inflight.json`(원본 경로·옵션·시도 횟수) 을 쓰고 끝나면 지운다. 엔진이 다시 뜰 때 남아 있으면 같은 설정으로 처음부터 다시 돌린다(최대 2회, 원본이 없으면 포기). 화면은 `/api/init` 의 `active` 로 그 작업에 붙는다.
+- **시작 화면 자동 연결** — 홈 화면에서 4초마다 `/api/active` 를 봐서 돌고 있는 작업이 있으면 그 화면으로 옮긴다(앱만 다시 켰을 때, 이어받기로 시작된 작업).
+- **엔진 종료 정리** — 셸이 엔진을 끝낼 때 `taskkill /T` 로 손자(ffmpeg)까지 함께 끝낸다. 예전엔 창을 닫아도 4K 인코딩이 혼자 남아 CPU 를 먹었다.
+- **settings.json BOM** — `utf-8-sig` 로 읽는다. BOM 이 붙은 파일을 조용히 무시하고 기본값으로 돌던 문제.
+- **검증 방법** — 테스트 영상 분석 중 엔진을 `taskkill /T` 로 죽이고 다시 띄워 `/api/init` 의 active 에 "이전에 끊긴 분석을 이어서 시작합니다" 가 뜨고, 끝난 뒤 `inflight.json` 이 사라지는지. 완성본 스트림의 encoder 태그가 `h264_nvenc` 인지(`av.open(...).streams.video[0]`).
+
 ### 개발 환경 띄우기
 
 ```powershell

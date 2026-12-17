@@ -74,6 +74,7 @@ DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "EdgeStudio"
 UPLOADS = DATA_DIR / "uploads"
 PREVIEWS = DATA_DIR / "previews"
 SETTINGS_FILE = DATA_DIR / "settings.json"
+INFLIGHT_FILE = DATA_DIR / "inflight.json"  # 돌다가 끊긴 분석(앱 종료·정전) 을 엔진이 다시 뜰 때 이어서 돌리기 위한 표식
 for _d in (UPLOADS, PREVIEWS):
     _d.mkdir(parents=True, exist_ok=True)
 
@@ -442,6 +443,45 @@ def _detach(h: JobLog):
     ff.PROGRESS_HOOK = None
 
 
+def mark_inflight(job: Job, opts: Dict[str, Any], attempts: int = 0) -> None:
+    """분석 시작 표식. 끝나면(성공·실패 모두) 지운다. 엔진이 중간에 죽으면 남아 있어 resume_inflight 가 이어받는다."""
+    try:
+        INFLIGHT_FILE.write_text(json.dumps({"src": str(job.src), "options": opts, "attempts": attempts,
+                                             "started": time.time()}, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def clear_inflight() -> None:
+    try:
+        INFLIGHT_FILE.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def resume_inflight(make_job) -> Optional[Job]:
+    """엔진 시작 때 끊긴 분석이 있으면 같은 설정으로 처음부터 다시 돌린다 (최대 2번까지만 — 분석 자체가 엔진을 죽이는 경우 무한 반복 방지)."""
+    if not INFLIGHT_FILE.exists():
+        return None
+    try:
+        info = json.loads(INFLIGHT_FILE.read_text(encoding="utf-8-sig"))
+        src = Path(info.get("src", ""))
+        attempts = int(info.get("attempts", 0)) + 1
+    except Exception:  # noqa: BLE001
+        clear_inflight()
+        return None
+    if attempts > 2 or not src.exists():
+        clear_inflight()
+        return None
+    job = make_job(src)
+    opts = {**load_settings(), **(info.get("options") or {})}
+    job.stage, job.error, job.progress = "analyzing", "", 0
+    job.log.append(time.strftime("%H:%M:%S ") + f"이전에 끊긴 분석을 이어서 시작합니다 ({attempts}번째)")
+    mark_inflight(job, info.get("options") or {}, attempts)
+    threading.Thread(target=_run_analyze, args=(job, opts), daemon=True).start()
+    return job
+
+
 def _run_analyze(job: Job, opts: Dict[str, Any]):
     from ..pipeline import process
 
@@ -475,6 +515,7 @@ def _run_analyze(job: Job, opts: Dict[str, Any]):
             job.stage, job.error = "error", f"{exc}"
             job.log.append(traceback.format_exc())
         finally:
+            clear_inflight()
             _detach(h)
 
 

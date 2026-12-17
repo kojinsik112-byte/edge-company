@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .config import AudioConfig, OutputConfig
+from . import ffmpeg as ff
 from .ffmpeg import has_audio, run
 from .utils import logger
 
@@ -34,22 +35,26 @@ def enhance_audio(
         "노이즈제거 " if cfg.denoise else "",
         f"음량정규화({cfg.target_lufs} LUFS)" if cfg.loudnorm else "",
     )
-    run(
-        [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(video),
-            "-af",
-            ",".join(filters),
-            "-c:v",
-            "copy",
-            "-c:a",
-            "aac",
-            "-b:a",
-            out_cfg.audio_bitrate,
-            str(out_path),
-        ],
-        show_progress=True,
-    )
+    ff.PROGRESS_LABEL = "음질 개선"
+    try:
+        run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(video),
+                "-af",
+                ",".join(filters),
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                out_cfg.audio_bitrate,
+                str(out_path),
+            ],
+            show_progress=True,
+        )
+    finally:
+        ff.PROGRESS_LABEL = "인코딩"
     return out_path

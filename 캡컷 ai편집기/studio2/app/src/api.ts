@@ -27,6 +27,7 @@ export const api = {
   createJob: (path: string) => req<Job>('/api/jobs', { method: 'POST', body: JSON.stringify({ path }) }),
   pick: () => req<Job | { cancelled: true }>('/api/pick', { method: 'POST', body: '{}' }),
   job: (id: string) => req<Job>(`/api/jobs/${id}`),
+  active: () => req<{ job: Job | null }>('/api/active'),
   analyze: (id: string, options: Record<string, unknown>) =>
     req<Job>(`/api/jobs/${id}/analyze`, { method: 'POST', body: JSON.stringify({ options }) }),
   render: (id: string, options: Record<string, unknown>, captions: Caption[]) =>
