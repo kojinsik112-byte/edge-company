@@ -6,8 +6,10 @@ import Home from './screens/Home'
 import Working from './screens/Working'
 import EditRoom from './screens/EditRoom'
 import Export from './screens/Export'
+import Batch from './screens/Batch'
+import BrandKit from './screens/BrandKit'
 
-const CRUMB: Record<string, string> = { setup: '준비', home: '홈', working: '분석', room: '편집실', export: '내보내기' }
+const CRUMB: Record<string, string> = { setup: '준비', home: '홈', working: '분석', room: '편집실', export: '내보내기', batch: '일괄 편집', brand: '브랜드 키트' }
 
 export default function App() {
   const screen = useStore((s) => s.screen)
@@ -52,6 +54,8 @@ export default function App() {
       {screen === 'working' && <Working />}
       {screen === 'room' && <EditRoom />}
       {screen === 'export' && <Export />}
+      {screen === 'batch' && <Batch />}
+      {screen === 'brand' && <BrandKit />}
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </div>
   )

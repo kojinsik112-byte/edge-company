@@ -1,13 +1,9 @@
-import { api } from '../api'
+import { api, pickDirectory } from '../api'
 import { useEffect } from 'react'
-import { loadBgmTracks, setStyle, updateSentence, useStore } from '../store'
+import { go, loadBgmTracks, scanBroll, setStyle, setTime, toggleBrollCue, updateSentence, useStore } from '../store'
 import type { AnimKind, EmphKind } from '../types'
 
 const CYCLE: (EmphKind | null)[] = [null, 'color', 'big', 'red', 'marker']
-const CHANNELS = [
-  { k: 'edge' as const, l: '엣지컴퍼니', d: '남색 상자 · 주황 포인트' },
-  { k: 'acro' as const, l: '아크로', d: '깔끔한 흰 글씨 · 민트 포인트' },
-]
 
 export default function StylePanel() {
   const init = useStore((s) => s.init)
@@ -18,7 +14,16 @@ export default function StylePanel() {
   const s = sents.find((x) => x.id === cur)
   const sound = useStore((x) => x.sound)
   const tracks = useStore((x) => x.bgmTracks)
+  const channels = useStore((x) => x.channels)
+  const brollLib = useStore((x) => x.brollLib)
+  const broll = useStore((x) => x.broll)
   useEffect(() => { void loadBgmTracks() }, [])
+  useEffect(() => { void scanBroll(style.broll_dir) }, [style.broll_dir])
+  const pickBroll = async () => {
+    const d = await pickDirectory('B롤 사진·영상 폴더 고르기 (하위 폴더 이름 = 키워드)')
+    if (d) setStyle({ broll_dir: d, broll_on: true, broll_skip: [] })
+  }
+  const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
   const q = { pos: style.pos, align: style.align, scale: style.scale, offset: style.offset }
   const playBgm = (choice: string) => { const u = api.bgmUrl(choice); if (u) { const a = new Audio(u); a.volume = 0.5; void a.play().catch(() => {}); setTimeout(() => a.pause(), 6000) } }
 
@@ -27,13 +32,16 @@ export default function StylePanel() {
       <div className="head">스타일</div>
       <div className="body">
         <div className="section">
-          <h4>채널</h4>
+          <h4>채널 · 브랜드 <button className="btn sm ghost right" onClick={() => go('brand')}>브랜드 키트</button></h4>
           <div className="channels">
-            {CHANNELS.map((c) => (
-              <button key={c.k} className={style.channel === c.k ? 'on' : ''} title={c.d}
-                onClick={() => setStyle({ channel: c.k, style: c.k === 'edge' ? 'edge' : 'clean' })}>{c.l}</button>
+            {channels.map((c) => (
+              <button key={c.key} className={style.channel === c.key ? 'on' : ''} title={c.note || `${c.company} · 포인트색 ${c.accent}`}
+                onClick={() => setStyle({ channel: c.key, style: c.style })}>
+                <i style={{ background: c.accent }} />{c.name}
+              </button>
             ))}
           </div>
+          <div className="muted small">로고·포인트색·명함·오프닝/엔딩은 브랜드 키트에서 한 번 정하면 모든 영상에 적용돼요</div>
         </div>
         <div className="section">
           <h4>자막 모양</h4>
@@ -86,6 +94,59 @@ export default function StylePanel() {
               <div className="seg">{([[-4, '조용히'], [0, '보통'], [3, '크게']] as const).map(([v, l]) => <button key={v} className={style.bgm_level === v ? 'on' : ''} onClick={() => setStyle({ bgm_level: v })}>{l}</button>)}</div>
             )}
           </div>
+        </div>
+        <div className="section sound broll">
+          <h4>B롤 자동 삽입</h4>
+          <div className="opt">
+            <span>말한 제품·주제 이름에 맞춰 <b>내 사진·영상</b>을 그 순간에 깔아요 <span className="hint">· 폴더 안 하위 폴더 이름이 키워드 (예: 실링팬 / 전동커튼,커튼) · AI 생성 없음</span></span>
+            <div className="row">
+              <div className="seg"><button className={style.broll_on ? 'on' : ''} onClick={() => setStyle({ broll_on: true })} disabled={!style.broll_dir}>켜기</button><button className={!style.broll_on ? 'on' : ''} onClick={() => setStyle({ broll_on: false })}>끄기</button></div>
+              <button className="btn sm ghost" onClick={() => void pickBroll()}>{style.broll_dir ? '폴더 바꾸기' : '폴더 고르기'}</button>
+            </div>
+            {style.broll_dir && <div className="muted small ellipsis" title={style.broll_dir}>{style.broll_dir}</div>}
+          </div>
+          {style.broll_dir && brollLib && (
+            brollLib.ok && brollLib.total > 0 ? (
+              <div className="opt">
+                <span>키워드 {brollLib.keywords.length}개 · 사진·영상 {brollLib.total}개</span>
+                <div className="kwlist">
+                  {brollLib.keywords.slice(0, 12).map((k) => (
+                    <span key={k.key} className="kw" title={`${k.key} · ${k.count}개${k.videos ? ` (영상 ${k.videos})` : ''}`}>
+                      {k.sample ? <img src={api.media(k.sample)} alt="" loading="lazy" /> : <i>▶</i>}
+                      <b>{k.key}</b><em>{k.count}</em>
+                    </span>
+                  ))}
+                  {brollLib.keywords.length > 12 && <span className="muted small">외 {brollLib.keywords.length - 12}개</span>}
+                </div>
+              </div>
+            ) : (
+              <div className="opt"><span className="chip warn">이 폴더에 사진·영상이 없어요 · 하위 폴더(키워드)를 만들고 파일을 넣어 주세요</span></div>
+            )
+          )}
+          {style.broll_on && style.broll_dir && (
+            <div className="opt">
+              <span>얼마나 자주 <span className="hint">· 적게 20초 간격 / 보통 10초 / 많이 5초 · 첫 2초와 마지막은 항상 얼굴</span></span>
+              <div className="seg">{([['few', '적게'], ['normal', '보통'], ['many', '많이']] as const).map(([v, l]) => <button key={v} className={style.broll_density === v ? 'on' : ''} onClick={() => setStyle({ broll_density: v })}>{l}</button>)}</div>
+            </div>
+          )}
+          {style.broll_on && style.broll_dir && job && (
+            <div className="opt">
+              <span>{broll.length > 0 ? `이번 영상에 ${broll.length}곳` : '이번 영상에는 키워드가 나오는 문장이 없어요'}{style.broll_skip.length > 0 ? ` · 끈 곳 ${style.broll_skip.length}` : ''}</span>
+              {broll.length > 0 && (
+                <ul className="cuelist">
+                  {broll.map((c) => (
+                    <li key={c.id}>
+                      <button className="when" onClick={() => setTime(c.start)} title="이 자리로 이동">{fmt(c.start)}</button>
+                      <img src={c.is_video ? '' : api.media(c.asset)} alt="" style={c.is_video ? { display: 'none' } : undefined} />
+                      <span className="what"><b>{c.keyword}</b> <span className="muted">{c.text}</span></span>
+                      <button className="btn sm ghost" onClick={() => toggleBrollCue(c.id)}>빼기</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {style.broll_skip.length > 0 && <button className="btn sm ghost" onClick={() => setStyle({ broll_skip: [] })}>뺀 곳 모두 되돌리기</button>}
+            </div>
+          )}
         </div>
         <div className="section">
           <h4>이 문장</h4>

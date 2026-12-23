@@ -129,13 +129,23 @@ export interface StyleSettings {
   punch_zoom: boolean
   shorts: number
   shorts_subs: boolean
-  channel: 'edge' | 'acro'
+  channel: string
   // ── 사운드 (Phase 4) ──
   auto_sfx: boolean          // 규칙 효과음 (숫자→딩, 반전→두둥, 항목→뽁, 전환→휙, 결론→반짝)
   sfx_level: -6 | 0 | 4      // 효과음 세기 보정(dB). 기준 피크 -14dBFS
   bgm_choice: string         // '' | 'file:<이름>.mp3' | 'mood:<분위기>'
   bgm_level: -4 | 0 | 3      // 더킹 곡선 보정(dB)
+  // ── B롤 자동 삽입 (내 사진·영상 폴더, AI 생성 없음) ──
+  broll_on: boolean
+  broll_dir: string          // 라이브러리 폴더 (하위 폴더 이름 = 키워드)
+  broll_density: 'few' | 'normal' | 'many'
+  broll_skip: string[]       // 사람이 끈 cue id
 }
+/** B롤 라이브러리 키워드 (폴더 이름) */
+export interface BrollKeyword { key: string; count: number; videos: number; sample: string | null }
+export interface BrollLibrary { ok: boolean; dir: string; keywords: BrollKeyword[]; total: number }
+/** 계획된 B롤 한 자리 — 어느 문장의 어느 말에 무엇이 깔리는지 */
+export interface BrollCue { id: string; start: number; dur: number; keyword: string; asset: string; is_video: boolean; text: string }
 
 /** 서버가 계산한 사운드 계획 — 타임라인·미리듣기가 그대로 쓴다 (완성본과 같은 규칙) */
 export interface SoundCue { at: number; name: string; label: string; why: string; prio: number; source: 'manual' | 'auto' | 'overlay' }
@@ -173,3 +183,33 @@ export interface EngineState {
   runtime_dir: string
 }
 export interface UpdateInfo { version: string; date?: string; body?: string }
+
+/** 일괄 편집 — 영상 여러 개를 순서대로 완성본까지 */
+export interface BatchItem {
+  src: string; name: string
+  state: 'wait' | 'analyzing' | 'rendering' | 'done' | 'error' | 'skipped'
+  out_dir: string; final?: string | null; thumb?: string | null; error: string; job?: string
+  summary: { length?: string; captions?: number; cuts?: number; shorts?: number; broll?: number }
+  started: number; finished: number
+}
+export interface BatchState {
+  id: string; state: 'idle' | 'running' | 'cancelling' | 'done'
+  items: BatchItem[]; notify: boolean; created: number; finished: number
+  done: number; failed: number; total: number; report: string; report_sent: boolean | null
+  current: Job | null; elapsed: number
+}
+export interface QueuedFile { src: string; name: string; duration: number }
+export interface KakaoStatus { connected: boolean; has_key: boolean; last_sent: string; last_error: string }
+
+/** 브랜드 키트 — 로고·포인트색·자막 스타일·명함·오프닝/엔딩·해시태그 한 벌 */
+export interface Brand {
+  key: string; name: string; chip: string; accent: string; style: string
+  logo: string; logo_path: string | null
+  company: string; phone: string; site: string; message: string; tags: string[]
+  intro: string; intro_path: string | null; outro: string; outro_path: string | null
+  card_theme: 'blur' | 'white' | 'navy'
+  wm_on: boolean; wm_pos: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'; wm_size: number
+  card_opening: boolean; card_ending: boolean
+  note?: string; builtin: boolean; modified: boolean
+}
+export interface BrandList { brands: Brand[]; card_themes: Record<string, string>; wm_pos: Record<string, string> }

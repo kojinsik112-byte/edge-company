@@ -74,6 +74,7 @@ class PipelineResult:
     thumbnails: List[Path] = field(default_factory=list)  # 썸네일 3안 (A/B/C)
     shorts_info: List[dict] = field(default_factory=list)  # 숏츠별 구간·훅·이유
     meta: dict = field(default_factory=dict)    # 제목 5안·설명·태그·챕터
+    broll: List[dict] = field(default_factory=list)  # 깔린 B롤 cue 목록
 
 
 def _remove_fillers(
@@ -254,14 +255,23 @@ def _finish(
     keywords: Optional[Set[str]] = None,
     overlays: Optional[List[dict]] = None,
 ) -> None:
-    """자막 굽기 → 로고 → 효과음 → 숏츠 → 브랜딩. process/reburn 공통 마무리 단계."""
-    # 자막 번인 (메인 영상)
+    """B롤 → 자막 굽기 → 로고 → 효과음 → 숏츠 → 브랜딩. process/reburn 공통 마무리 단계."""
+    # B롤 컷어웨이 (자막보다 먼저 — 자막이 B롤 위에 얹히도록). 숏츠는 B롤 없는 clean 에서 만든다.
     main = clean
+    if config.broll.enabled and captions:
+        from .broll import apply_broll, plan_broll
+
+        cues = plan_broll(captions, config.broll, probe_duration(clean))
+        if cues:
+            main = apply_broll(clean, cues, work_dir / "broll.mp4", config.output)
+            result.steps.append(f"B롤 {len(cues)}개")
+            result.broll = [c.public() for c in cues]
+    clean_for_subs = main
     if config.subtitle.burn_in and captions:
         logger.info("자막 번인(굽기)")
         burned = work_dir / "subbed.mp4"
         burn_subtitles(
-            clean,
+            clean_for_subs,
             captions,
             burned,
             config.subtitle,

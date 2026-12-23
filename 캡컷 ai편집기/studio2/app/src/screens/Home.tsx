@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, isTauri, listenFileDrop, pickVideoNative } from '../api'
-import { openProject, setAnalyze, startWithFile, startWithPath, useStore } from '../store'
+import { api, isTauri, listenFileDrop, pickDirectory, pickVideoNative, pickVideosNative } from '../api'
+import { go, openProject, queueBatch, setAnalyze, startWithFile, startWithPath, useStore } from '../store'
 import type { CutLevel } from '../types'
 
 const CUTS: { k: CutLevel; l: string; d: string }[] = [
@@ -18,7 +18,13 @@ export default function Home() {
 
   useEffect(() => {
     let un: (() => void) | undefined
-    void listenFileDrop((paths) => { const p = paths.find(isVideo); if (p) void startWithPath(p) }, setOver).then((u) => (un = u))
+    // 영상 하나 → 바로 분석. 여러 개(또는 폴더) → 일괄 편집
+    void listenFileDrop((paths) => {
+      const vids = paths.filter(isVideo)
+      const dirs = paths.filter((p) => !/\.[a-z0-9]{2,5}$/i.test(p))
+      if (vids.length + dirs.length > 1 || dirs.length === 1) void queueBatch(paths)
+      else if (vids[0]) void startWithPath(vids[0])
+    }, setOver).then((u) => (un = u))
     return () => un?.()
   }, [])
 
@@ -30,6 +36,16 @@ export default function Home() {
       if ('cancelled' in r) return
       void startWithPath((r as { path?: string }).path || '')
     } catch { fileRef.current?.click() }
+  }
+
+  const batch = useStore((s) => s.batch)
+  const pickMany = async () => {
+    const ps = await pickVideosNative()
+    if (ps.length) void queueBatch(ps)
+  }
+  const pickFolder = async () => {
+    const d = await pickDirectory('영상이 들어 있는 폴더 고르기 — 안의 영상을 전부 순서대로 편집해요')
+    if (d) void queueBatch([d])
   }
 
   return (
@@ -53,6 +69,18 @@ export default function Home() {
           </div>
         </div>
         <input ref={fileRef} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void startWithFile(f) }} />
+        <div className="opts batchopts">
+          <span className="muted">여러 개를 한꺼번에</span>
+          {isTauri() && <button className="btn sm ghost" onClick={() => void pickMany()}>영상 여러 개 고르기</button>}
+          <button className="btn sm ghost" onClick={() => void pickFolder()}>폴더째 넣기</button>
+          <span className="muted">·</span>
+          <button className="btn sm ghost" onClick={() => go('brand')}>브랜드 키트</button>
+          {batch && batch.total > 0 && (
+            <button className="btn sm ghost" onClick={() => go('batch')}>
+              {batch.state === 'running' || batch.state === 'cancelling' ? `일괄 편집 중 ${batch.done + batch.failed}/${batch.total}` : `지난 일괄 편집 결과 (${batch.done}/${batch.total})`}
+            </button>
+          )}
+        </div>
       </div>
 
       {init && init.projects.length > 0 && (

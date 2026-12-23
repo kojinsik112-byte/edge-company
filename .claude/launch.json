@@ -76,7 +76,13 @@
     {
       "name": "jugansa-site",
       "runtimeExecutable": "C:/Users/win11/AppData/Local/Programs/Python/Python312/python.exe",
-      "runtimeArgs": ["-m", "http.server", "8787", "--directory", "jugansa-site"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8787",
+        "--directory",
+        "jugansa-site"
+      ],
       "port": 8787
     },
     {
@@ -131,6 +137,17 @@
         "dev"
       ],
       "port": 5178
+    },
+    {
+      "name": "edge-studio2-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "캡컷 ai편집기/studio2/app",
+        "run",
+        "dev"
+      ],
+      "port": 1420
     }
   ]
 }

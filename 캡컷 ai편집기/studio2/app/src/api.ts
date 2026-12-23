@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BgmTrack, Caption, EngineState, InitData, Job, Seg, SoundPlan, ChannelPreset, SetupState, UpdateInfo } from './types'
+import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InitData, Job, KakaoStatus, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -66,6 +66,33 @@ export const api = {
     : choice.startsWith('mood:') ? `${API_BASE}/api/bgm/${choice.slice(5)}.wav` : '',
   bgmLibrary: () => req<{ files: BgmTrack[] }>('/api/bgm-library'),
   channels: () => req<{ channels: ChannelPreset[] }>('/api/channels'),
+  batchResend: () => req<BatchState>('/api/batch/resend', { method: 'POST', body: '{}' }),
+  brands: () => req<BrandList>('/api/brands'),
+  brandCreate: (name: string) => req<Brand>('/api/brands', { method: 'POST', body: JSON.stringify({ name }) }),
+  brandSave: (key: string, patch: Partial<Brand>) => req<Brand>(`/api/brands/${key}`, { method: 'PUT', body: JSON.stringify(patch) }),
+  brandDelete: (key: string) => req<{ brands: Brand[] }>(`/api/brands/${key}`, { method: 'DELETE' }),
+  brandClip: (key: string, kind: 'intro' | 'outro', path: string) => req<Brand>(`/api/brands/${key}/clip`, { method: 'POST', body: JSON.stringify({ kind, path }) }),
+  brandCard: (key: string, kind: 'opening' | 'ending', jobId?: string, v?: number) => `${API_BASE}/api/brands/${key}/card.jpg?kind=${kind}${jobId ? `&job=${jobId}` : ''}&v=${v || 0}`,
+  async brandLogo(key: string, file: File): Promise<Brand> {
+    const r = await fetch(`${API_BASE}/api/brands/${key}/logo?name=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file })
+    if (!r.ok) throw new Error('로고를 올리지 못했어요')
+    return (await r.json()) as Brand
+  },
+  batch: () => req<BatchState>('/api/batch'),
+  batchExpand: (paths: string[]) => req<{ files: QueuedFile[] }>('/api/batch/expand', { method: 'POST', body: JSON.stringify({ paths }) }),
+  batchStart: (paths: string[], options: Record<string, unknown>, notify: boolean) =>
+    req<BatchState>('/api/batch', { method: 'POST', body: JSON.stringify({ paths, options, notify }) }),
+  batchCancel: () => req<BatchState>('/api/batch/cancel', { method: 'POST', body: '{}' }),
+  batchClear: () => req<BatchState>('/api/batch/clear', { method: 'POST', body: '{}' }),
+  kakao: () => req<KakaoStatus>('/api/notify/kakao'),
+  kakaoKey: (rest_key: string) => req<{ url: string }>('/api/notify/kakao/key', { method: 'POST', body: JSON.stringify({ rest_key }) }),
+  kakaoCode: (code: string) => req<{ ok: boolean } & KakaoStatus>('/api/notify/kakao/code', { method: 'POST', body: JSON.stringify({ code }) }),
+  kakaoTest: () => req<{ ok: boolean } & KakaoStatus>('/api/notify/kakao/test', { method: 'POST', body: '{}' }),
+  kakaoDisconnect: () => req<KakaoStatus>('/api/notify/kakao', { method: 'DELETE' }),
+  pickDir: (title: string) => req<{ path: string } | { cancelled: true }>('/api/pick-dir', { method: 'POST', body: JSON.stringify({ title }) }),
+  brollScan: (dir: string) => req<BrollLibrary>(`/api/broll/scan?dir=${encodeURIComponent(dir)}`),
+  brollPlan: (captions: Caption[], total: number, options: Record<string, unknown>) =>
+    req<{ cues: BrollCue[] }>('/api/broll/plan', { method: 'POST', body: JSON.stringify({ captions, total, options }) }),
   setup: (model?: string) => req<SetupState>(`/api/setup${model ? `?model=${encodeURIComponent(model)}` : ''}`),
   setupModel: (model: string) => req<SetupState['model']>('/api/setup/model', { method: 'POST', body: JSON.stringify({ model }) }),
   setupDone: () => req<{ ok: boolean }>('/api/setup/done', { method: 'POST', body: '{}' }),
@@ -95,6 +122,30 @@ export async function listenFileDrop(onPaths: (paths: string[]) => void, onHover
     else if (p.type === 'drop') { onHover(false); onPaths(p.paths) }
   })
   return un
+}
+
+/** 폴더 고르기 — 설치본은 윈도우 대화상자, 브라우저 개발 모드는 파이썬 쪽 창 */
+export async function pickDirectory(title: string): Promise<string | null> {
+  if (isTauri()) {
+    const { open } = await import('@tauri-apps/plugin-dialog')
+    const r = await open({ directory: true, multiple: false, title })
+    return typeof r === 'string' ? r : null
+  }
+  const r = await api.pickDir(title)
+  return 'path' in r ? r.path : null
+}
+
+/** 영상 여러 개 고르기 (일괄 편집) */
+export async function pickVideosNative(): Promise<string[]> {
+  if (!isTauri()) return []
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  const r = await open({ multiple: true, filters: [{ name: '영상', extensions: ['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'] }] })
+  return Array.isArray(r) ? r : typeof r === 'string' ? [r] : []
+}
+/** 바깥 주소 열기 — 설치본은 기본 브라우저, 개발 모드는 새 탭 */
+export async function openUrl(url: string): Promise<void> {
+  if (isTauri()) { const { open } = await import('@tauri-apps/plugin-shell'); await open(url); return }
+  window.open(url, '_blank', 'noopener')
 }
 
 export async function pickVideoNative(): Promise<string | null> {

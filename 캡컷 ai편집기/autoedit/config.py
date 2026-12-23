@@ -155,6 +155,19 @@ class VideoFixConfig:
 
 
 @dataclass
+class BrollConfig:
+    """B롤 자동 삽입 — 말한 제품·주제 이름에 맞춰 내 사진·영상을 컷어웨이로."""
+
+    enabled: bool = False
+    dir: str = ""                # 라이브러리 폴더 (하위 폴더 이름 = 키워드)
+    image_dur: float = 3.0       # 사진 한 장 노출(초)
+    video_dur: float = 4.0       # 영상 클립 최대(초)
+    min_gap: float = 10.0        # B롤 사이 최소 간격(초) — 적게 20 / 보통 10 / 많이 5
+    max_per_min: float = 3.0     # 분당 최대 개수
+    skip: List[str] = field(default_factory=list)  # 사람이 끈 cue id
+
+
+@dataclass
 class WatermarkConfig:
     """회사 로고 워터마크 — 영상 내내 한쪽 구석에."""
 
@@ -227,6 +240,7 @@ class Config:
     video: VideoFixConfig = field(default_factory=VideoFixConfig)
     cards: CardsConfig = field(default_factory=CardsConfig)
     watermark: WatermarkConfig = field(default_factory=WatermarkConfig)
+    broll: BrollConfig = field(default_factory=BrollConfig)
     subtitle: SubtitleConfig = field(default_factory=SubtitleConfig)
     shorts: ShortsConfig = field(default_factory=ShortsConfig)
     branding: BrandingConfig = field(default_factory=BrandingConfig)

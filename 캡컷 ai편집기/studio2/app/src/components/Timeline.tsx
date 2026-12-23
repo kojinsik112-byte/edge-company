@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { currentKeep, refreshSound, select, setTime, useStore } from '../store'
+import { currentKeep, refreshBroll, refreshSound, select, setTime, useStore } from '../store'
 import { editDuration, toEdit } from '../timemap'
 
 /** 4트랙 타임라인: 영상 · 자막 · 효과음 · 배경음악. 효과음 자리와 더킹 곡선은 서버(sound.py)가 완성본과 같은 규칙으로 계산한다. */
@@ -20,7 +20,7 @@ export default function Timeline() {
 
   // 문장·켬/끔·효과음 선택·자동 효과음 설정이 바뀌면 사운드 계획을 다시 받는다
   const sentKey = sents.map((s) => `${s.id}:${s.off ? 0 : 1}:${s.sfx || ''}:${s.zoom ?? ''}`).join('|')
-  useEffect(() => { refreshSound() }, [sentKey, keep, style.auto_sfx])
+  useEffect(() => { refreshSound(); refreshBroll() }, [sentKey, keep, style.auto_sfx])
 
   const subs = sents.map((s) => {
     const a = toEdit(s.srcStart + 0.01, keep); const b = toEdit(s.srcEnd - 0.01, keep)

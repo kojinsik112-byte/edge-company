@@ -42,6 +42,20 @@ def _startup() -> None:
     except Exception:  # noqa: BLE001
         pass
     # 앱이 꺼지며 끊긴 분석이 있으면 이어서 돌린다 — 화면은 /api/init 의 active 로 그 작업에 붙는다
+    # 완료 카톡 알림 설정 파일 (DATA_DIR/kakao.json). 개발 PC 는 저장소 .env 의 키를 1회 가져온다
+    from .. import notify
+
+    notify.set_store(st.DATA_DIR / "kakao.json")
+    try:
+        notify.import_from_env(st.APP_ROOT.parent / "design-division" / ".env")
+    except Exception:  # noqa: BLE001
+        pass
+    # 일괄 편집 큐 — 엔진이 다시 떴으면 남은 영상부터 이어서
+    try:
+        st.BATCH.load()
+        st.BATCH.resume(_batch_item)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("일괄 편집 이어하기 실패: %s", exc)
     try:
         st.resume_inflight(_new_job)
     except Exception as exc:  # noqa: BLE001
@@ -269,6 +283,141 @@ def pick():
     if not picked:
         return {"cancelled": True}
     return public(_new_job(Path(picked)))
+
+
+@app.post("/api/pick-dir")
+def pick_dir(body: Dict[str, Any] = Body(default={})):
+    picked = st._pick_dir(str(body.get("title") or "폴더 선택"))
+    return {"path": picked} if picked else {"cancelled": True}
+
+
+# ───────────────────────────── 일괄 편집 ─────────────────────────────
+
+
+def _batch_item(item: Dict[str, Any], options: Dict[str, Any], batch: st.Batch) -> None:
+    st.run_batch_item(item, options, batch, _new_job)
+
+
+@app.get("/api/batch")
+def batch_get():
+    return st.BATCH.public()
+
+
+@app.post("/api/batch")
+def batch_start(body: Dict[str, Any] = Body(...)):
+    """영상 여러 개(또는 폴더)를 순서대로 완성본까지. options = 지금 화면 설정 그대로."""
+    opts = {**st.load_settings(), **(body.get("options") or {})}
+    st.save_settings(opts)
+    try:
+        return st.BATCH.start([str(p) for p in body.get("paths") or []], opts, bool(body.get("notify", True)), _batch_item)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(409 if isinstance(exc, RuntimeError) else 400, str(exc))
+
+
+@app.post("/api/batch/cancel")
+def batch_cancel():
+    st.BATCH.cancel()
+    return st.BATCH.public()
+
+
+@app.post("/api/batch/resend")
+def batch_resend():
+    """끝난 일괄 편집 보고를 카카오톡으로 다시 보내기."""
+    from .. import notify
+
+    b = st.BATCH
+    if b.state != "done" or not b.report:
+        raise HTTPException(409, "보낼 보고가 없어요")
+    b.report_sent = notify.send_to_me(b.report)
+    b._save()
+    return b.public()
+
+
+@app.post("/api/batch/clear")
+def batch_clear():
+    st.BATCH.clear()
+    return st.BATCH.public()
+
+
+@app.post("/api/batch/expand")
+def batch_expand(body: Dict[str, Any] = Body(...)):
+    """놓은 파일·폴더 → 실제로 돌 영상 목록 (화면에서 시작 전에 보여주려고)."""
+    files = st.Batch.expand([str(p) for p in body.get("paths") or []])
+    out = []
+    for f in files:
+        try:
+            d = ff.probe_duration(f)
+        except Exception:  # noqa: BLE001
+            d = 0
+        out.append({"src": str(f), "name": f.stem, "duration": round(d, 1)})
+    return {"files": out}
+
+
+# ───────────────────────────── 완료 알림 (카카오톡) ─────────────────────────────
+
+
+@app.get("/api/notify/kakao")
+def kakao_status():
+    from .. import notify
+
+    return notify.status()
+
+
+@app.post("/api/notify/kakao/key")
+def kakao_key(body: Dict[str, Any] = Body(...)):
+    from .. import notify
+
+    key = str(body.get("rest_key") or "").strip()
+    if len(key) < 16:
+        raise HTTPException(400, "REST API 키가 짧아요 — developers.kakao.com 앱의 REST API 키를 붙여 넣어 주세요")
+    return {"url": notify.set_rest_key(key, str(body.get("client_secret") or ""))}
+
+
+@app.post("/api/notify/kakao/code")
+def kakao_code(body: Dict[str, Any] = Body(...)):
+    from .. import notify
+
+    ok = notify.exchange_code(str(body.get("code") or ""))
+    return {"ok": ok, **notify.status()}
+
+
+@app.post("/api/notify/kakao/test")
+def kakao_test():
+    from .. import notify
+
+    ok = notify.send_to_me(f"[엣지 스튜디오] 알림 연결 확인 · {time.strftime('%m/%d %H:%M')}\n일괄 편집이 끝나면 이 창으로 보고가 와요.")
+    return {"ok": ok, **notify.status()}
+
+
+@app.delete("/api/notify/kakao")
+def kakao_disconnect():
+    from .. import notify
+
+    notify.disconnect()
+    return notify.status()
+
+
+# ───────────────────────────── B롤 라이브러리 ─────────────────────────────
+
+
+@app.get("/api/broll/scan")
+def broll_scan(dir: str = Query("")):
+    """B롤 폴더 → 키워드(하위 폴더 이름)별 개수·대표 사진."""
+    return st.broll_scan(dir)
+
+
+@app.post("/api/broll/plan")
+def broll_plan(body: Dict[str, Any] = Body(...)):
+    """지금 자막·설정으로 B롤이 어디에 깔릴지 — 완성본과 같은 규칙(broll.plan_broll)."""
+    from ..broll import plan_broll
+    from ..transcribe import captions_from_json
+
+    cfg = st.build_config({**st.load_settings(), **(body.get("options") or {})}).broll
+    if not cfg.enabled:
+        return {"cues": []}
+    caps = captions_from_json(body.get("captions") or [])
+    cues = plan_broll(caps, cfg, float(body.get("total") or 0))
+    return {"cues": [c.public() for c in cues]}
 
 
 # ───────────────────────────── 작업 상태 ─────────────────────────────
@@ -553,7 +702,7 @@ def _range_response(p: Path, request: Request, media_type: Optional[str] = None)
 @app.get("/api/media")
 def media(request: Request, p: str = Query(...)):
     path = Path(p)
-    if not st._allowed(path) and not _is_source_of_job(path):
+    if not st._allowed(path) and not _is_source_of_job(path) and not st.is_broll_file(path):
         raise HTTPException(403, "허용되지 않은 경로")
     if not path.exists():
         raise HTTPException(404, "파일 없음")
@@ -609,10 +758,107 @@ def sfx_file(name: str):
 
 @app.get("/api/channels")
 def channels():
-    """채널 프리셋 목록 (엣지컴퍼니 / 아크로)."""
+    """채널 = 브랜드 키트 목록 (기본 엣지컴퍼니·아크로 + 사용자가 만든 것)."""
     from ..channels import public
 
     return {"channels": public()}
+
+
+# ───────────────────────────── 브랜드 키트 ─────────────────────────────
+
+
+def _brand_public(b: Dict[str, Any]) -> Dict[str, Any]:
+    """파일 이름 → 화면이 미리보기로 쓸 실제 경로를 같이 준다."""
+    from .. import brands
+
+    out = dict(b)
+    for f in ("logo", "intro", "outro"):
+        p = brands.asset_path(b.get(f, ""), st.BUNDLED_BRAND)
+        out[f + "_path"] = str(p) if p else None
+    return out
+
+
+@app.get("/api/brands")
+def brands_list():
+    from .. import brands
+
+    return {"brands": [_brand_public(b) for b in brands.all_public()],
+            "card_themes": {"blur": "장면 흐림", "white": "흰 바탕", "navy": "남색 바탕"},
+            "wm_pos": {"top-right": "오른쪽 위", "top-left": "왼쪽 위", "bottom-right": "오른쪽 아래", "bottom-left": "왼쪽 아래"}}
+
+
+@app.post("/api/brands")
+def brands_create(body: Dict[str, Any] = Body(...)):
+    from .. import brands
+
+    name = str(body.get("name") or "").strip()
+    if not name:
+        raise HTTPException(400, "브랜드 이름을 적어 주세요")
+    return _brand_public(brands.create(name))
+
+
+@app.put("/api/brands/{key}")
+def brands_save(key: str, body: Dict[str, Any] = Body(...)):
+    from .. import brands
+
+    if key not in brands.keys():
+        raise HTTPException(404, "없는 브랜드")
+    return _brand_public(brands.save(key, body))
+
+
+@app.delete("/api/brands/{key}")
+def brands_delete(key: str):
+    from .. import brands
+
+    brands.delete(key)
+    return {"brands": [_brand_public(b) for b in brands.all_public()]}
+
+
+@app.put("/api/brands/{key}/logo")
+async def brands_logo(key: str, request: Request, name: str = Query("logo.png")):
+    """로고 올리기 (PNG 권장, 투명 배경이면 흰색 버전도 자동으로 만든다)."""
+    from .. import brands
+
+    if key not in brands.keys():
+        raise HTTPException(404, "없는 브랜드")
+    data = b"".join([chunk async for chunk in request.stream()])
+    if len(data) < 100:
+        raise HTTPException(400, "로고 파일이 비어 있어요")
+    return _brand_public(brands.put_logo(key, data, os.path.splitext(name)[1].lower()))
+
+
+@app.post("/api/brands/{key}/clip")
+def brands_clip(key: str, body: Dict[str, Any] = Body(...)):
+    """오프닝/엔딩 영상 등록 {kind: intro|outro, path} — 비우면 해제."""
+    from .. import brands
+
+    kind = str(body.get("kind") or "")
+    if kind not in ("intro", "outro") or key not in brands.keys():
+        raise HTTPException(400, "intro/outro 와 브랜드를 확인해 주세요")
+    path = str(body.get("path") or "")
+    if not path:
+        return _brand_public(brands.save(key, {kind: ""}))
+    p = Path(path)
+    if not p.exists() or p.suffix.lower() not in VIDEO_EXT:
+        raise HTTPException(400, "영상 파일이 아니에요")
+    return _brand_public(brands.put_clip(key, kind, p))
+
+
+@app.get("/api/brands/{key}/card.jpg")
+def brands_card(key: str, kind: str = Query("ending"), job: str = Query("")):
+    """오프닝/엔딩 카드 미리보기 — 완성본과 같은 함수(cards.preview_png)."""
+    from ..cards import CardInfo, preview_png
+    from ..channels import get as _channel
+    from .. import brands
+
+    ch = _channel(key)
+    logo = brands.asset_path(ch.logo, st.BUNDLED_BRAND)
+    info = CardInfo(title=ch.name if kind == "opening" else "", company=ch.company, phone=ch.phone, site=ch.site,
+                    message=ch.message, logo=str(logo) if logo else "", theme=ch.card_theme)
+    j = st.JOBS.get(job)
+    video = j.clean_video if j and j.clean_video else None
+    out = preview_png(kind, info, video, 1280, 720)
+    return FileResponse(out, media_type="image/png", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/bgm-library")

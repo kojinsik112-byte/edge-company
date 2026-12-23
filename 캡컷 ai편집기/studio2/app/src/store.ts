@@ -2,9 +2,9 @@
 import { useSyncExternalStore } from 'react'
 import { api, checkUpdate, engineState } from './api'
 import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
-import type { AnalyzeOptions, BgmTrack, ChannelPreset, EngineState, InitData, Job, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo } from './types'
+import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InitData, Job, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo } from './types'
 
-export type Screen = 'setup' | 'home' | 'working' | 'room' | 'export'
+export type Screen = 'setup' | 'home' | 'working' | 'room' | 'export' | 'batch' | 'brand'
 
 export interface State {
   screen: Screen
@@ -22,24 +22,29 @@ export interface State {
   toast: string | null
   sound: SoundPlan | null         // 효과음 자리·BGM 더킹 곡선 (서버 계산, 문장·설정 바뀌면 갱신)
   bgmTracks: BgmTrack[]           // assets/bgm 로열티프리 음원
-  channels: ChannelPreset[]       // 채널 프리셋 (엣지컴퍼니 / 아크로)
+  channels: Brand[]               // 채널 = 브랜드 키트 목록 (엣지컴퍼니 / 아크로 / 사용자가 만든 것)
   setup: SetupState | null        // 첫 실행 준비 상태 (모델·GPU)
   engine: EngineState | null      // 셸이 보는 엔진 런타임 상태 (설치본)
   offlineSince: number            // 엔진 응답 없음 시작 시각 (0 = 정상)
   update: UpdateInfo | null       // 새 버전이 있으면
   updatePct: number               // 업데이트 내려받기 진행률 (-1 = 안 함)
+  brollLib: BrollLibrary | null   // B롤 라이브러리(폴더) 스캔 결과
+  broll: BrollCue[]               // 지금 자막·설정으로 깔릴 B롤 자리 (서버 계산)
+  batch: BatchState | null        // 일괄 편집 큐 상태 (엔진이 가짐)
+  queue: QueuedFile[]             // 시작 전: 놓은 영상 목록
 }
 
 const DEFAULT_STYLE: StyleSettings = {
   style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, anim: 'auto', punch_zoom: true,
   shorts: 3, shorts_subs: true, channel: 'edge',
   auto_sfx: true, sfx_level: 0, bgm_choice: '', bgm_level: 0,
+  broll_on: false, broll_dir: '', broll_density: 'normal', broll_skip: [],
 }
 
 let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
-  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1,
+  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [],
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -101,15 +106,22 @@ export async function boot() {
     set({
       init, setup, offline: false, offlineSince: 0,
       screen: setup && !setup.onboarded ? 'setup' : state.screen === 'setup' ? 'home' : state.screen,
-      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level']) },
+      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level', 'broll_on', 'broll_dir', 'broll_density', 'broll_skip']) },
       analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
-    if (init.active && (init.active.stage === 'analyzing' || init.active.stage === 'rendering')) {
+    // 일괄 편집이 돌고 있으면 그 화면으로. 아니면 돌고 있는 개별 작업(앱 재시작 전 작업 등)에 붙는다
+    const b = await api.batch().catch(() => null)
+    if (b) set({ batch: b })
+    if (b && (b.state === 'running' || b.state === 'cancelling')) {
+      if (state.screen === 'home') set({ screen: 'batch' })
+    } else if (init.active && (init.active.stage === 'analyzing' || init.active.stage === 'rendering')) {
       set({ job: init.active, screen: init.active.stage === 'rendering' ? 'export' : 'working' })
       follow(init.active.id)
     }
     if (state.update === null) void checkUpdate().then((u) => { if (u) set({ update: u }) })
     watchActive()
+    watchBatch()
+    void refreshBatch()
   } catch {
     set((s) => ({ offline: true, offlineSince: s.offlineSince || Date.now() }))
     window.setTimeout(boot, 1500)
@@ -164,6 +176,9 @@ function watchActive() {
   if (activeTimer) return
   activeTimer = window.setInterval(async () => {
     if (state.screen !== 'home' || state.job) return
+    // 일괄 편집이 돌고 있으면 그 화면으로 (개별 작업 화면으로 끌려가지 않게)
+    const b = await api.batch().catch(() => null)
+    if (b && (b.state === 'running' || b.state === 'cancelling')) { set({ batch: b, screen: 'batch' }); return }
     const a = await api.active().then((r) => r.job).catch(() => null)
     if (a && (a.stage === 'analyzing' || a.stage === 'rendering')) {
       set({ job: a, screen: a.stage === 'rendering' ? 'export' : 'working' })
@@ -273,14 +288,45 @@ export function refreshSound() {
     try { set({ sound: await api.soundPlan(caps, total, state.style.auto_sfx) }) } catch { /* 다음 변경 때 */ }
   }, 150)
 }
+let brollTimer = 0
+/** B롤 자리 다시 계산 — 문장·컷·B롤 설정이 바뀔 때 (완성본과 같은 규칙) */
+export function refreshBroll() {
+  window.clearTimeout(brollTimer)
+  brollTimer = window.setTimeout(async () => {
+    const j = state.job
+    const st = state.style
+    if (!j || !st.broll_on || !st.broll_dir) { set({ broll: [] }); return }
+    const keep = currentKeep(j)
+    const caps = captionsFromSentences(state.sentences, keep)
+    const total = keep.reduce((a, [x, y]) => a + (y - x), 0)
+    try {
+      const r = await api.brollPlan(caps, total, { broll_on: true, broll_dir: st.broll_dir, broll_density: st.broll_density, broll_skip: st.broll_skip })
+      set({ broll: r.cues })
+    } catch { /* 다음 변경 때 */ }
+  }, 200)
+}
+/** B롤 폴더 읽기 (키워드 = 하위 폴더 이름) */
+export async function scanBroll(dir: string) {
+  if (!dir) { set({ brollLib: null }); return }
+  try { set({ brollLib: await api.brollScan(dir) }) } catch { set({ brollLib: null }) }
+}
+/** B롤 한 자리 끄기/켜기 — 되돌릴 수 있게 id 만 기록 */
+export function toggleBrollCue(id: string) {
+  const skip = state.style.broll_skip.includes(id) ? state.style.broll_skip.filter((x) => x !== id) : [...state.style.broll_skip, id]
+  setStyle({ broll_skip: skip })
+}
 export async function loadBgmTracks() {
   try { set({ bgmTracks: (await api.bgmLibrary()).files }) } catch { set({ bgmTracks: [] }) }
-  try { set({ channels: (await api.channels()).channels }) } catch { set({ channels: [] }) }
+  await loadBrands()
+}
+export async function loadBrands() {
+  try { set({ channels: (await api.brands()).brands }) } catch { set({ channels: [] }) }
 }
 
 export function setStyle(patch: Partial<StyleSettings>) {
   set((s) => ({ style: { ...s.style, ...patch } }))
   void api.settings({ ...state.style }).catch(() => {})
+  if ('broll_on' in patch || 'broll_dir' in patch || 'broll_density' in patch || 'broll_skip' in patch) refreshBroll()
 }
 export function setAnalyze(patch: Partial<AnalyzeOptions>) {
   set((s) => ({ analyze: { ...s.analyze, ...patch } }))
@@ -305,6 +351,45 @@ export async function startRender() {
     follow(r.id)
   } catch (e) { toast((e as Error).message) }
 }
+
+// ── 일괄 편집 ──
+let batchTimer = 0
+export async function queueBatch(paths: string[]) {
+  try {
+    const r = await api.batchExpand(paths)
+    if (!r.files.length) { toast('영상 파일이 없어요 (mp4·mov·mkv·avi·webm)'); return }
+    set((s) => {
+      const have = new Set(s.queue.map((q) => q.src.toLowerCase()))
+      return { queue: [...s.queue, ...r.files.filter((f) => !have.has(f.src.toLowerCase()))], screen: 'batch' }
+    })
+    void refreshBatch()
+  } catch (e) { toast((e as Error).message) }
+}
+export function dequeue(src: string) { set((s) => ({ queue: s.queue.filter((q) => q.src !== src) })) }
+export function clearQueue() { set({ queue: [] }) }
+export async function refreshBatch() {
+  try { set({ batch: await api.batch() }) } catch { /* 엔진이 잠깐 안 보임 */ }
+}
+/** 2초마다 상태 — 일괄 화면에 있거나 일괄 편집이 돌고 있는 동안만 */
+export function watchBatch() {
+  if (batchTimer) return
+  batchTimer = window.setInterval(() => {
+    const b = state.batch
+    if (state.screen === 'batch' || (b && (b.state === 'running' || b.state === 'cancelling'))) void refreshBatch()
+  }, 2000)
+}
+export async function startBatch(notify: boolean) {
+  const paths = state.queue.map((q) => q.src)
+  if (!paths.length) return
+  const { analyze, style } = state
+  try {
+    const b = await api.batchStart(paths, { ...analyze, ...style, bgm: !!style.bgm_choice }, notify)
+    set({ batch: b, queue: [] })
+  } catch (e) { toast((e as Error).message) }
+}
+export async function resendBatch() { try { set({ batch: await api.batchResend() }); toast('카카오톡으로 보고를 다시 보냈어요') } catch (e) { toast((e as Error).message) } }
+export async function cancelBatch() { try { set({ batch: await api.batchCancel() }) } catch (e) { toast((e as Error).message) } }
+export async function clearBatch() { try { set({ batch: await api.batchClear() }) } catch (e) { toast((e as Error).message) } }
 
 export function reset() {
   unfollow?.(); unfollow = null

@@ -291,3 +291,97 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .setup .models button { font-size: 12.5px; }
 .setup .bar { margin: 2px 0; }
 .titlebar .upd { border-color: var(--accent); color: var(--accent); }
+
+/* ── B롤 자동 삽입 ── */
+.broll .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.broll .kwlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.broll .kw { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 3px; border-radius: 8px; background: var(--bg-3); font-size: 12px; }
+.broll .kw img, .broll .kw i { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; background: var(--bg-2); display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; color: var(--text-3); }
+.broll .kw b { color: var(--text-1); font-weight: 600; }
+.broll .kw em { font-style: normal; color: var(--text-3); }
+.broll .cuelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
+.broll .cuelist li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; background: var(--bg-3); font-size: 12px; }
+.broll .cuelist img { width: 34px; height: 24px; border-radius: 4px; object-fit: cover; background: var(--bg-2); }
+.broll .cuelist .when { font-variant-numeric: tabular-nums; color: var(--accent); background: none; border: 0; cursor: pointer; padding: 0; font-weight: 700; }
+.broll .cuelist .what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 일괄 편집 ── */
+.batchscreen { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 32px 48px; overflow: auto; max-width: 1100px; width: 100%; margin: 0 auto; }
+.batchscreen .head h2 { margin: 0 0 6px; font-size: 22px; }
+.batchscreen .head p { margin: 0; }
+.batchscreen .summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.batchscreen .items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.batchscreen .items li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--line); }
+.batchscreen .items li.analyzing, .batchscreen .items li.rendering { border-color: rgba(255,164,59,0.5); }
+.batchscreen .items li.error { border-color: rgba(255,107,107,0.4); }
+.batchscreen .items .n { width: 22px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.batchscreen .items .th { width: 56px; height: 32px; border-radius: 6px; background: var(--bg-3); object-fit: cover; flex: none; }
+.batchscreen .items .name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.batchscreen .items .name small { font-weight: 400; color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.batchscreen .items .st { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.batchscreen .items .st.done { color: var(--ok); }
+.batchscreen .items .st.error { color: var(--warn); }
+.batchscreen .items .st.analyzing, .batchscreen .items .st.rendering { color: var(--accent); }
+.batchscreen .items .prog { width: 260px; display: flex; flex-direction: column; gap: 4px; }
+.batchscreen .items .prog i { display: block; height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 400ms var(--ease); }
+.batchscreen .items .prog em { font-style: normal; font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.batchscreen .report { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--line); color: var(--text-2); font: 13px/1.6 inherit; white-space: pre-wrap; }
+.batchscreen .actions { display: flex; gap: 10px; align-items: center; }
+.batchscreen .empty { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.batchscreen .kakao { padding: 12px 14px; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.batchscreen .kakao .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.batchscreen .kakao .spacer { flex: 1; }
+.batchscreen .kakao input[type=text], .batchscreen .kakao input:not([type]) { flex: 1; min-width: 220px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text); font-size: 13px; }
+.batchscreen .steps3 { margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--text-2); }
+.batchscreen .steps3 li { display: flex; flex-direction: column; gap: 6px; }
+.batchscreen .steps3 li.dim { opacity: 0.55; }
+.home .batchopts { justify-content: center; margin-top: 2px; }
+
+/* ── 브랜드 키트 ── */
+.brandkit { flex: 1; display: grid; grid-template-columns: 240px 1fr; gap: 0; overflow: hidden; min-height: 0; }
+.brandkit aside { display: flex; flex-direction: column; gap: 10px; padding: 24px 18px; border-right: 1px solid var(--line); background: var(--bg-1); overflow: auto; }
+.brandkit aside h3 { margin: 0; font-size: 16px; }
+.brandkit aside ul { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.brandkit aside li button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; background: none; border: 1px solid transparent; color: var(--text-2); text-align: left; }
+.brandkit aside li button.on { background: var(--bg-3); color: var(--text); border-color: var(--line-2); }
+.brandkit aside li button i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.brandkit aside li button em { margin-left: auto; color: var(--accent); font-style: normal; font-weight: 700; }
+.brandkit aside .spacer { flex: 1; }
+.brandkit main { overflow: auto; padding: 24px 36px 48px; display: flex; flex-direction: column; gap: 22px; max-width: 980px; }
+.brandkit .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brandkit .top h2 { margin: 0; font-size: 22px; }
+.brandkit .top .row { display: flex; gap: 8px; align-items: center; }
+.brandkit section { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border-radius: 14px; background: var(--bg-1); border: 1px solid var(--line); }
+.brandkit section h4 { margin: 0; font-size: 14px; }
+.brandkit .hint { font-size: 11px; color: var(--text-3); font-weight: 400; }
+.brandkit .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.brandkit label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
+.brandkit input:not([type=range]):not([type=color]), .brandkit select { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text); font-size: 13px; }
+.brandkit input[type=color] { width: 40px; height: 30px; padding: 0; border: 1px solid var(--line-2); border-radius: 8px; background: none; }
+.brandkit code { color: var(--text-2); font-size: 12px; }
+.brandkit .row { display: flex; align-items: center; gap: 10px; }
+.brandkit .row.wrap { flex-wrap: wrap; }
+.brandkit .logo { display: grid; grid-template-columns: 180px 180px 1fr; gap: 14px; align-items: center; }
+.brandkit .logo .box { height: 90px; border-radius: 10px; display: grid; place-items: center; padding: 10px; }
+.brandkit .logo .box.light { background: #F4F5F7; }
+.brandkit .logo .box.dark { background: #15181E; }
+.brandkit .logo .box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.brandkit .logo .col { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.brandkit .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.brandkit .cards figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.brandkit .cards img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; background: var(--bg-3); border: 1px solid var(--line); }
+.brandkit .cards figcaption { font-size: 12px; color: var(--text-3); }
+.brandkit .clips { display: flex; flex-direction: column; gap: 8px; }
+.brandkit .clips .w { width: 72px; }
+.brandkit .ellipsis { max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+.pane.style .channels button i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: 0; }
+.pane.style h4 .right { float: right; margin-top: -4px; }
+.brandkit .top .row .chip { white-space: nowrap; }
+@media (max-width: 960px) {
+  .brandkit { grid-template-columns: 1fr; overflow: auto; }
+  .brandkit aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  .brandkit aside .spacer { display: none; }
+  .brandkit .grid2, .brandkit .cards { grid-template-columns: 1fr; }
+  .brandkit .logo { grid-template-columns: 1fr 1fr; }
+  .brandkit .logo .col { grid-column: 1 / -1; }
+}

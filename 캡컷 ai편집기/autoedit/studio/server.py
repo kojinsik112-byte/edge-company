@@ -82,6 +82,9 @@ for _d in (UPLOADS, PREVIEWS):
 # LOCALAPPDATA 가 다른 폴더로 잡혀도 로고가 항상 있도록 서버가 보는 DATA_DIR/brand 에 채워 넣는다.
 BUNDLED_BRAND = HERE / "brand"
 (DATA_DIR / "brand").mkdir(parents=True, exist_ok=True)
+from .. import brands as _brands  # noqa: E402
+
+_brands.set_store(DATA_DIR / "brands.json", DATA_DIR / "brand")
 for _f in BUNDLED_BRAND.glob("*.png"):
     if not (DATA_DIR / "brand" / _f.name).exists():
         shutil.copy2(_f, DATA_DIR / "brand" / _f.name)
@@ -151,6 +154,9 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "wm_size": 11,
     "wm_opacity": 0.85,
     "auto_products": False,
+    "broll_on": False,
+    "broll_dir": "",          # B롤 라이브러리 폴더 (하위 폴더 이름 = 키워드)
+    "broll_density": "normal",  # few / normal / many
     "card_opening": False,
     "card_ending": False,
     "card_theme": "blur",
@@ -247,6 +253,13 @@ def build_config(opts: Dict[str, Any]) -> Config:
     cc.logo, cc.qr = opts.get("card_logo", ""), opts.get("card_qr", "")
     if cc.logo and not Path(cc.logo).exists():
         cc.logo = str(_brand_file(cc.logo))
+    # B롤 자동 삽입 — 내 사진·영상 라이브러리 폴더 (AI 생성 없음)
+    br = cfg.broll
+    br.enabled = bool(opts.get("broll_on")) and bool(opts.get("broll_dir"))
+    br.dir = str(opts.get("broll_dir", "") or "")
+    br.min_gap = {"few": 20.0, "normal": 10.0, "many": 5.0}.get(str(opts.get("broll_density", "normal")), 10.0)
+    br.max_per_min = {"few": 2.0, "normal": 3.0, "many": 6.0}.get(str(opts.get("broll_density", "normal")), 3.0)
+    br.skip = [str(x) for x in (opts.get("broll_skip") or []) if x]
     n = int(opts.get("shorts", 3))
     cfg.shorts.enabled = n > 0
     cfg.shorts.count = max(1, n)
@@ -257,8 +270,24 @@ def build_config(opts: Dict[str, Any]) -> Config:
     ch = _channel(str(opts.get("channel", "edge")))
     cfg.thumbnail.chip, cfg.thumbnail.accent = ch.chip, ch.accent
     cfg.metadata.brand_tags, cfg.metadata.channel_name = list(ch.tags), ch.name
-    if not opts.get("card_company"):
-        cc.company = ch.company
+    # 브랜드 키트가 명함·오프닝/엔딩·로고의 기본값 (2.0 화면은 이걸로 관리한다)
+    # (2.0 화면에는 명함 입력칸이 따로 없다 — 브랜드 키트가 정답. 예전 설정 파일의 card_* 값은 무시)
+    cc.company, cc.phone, cc.site, cc.message = ch.company, ch.phone, ch.site, ch.message
+    cc.theme = ch.card_theme or cc.theme
+    cc.opening, cc.ending = bool(ch.card_opening), bool(ch.card_ending)
+    logo = _brands.asset_path(ch.logo, BUNDLED_BRAND)
+    if logo:
+        cc.logo = str(logo)
+        wm.enabled = bool(ch.wm_on)
+        wm.path, wm.pos, wm.size = str(logo), ch.wm_pos or wm.pos, float(ch.wm_size or wm.size)
+    else:
+        wm.enabled = False
+    intro = _brands.asset_path(ch.intro, BUNDLED_BRAND)
+    outro = _brands.asset_path(ch.outro, BUNDLED_BRAND)
+    if intro:
+        cfg.branding.intro = str(intro)
+    if outro:
+        cfg.branding.outro = str(outro)
     if wm.enabled and not wm.path:
         wm.path = str(_brand_file(ch.logo))
     cfg.branding.enabled = True
@@ -549,6 +578,7 @@ def _run_render(job: Job, opts: Dict[str, Any]):
                 "audio": res.audio,
                 "upload": res.meta,
                 "channel": str(opts.get("channel", "edge")),
+                "broll": res.broll,
             }
             meta = job.out_dir / f"{job.name}_업로드정보.txt"
             if meta.exists():
@@ -560,6 +590,46 @@ def _run_render(job: Job, opts: Dict[str, Any]):
             job.log.append(traceback.format_exc())
         finally:
             _detach(h)
+
+
+# ───────────────────────────── 일괄 편집 ─────────────────────────────
+from .batch import Batch  # noqa: E402
+
+BATCH = Batch(DATA_DIR / "batch.json", OUT_ROOT)
+
+
+def run_batch_item(item: Dict[str, Any], options: Dict[str, Any], batch: Batch, new_job) -> None:
+    """영상 하나를 분석 → 완성본까지. 화면 작업과 같은 함수(_run_analyze/_run_render)를 그대로 쓴다."""
+    job = new_job(Path(item["src"]))
+    batch.current_job = job
+    item["state"], item["job"] = "analyzing", job.id
+    a_opts = {**load_settings(), **options, "smart_edit": True, "ai_typo_fix": True, "auto_emph": True}
+    _run_analyze(job, a_opts)
+    if job.stage != "review":
+        item["state"], item["error"] = "error", job.error or "분석을 끝내지 못했어요"
+        return
+    item["state"] = "rendering"
+    batch._save()
+    r_opts = {**a_opts, "auto_emph": False, "bgm": bool(a_opts.get("bgm_choice"))}
+    _run_render(job, r_opts)
+    if job.stage != "done":
+        item["state"], item["error"] = "error", job.error or "완성본을 만들지 못했어요"
+        return
+    res = job.result or {}
+    final = res.get("final")
+    length = ""
+    try:
+        d = ff.probe_duration(Path(final)) if final else 0
+        length = f"{int(d // 60)}:{int(d % 60):02d}"
+    except Exception:  # noqa: BLE001
+        pass
+    item["out_dir"], item["final"] = str(job.out_dir), final
+    item["thumb"] = res.get("thumbnail")
+    item["summary"] = {
+        "length": length, "captions": len(job.captions),
+        "cuts": max(0, len((job.cut or {}).get("keep", [])) - 1) if job.cut else 0,
+        "shorts": len(res.get("shorts") or []), "broll": len(res.get("broll") or []),
+    }
 
 
 def _save_project(job: Job):
@@ -1256,6 +1326,59 @@ def _pick_file() -> Optional[str]:
         finally:
             root.destroy()
         return path or None
+
+
+def _pick_dir(title: str = "폴더 선택") -> Optional[str]:
+    """윈도우 폴더 선택 창 (브라우저 개발 모드용 — 설치본은 Tauri 대화상자를 쓴다)."""
+    with _PICK_LOCK:
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+        except Exception:  # noqa: BLE001
+            return None
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            path = filedialog.askdirectory(title=title, initialdir=str(Path.home() / "Pictures"))
+        finally:
+            root.destroy()
+        return path or None
+
+
+# B롤 라이브러리 폴더 — 화면 미리보기(썸네일)로 내줘도 되는 폴더 목록 (scan 때 등록)
+BROLL_DIRS: set = set()
+
+
+def is_broll_file(p: Path) -> bool:
+    try:
+        rp = str(p.resolve()).lower()
+    except Exception:  # noqa: BLE001
+        return False
+    return any(rp.startswith(d) for d in BROLL_DIRS)
+
+
+def broll_scan(dir_path: str) -> Dict[str, Any]:
+    """라이브러리 폴더를 읽어 키워드별 개수·대표 파일을 돌려준다."""
+    from ..broll import scan_library
+
+    d = Path(dir_path) if dir_path else None
+    if not d or not d.is_dir():
+        return {"ok": False, "dir": dir_path, "keywords": [], "total": 0}
+    try:
+        BROLL_DIRS.add(str(d.resolve()).lower())
+    except Exception:  # noqa: BLE001
+        pass
+    lib = scan_library(d)
+    kws = []
+    for k, assets in sorted(lib.items(), key=lambda kv: -len(kv[1])):
+        first_img = next((a for a in assets if not a.is_video), None)
+        kws.append({
+            "key": k, "count": len(assets),
+            "videos": sum(1 for a in assets if a.is_video),
+            "sample": str(first_img.path) if first_img else None,
+        })
+    return {"ok": True, "dir": str(d), "keywords": kws, "total": sum(len(v) for v in lib.values())}
 
 
 # ───────────────────────────── 실행 ─────────────────────────────
