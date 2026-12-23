@@ -18,6 +18,9 @@ FONTS = [
     ("Jua-Regular.ttf", "https://github.com/google/fonts/raw/main/ofl/jua/Jua-Regular.ttf"),
     ("Pretendard-Bold.otf", "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-Bold.otf"),
     ("Pretendard-Regular.otf", "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/public/static/Pretendard-Regular.otf"),
+    # 에디토리얼(명조) 스타일용 — 고운바탕 (OFL)
+    ("GowunBatang-Regular.ttf", "https://github.com/google/fonts/raw/main/ofl/gowunbatang/GowunBatang-Regular.ttf"),
+    ("GowunBatang-Bold.ttf", "https://github.com/google/fonts/raw/main/ofl/gowunbatang/GowunBatang-Bold.ttf"),
 ]
 
 
