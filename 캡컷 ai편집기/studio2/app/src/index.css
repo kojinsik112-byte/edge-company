@@ -325,7 +325,7 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .batchscreen .items .prog { width: 260px; display: flex; flex-direction: column; gap: 4px; }
 .batchscreen .items .prog i { display: block; height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 400ms var(--ease); }
 .batchscreen .items .prog em { font-style: normal; font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.batchscreen .report { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--line); color: var(--text-2); font: 13px/1.6 inherit; white-space: pre-wrap; }
+.batchscreen .report { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--line); color: var(--text-2); display: block; font-family: inherit; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
 .batchscreen .actions { display: flex; gap: 10px; align-items: center; }
 .batchscreen .empty { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .batchscreen .kakao { padding: 12px 14px; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
