@@ -11,6 +11,7 @@ import { api } from '../api'
 import { currentKeep, getState, select, setPlaying, setTime, useStore } from '../store'
 import { captionsFromSentences, editDuration, fmt, toEdit } from '../timemap'
 import type { Sentence } from '../types'
+import Icon from '../ui/Icon'
 
 /** 미리보기 = 결과물. 자막은 내보내기와 같은 엔진(styles.build_ass → ASS)을 같은 libass 가 그린다 (WASM, JASSUB). */
 export default function Preview() {
@@ -203,12 +204,12 @@ export default function Preview() {
         </div>
       </div>
       <div className="controls">
-        <button className="btn sm" onClick={() => setPlaying(!playing)} style={{ width: 64 }}>{playing ? '멈춤' : '재생'}</button>
-        <span className="time">{fmt(time)} / {fmt(total)}</span>
+        <button className="playbtn" aria-label={playing ? '멈춤' : '재생'} title="스페이스" onClick={() => setPlaying(!playing)}><Icon name={playing ? 'pause' : 'play'} size={18} /></button>
+        <span className="time"><b>{fmt(time)}</b> / {fmt(total)}</span>
         <div className="scrub" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); const t = ((e.clientX - r.left) / r.width) * total; setTime(t); if (vref.current) vref.current.currentTime = t }}>
           <i style={{ width: `${total ? (time / total) * 100 : 0}%` }} />
         </div>
-        <span className="muted small">스페이스 재생 · ←→ 3초</span>
+        <span className="keys"><kbd>Space</kbd>재생<kbd>←</kbd><kbd>→</kbd>3초</span>
       </div>
     </div>
   )

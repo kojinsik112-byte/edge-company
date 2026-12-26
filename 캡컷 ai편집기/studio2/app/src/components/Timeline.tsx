@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import { currentKeep, refreshBroll, refreshSound, select, setTime, useStore } from '../store'
 import { editDuration, toEdit } from '../timemap'
+import Icon from '../ui/Icon'
 
 /** 4트랙 타임라인: 영상 · 자막 · 효과음 · 배경음악. 효과음 자리와 더킹 곡선은 서버(sound.py)가 완성본과 같은 규칙으로 계산한다. */
 export default function Timeline() {
@@ -12,6 +13,7 @@ export default function Timeline() {
   const sound = useStore((s) => s.sound)
   const style = useStore((s) => s.style)
   const tracks = useStore((s) => s.bgmTracks)
+  const init = useStore((s) => s.init)
   const [pps, setPps] = useState(24) // 1초당 픽셀
   const keep = useMemo(() => currentKeep(job), [job])
   const total = editDuration(keep)
@@ -51,12 +53,12 @@ export default function Timeline() {
   const trackH = 24
   const yOf = (db: number) => trackH - ((Math.max(-24, Math.min(0, db)) + 24) / 24) * (trackH - 3) - 1
   const curve = duck.length > 1 ? duck.map(([t, db]) => `${(t * pps).toFixed(1)},${yOf(db).toFixed(1)}`).join(' ') : ''
-  const bgmName = style.bgm_choice ? (tracks.find((t) => `file:${t.name}` === style.bgm_choice)?.note || style.bgm_choice.replace(/^(file|mood):/, '')) : ''
+  const bgmName = style.bgm_choice ? (tracks.find((t) => `file:${t.name}` === style.bgm_choice)?.note || init?.bgm_moods[style.bgm_choice.replace(/^mood:/, '')] || style.bgm_choice.replace(/^(file|mood):/, '')) : ''
 
   return (
     <div className="pane timeline">
+      <label className="zoom" title="타임라인 확대"><Icon name="zoom" size={15} /><input type="range" aria-label="타임라인 확대" min={8} max={80} value={pps} onChange={(e) => setPps(Number(e.target.value))} /></label>
       <div className="tl" onClick={seek}>
-        <input className="zoom" type="range" min={8} max={80} value={pps} onChange={(e) => setPps(Number(e.target.value))} onClick={(e) => e.stopPropagation()} />
         <div style={{ width: W, position: 'relative' }}>
           <div className="ruler">{ticks.map((t) => <span key={t} style={{ left: X(t) }}>{Math.floor(t / 60)}:{String(Math.floor(t % 60)).padStart(2, '0')}</span>)}</div>
           <div className="track"><div className="lbl">영상</div>
@@ -84,14 +86,14 @@ export default function Timeline() {
               <div className="blk bgm" style={{ left: X(0), width: Math.max(2, total * pps), padding: 0 }} title={`말할 때 ${sound?.levels.speech ?? -18}dB · 쉴 때 ${sound?.levels.gap ?? -8}dB · 페이드 ${sound?.levels.fade_ms ?? 300}ms`}>
                 {curve && (
                   <svg width={Math.max(2, total * pps)} height={trackH} style={{ position: 'absolute', inset: 0 }} preserveAspectRatio="none">
-                    <polyline points={`0,${trackH} ${curve} ${(total * pps).toFixed(1)},${trackH}`} fill="rgba(217,184,255,0.22)" stroke="none" />
-                    <polyline points={curve} fill="none" stroke="#d9b8ff" strokeWidth={1.5} />
+                    <polyline points={`0,${trackH} ${curve} ${(total * pps).toFixed(1)},${trackH}`} fill="rgba(98,84,190,0.16)" stroke="none" />
+                    <polyline points={curve} fill="none" stroke="#6254be" strokeWidth={1.5} />
                   </svg>
                 )}
                 <span className="name">{bgmName}</span>
               </div>
             ) : (
-              <div className="blk none" style={{ left: X(0) }}>배경음악 없음 — 스타일 패널 '사운드'에서 고르면 말소리에 맞춰 자동으로 작아져요</div>
+              <div className="blk none" style={{ left: X(0) }}>배경음악 없음 — 오른쪽 '소리' 탭에서 고르면 말소리에 맞춰 자동으로 작아져요</div>
             )}
           </div>
           <div className="playhead" style={{ left: X(time) }} />

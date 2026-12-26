@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<rect x="24" y="24" width="976" height="976" rx="216" fill="#fff"/><rect x="27" y="27" width="970" height="970" rx="213" fill="none" stroke="#D3DEEA" stroke-width="6"/>
+<g transform="translate(172 200) scale(1.275)"><defs>
+    <linearGradient id="a" x1="20" y1="190" x2="327" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#1F78D6"/><stop offset=".4" stop-color="#0A5DB8"/><stop offset="1" stop-color="#7DB8F5"/></linearGradient>
+    <linearGradient id="b" x1="10" y1="180" x2="106" y2="270" gradientUnits="userSpaceOnUse"><stop stop-color="#0C6CCB"/><stop offset="1" stop-color="#6CC3F2"/></linearGradient>
+    <linearGradient id="c" x1="20" y1="310" x2="225" y2="210" gradientUnits="userSpaceOnUse"><stop stop-color="#2F86DD"/><stop offset=".5" stop-color="#0B4A94"/><stop offset="1" stop-color="#062A5C"/></linearGradient>
+    <linearGradient id="d" x1="10" y1="300" x2="100" y2="350" gradientUnits="userSpaceOnUse"><stop stop-color="#04234E"/><stop offset="1" stop-color="#0A4F9E"/></linearGradient>
+    <linearGradient id="e" x1="30" y1="370" x2="286" y2="440" gradientUnits="userSpaceOnUse"><stop stop-color="#2C83D8"/><stop offset=".45" stop-color="#0A4C98"/><stop offset="1" stop-color="#063E5E"/></linearGradient>
+    <linearGradient id="f" x1="300" y1="390" x2="400" y2="170" gradientUnits="userSpaceOnUse"><stop stop-color="#2FC0A4"/><stop offset=".55" stop-color="#159B8F"/><stop offset="1" stop-color="#5CC4C4"/></linearGradient>
+    <linearGradient id="g" x1="286" y1="440" x2="397" y2="420" gradientUnits="userSpaceOnUse"><stop stop-color="#8FE3D3"/><stop offset="1" stop-color="#2FAFA0"/></linearGradient>
+    <linearGradient id="h" x1="440" y1="130" x2="515" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#8FC2F7"/><stop offset=".45" stop-color="#1C6FCB"/><stop offset="1" stop-color="#06336F"/></linearGradient>
+    <linearGradient id="i" x1="429" y1="95" x2="525" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#13857F"/><stop offset="1" stop-color="#35BFA4"/></linearGradient>
+  </defs>
+  <path fill="url(#b)" d="M10 172 106 208V234L10 286Z"/>
+  <path fill="url(#a)" d="M327 7V95L118 199Q106 205 106 218V208L10 172Q12 162 24 156Z"/>
+  <path fill="url(#d)" d="M10 290 102 326 10 375Z"/>
+  <path fill="url(#c)" d="M225 180V262L102 326 10 290Q12 283 24 277Z"/>
+  <path fill="url(#e)" d="M102 326 286 388V472L18 379Q10 376 10 372Z"/>
+  <path fill="url(#f)" d="M286 224 389 163Q398 158 404 150L397 420 286 388Z"/>
+  <path fill="url(#g)" d="M286 388 397 420 286 472Z"/>
+  <path fill="url(#h)" d="M429 95 525 157V357L429 404Z"/>
+  <path fill="url(#i)" d="M429 95 525 23V157Z"/>
+</g></svg>

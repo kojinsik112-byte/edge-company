@@ -1,6 +1,6 @@
 [package]
 name = "edge-studio"
-version = "2.1.0"
+version = "2.2.0"
 description = "엣지 스튜디오 - 영상 하나 넣으면 완성본까지"
 authors = ["엣지컴퍼니"]
 edition = "2021"

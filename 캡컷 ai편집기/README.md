@@ -267,3 +267,10 @@ output/
 ## 라이선스
 
 MIT
+
+## 2.2 · 화면 전면 개편 (2026-12-26)
+
+- 전 화면을 밝은 톤으로 다시 디자인: 글꼴 Wanted Sans Variable, 선 아이콘 한 벌(`src/ui/Icon.tsx`), 새 앱 아이콘(`src-tauri/icons/source.svg` → `npx tauri icon`).
+- 홈: 왼쪽 메뉴 + 엔진 상태, 자막 모양·채널·잘라내기를 시작 전에 고름. 잘라내기 세기는 예시 띠(`CutStrip`)로 보여 줌.
+- 편집실: 스타일 패널을 자막 / 이 문장 / 소리 / B롤 탭으로 분리. 상단에 분석 → 편집 → 내보내기 단계 표시.
+- 윈도우 기본 제목줄 대신 앱 상단바(`decorations: false`, `src/ui/WindowControls.tsx`), 확인·입력 창도 앱 자체 창(`src/ui/dialog.tsx`).

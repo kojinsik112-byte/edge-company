@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { api, openUrl } from '../api'
-import { cancelBatch, clearBatch, clearQueue, dequeue, go, refreshBatch, resendBatch, startBatch, toast, useStore } from '../store'
+import { api, isTauri, openUrl, pickDirectory, pickVideosNative } from '../api'
+import { cancelBatch, clearBatch, clearQueue, dequeue, go, queueBatch, refreshBatch, resendBatch, startBatch, toast, useStore } from '../store'
 import { fmtDur } from '../timemap'
+import Icon from '../ui/Icon'
 import type { BatchItem, KakaoStatus } from '../types'
 
 const STATE: Record<BatchItem['state'], string> = {
@@ -19,6 +20,9 @@ export default function Batch() {
   const [kakao, setKakao] = useState<KakaoStatus | null>(null)
   useEffect(() => { void refreshBatch(); void api.kakao().then(setKakao).catch(() => setKakao(null)) }, [])
 
+  const pickMany = async () => { const ps = await pickVideosNative(); if (ps.length) void queueBatch(ps) }
+  const pickFolder = async () => { const d = await pickDirectory('영상이 들어 있는 폴더 고르기'); if (d) void queueBatch([d]) }
+
   const running = !!batch && (batch.state === 'running' || batch.state === 'cancelling')
   const showQueue = !running && queue.length > 0
   const showResult = !showQueue && !!batch && batch.total > 0
@@ -26,12 +30,12 @@ export default function Batch() {
   const styleLabel = init?.styles.find((s) => s.key === style.style)?.label || style.style
 
   return (
-    <div className="batchscreen fade-in">
+    <main className="batchscreen fade-in">
       <div className="head">
-        <h2>{running ? '일괄 편집 중' : showResult ? '일괄 편집 결과' : '일괄 편집'}</h2>
-        <p className="muted">
+        <h1>{running ? '일괄 편집 중' : showResult ? '일괄 편집 결과' : '일괄 편집'}</h1>
+        <p className="sub">
           {running
-            ? '영상을 순서대로 끝내고 있어요. 자리를 비우셔도 돼요 — 다만 앱 창을 닫으면 멈추니 최소화해 두세요.'
+            ? '영상을 순서대로 끝내고 있어요. 자리를 비우셔도 돼요. 앱 창을 닫으면 멈추니 최소화만 해 두세요.'
             : showResult ? '완성본은 바탕화면의 캡컷_완성본 폴더에 영상별로 들어 있어요.'
             : '영상을 순서대로 분석하고 완성본·숏츠·썸네일까지 만들어요. 다 끝나면 보고가 와요.'}
         </p>
@@ -116,11 +120,16 @@ export default function Batch() {
 
       {!showQueue && !showResult && !running && (
         <div className="empty">
-          <p className="muted">홈에서 영상 여러 개나 폴더를 놓으면 여기 목록이 생겨요.</p>
-          <button className="btn" onClick={() => go('home')}>홈으로</button>
+          <Icon name="films" size={40} />
+          <b>아직 넣은 영상이 없어요</b>
+          <p>영상 여러 개나 폴더를 넣으면 순서대로 분석하고 완성본까지 만들어요.</p>
+          <div className="row">
+            <button className="btn primary" onClick={() => void pickFolder()}><Icon name="folder" size={17} />폴더 고르기</button>
+            {isTauri() && <button className="btn" onClick={() => void pickMany()}>영상 여러 개 고르기</button>}
+          </div>
         </div>
       )}
-    </div>
+    </main>
   )
 }
 

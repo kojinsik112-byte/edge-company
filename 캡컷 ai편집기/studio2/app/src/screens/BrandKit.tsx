@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, isTauri, pickVideoNative } from '../api'
 import { go, loadBrands, setStyle, toast, useStore } from '../store'
+import { confirmBox, promptBox } from '../ui/dialog'
+import Icon from '../ui/Icon'
 import type { Brand, BrandList } from '../types'
 
 const WM_POS: Brand['wm_pos'][] = ['top-right', 'top-left', 'bottom-right', 'bottom-left']
@@ -41,14 +43,16 @@ export default function BrandKit() {
     } catch (e) { toast((e as Error).message) } finally { setSaving(false) }
   }
   const create = async () => {
-    const name = window.prompt('새 브랜드 이름 (예: 와우클린)')
+    const name = await promptBox('새 브랜드 만들기', '브랜드 이름 (예: 와우클린)')
     if (!name?.trim()) return
     try { const b = await api.brandCreate(name.trim()); await load(b.key); await loadBrands() } catch (e) { toast((e as Error).message) }
   }
   const remove = async () => {
     if (!draft) return
-    const msg = draft.builtin ? `'${draft.name}'을(를) 기본값으로 되돌릴까요? 로고·문구 수정이 사라져요.` : `'${draft.name}' 브랜드를 지울까요?`
-    if (!window.confirm(msg)) return
+    const yes = draft.builtin
+      ? await confirmBox(`${draft.name} 브랜드를 기본값으로 되돌릴까요?`, { body: '바꾼 로고와 문구가 사라져요.', ok: '되돌리기', danger: true })
+      : await confirmBox(`${draft.name} 브랜드를 지울까요?`, { body: '지우면 되돌릴 수 없어요.', ok: '지우기', danger: true })
+    if (!yes) return
     try { await api.brandDelete(draft.key); await load(draft.builtin ? draft.key : 'edge'); await loadBrands() } catch (e) { toast((e as Error).message) }
   }
   const uploadLogo = async (f: File) => {
@@ -74,25 +78,25 @@ export default function BrandKit() {
   return (
     <div className="brandkit fade-in">
       <aside>
-        <h3>브랜드 키트</h3>
-        <p className="muted small">로고·포인트색·자막 스타일·명함·오프닝/엔딩을 한 번 정하면 그 채널의 모든 영상에 자동 적용돼요.</p>
+        <h1>브랜드 키트</h1>
+        <p className="muted small">한 번 정하면 그 채널의 모든 영상에 자동으로 들어가요.</p>
         <ul>
           {data.brands.map((b) => (
             <li key={b.key}>
-              <button className={b.key === cur ? 'on' : ''} onClick={() => { if (dirty && !window.confirm('저장하지 않은 수정이 있어요. 버릴까요?')) return; void load(b.key) }}>
+              <button className={b.key === cur ? 'on' : ''} onClick={() => void (async () => { if (dirty && !(await confirmBox('저장하지 않은 수정이 있어요', { body: '다른 브랜드로 옮기면 수정한 내용이 사라져요.', ok: '버리고 이동', danger: true }))) return; void load(b.key) })()}>
                 <i style={{ background: b.accent }} />
                 <span>{b.name}</span>
-                {b.modified && <em title="기본값에서 수정됨">·</em>}
+                {b.modified && <em>수정됨</em>}
               </button>
             </li>
           ))}
         </ul>
-        <button className="btn sm" onClick={() => void create()}>+ 새 브랜드</button>
+        <button className="btn sm" onClick={() => void create()}><Icon name="plus" size={16} />새 브랜드</button>
         <div className="spacer" />
-        <button className="btn sm ghost" onClick={() => go(job ? 'room' : 'home')}>← 돌아가기</button>
+        {job && <button className="btn sm" onClick={() => go('room')}><Icon name="back" size={16} />편집실로 돌아가기</button>}
       </aside>
 
-      <main>
+      <div className="kit">
         <div className="top">
           <h2>{draft.name} <span className="muted small">{draft.builtin ? '기본 브랜드' : '내 브랜드'}</span></h2>
           <div className="row">
@@ -106,12 +110,12 @@ export default function BrandKit() {
         <section>
           <h4>이름·로고·포인트색</h4>
           <div className="grid2">
-            <label>브랜드 이름<input value={draft.name} onChange={(e) => edit({ name: e.target.value })} /></label>
-            <label>썸네일 칩 글자 <span className="hint">· 썸네일 왼쪽 위 작은 라벨</span><input value={draft.chip} maxLength={14} onChange={(e) => edit({ chip: e.target.value })} /></label>
-            <label>포인트색 <span className="hint">· 썸네일 강조·카드 선</span>
+            <label><span className="lb">브랜드 이름</span><input value={draft.name} onChange={(e) => edit({ name: e.target.value })} /></label>
+            <label><span className="lb">썸네일 칩 글자<span className="hint">썸네일 왼쪽 위 작은 라벨</span></span><input value={draft.chip} maxLength={14} onChange={(e) => edit({ chip: e.target.value })} /></label>
+            <label><span className="lb">포인트색<span className="hint">썸네일 강조·카드 선</span></span>
               <span className="row"><input type="color" value={draft.accent} onChange={(e) => edit({ accent: e.target.value })} /><code>{draft.accent}</code></span>
             </label>
-            <label>기본 자막 스타일
+            <label><span className="lb">기본 자막 스타일</span>
               <select value={draft.style} onChange={(e) => edit({ style: e.target.value })}>
                 {styles.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
               </select>
@@ -140,12 +144,12 @@ export default function BrandKit() {
         </section>
 
         <section>
-          <h4>오프닝 · 엔딩 카드 <span className="hint">· 완성본 앞뒤에 2.5초 명함 카드. 내 영상(인트로/아웃트로 mp4)이 있으면 그걸 써요</span></h4>
+          <h4>오프닝 · 엔딩 카드 <span className="hint">완성본 앞뒤에 2.5초 명함 카드. 내 영상(인트로/아웃트로 mp4)이 있으면 그걸 써요</span></h4>
           <div className="grid2">
-            <label>회사·채널 이름<input value={draft.company} onChange={(e) => edit({ company: e.target.value })} /></label>
-            <label>전화<input value={draft.phone} onChange={(e) => edit({ phone: e.target.value })} placeholder="예: 1668-8982" /></label>
-            <label>사이트·스토어<input value={draft.site} onChange={(e) => edit({ site: e.target.value })} placeholder="예: smartstore.naver.com/…" /></label>
-            <label>엔딩 한 줄 <span className="hint">· 사실만, 과장 표현은 쓰지 않아요</span><input value={draft.message} onChange={(e) => edit({ message: e.target.value })} placeholder="예: 박람회에서 뵙겠습니다" /></label>
+            <label><span className="lb">회사·채널 이름</span><input value={draft.company} onChange={(e) => edit({ company: e.target.value })} /></label>
+            <label><span className="lb">전화</span><input value={draft.phone} onChange={(e) => edit({ phone: e.target.value })} placeholder="예: 1668-8982" /></label>
+            <label><span className="lb">사이트·스토어</span><input value={draft.site} onChange={(e) => edit({ site: e.target.value })} placeholder="예: smartstore.naver.com/…" /></label>
+            <label><span className="lb">엔딩 한 줄<span className="hint">사실만, 과장 표현은 쓰지 않아요</span></span><input value={draft.message} onChange={(e) => edit({ message: e.target.value })} placeholder="예: 박람회에서 뵙겠습니다" /></label>
           </div>
           <div className="row wrap">
             <span className="muted small">카드 배경</span>
@@ -163,7 +167,7 @@ export default function BrandKit() {
             {(['intro', 'outro'] as const).map((k) => (
               <div key={k} className="row">
                 <span className="muted small w">{k === 'intro' ? '오프닝 영상' : '엔딩 영상'}</span>
-                {draft[`${k}_path`] ? <><span className="chip ok ellipsis" title={draft[`${k}_path`] || ''}>{(draft[`${k}_path`] || '').split(/[\\/]/).pop()}</span><button className="btn sm ghost" onClick={() => void clearClip(k)}>해제</button></> : <span className="muted small">없음 — 카드만 써요</span>}
+                {draft[`${k}_path`] ? <><span className="chip ok ellipsis" title={draft[`${k}_path`] || ''}>{(draft[`${k}_path`] || '').split(/[\\/]/).pop()}</span><button className="btn sm ghost" onClick={() => void clearClip(k)}>해제</button></> : <span className="muted small">없음, 카드만 써요</span>}
                 <button className="btn sm ghost" onClick={() => void pickClip(k)}>영상 고르기</button>
               </div>
             ))}
@@ -171,10 +175,10 @@ export default function BrandKit() {
         </section>
 
         <section>
-          <h4>기본 해시태그 <span className="hint">· 업로드 정보의 해시태그 맨 앞에 붙어요 (띄어쓰기로 구분)</span></h4>
+          <h4>기본 해시태그 <span className="hint">업로드 정보의 해시태그 맨 앞에 붙어요 (띄어쓰기로 구분)</span></h4>
           <input value={draft.tags.join(' ')} onChange={(e) => edit({ tags: e.target.value.split(/[\s,]+/).filter(Boolean) })} placeholder="예: 엣지컴퍼니 조명 커튼 입주" />
         </section>
-      </main>
+      </div>
     </div>
   )
 }

@@ -24,9 +24,9 @@ export default function ScriptPanel() {
   return (
     <div className="pane script">
       <div className="head">
-        대본 <span className="chip">{sents.length}문장</span>
+        <h2>대본</h2><span className="count">{sents.length}문장</span>
         {off > 0 && <span className="chip warn">뺀 문장 {off}</span>}
-        {auto > 0 && <span className="chip" title="반복·추임새·잡담으로 엔진이 잘라낸 문장. 체크하면 돌아와요">정리한 문장 {auto}</span>}
+        {auto > 0 && <span className="chip" title="반복·추임새·잡담이라 잘라낸 문장이에요. 체크하면 돌아와요">정리한 문장 {auto}</span>}
         <span className="spacer" style={{ flex: 1 }} />
         {pro ? (
           <span className="muted small" title={`크로스페이드 ${pro.xfade} · J컷 ${pro.jcuts} · 펀치인 ${pro.punch_in} · 더듬 ${pro.stutters}개 정리${audit ? ` · 숨·단어 잘림 ${audit.breath_clips + audit.word_clips}곳` : ''}`}>
@@ -79,10 +79,10 @@ function Row({ s, isCur, keep, time }: { s: Sentence; isCur: boolean; keep: [num
       <div>
         <div className="t">
           {fmt(s.srcStart)}
-          {s.off && !s.reason && <span className="chip warn" style={{ height: 18 }}>{inClean ? '빠질 예정' : '잘림'}</span>}
-          {s.off && s.reason && <span className="chip" style={{ height: 18 }} title="엔진이 잘라낸 문장 — 체크하면 글자 그대로 돌아와요">{s.reason} · 잘라냄</span>}
-          {s.sfx && <span className="chip ok" style={{ height: 18 }}>효과음</span>}
-          {s.zoom && <span className="chip" style={{ height: 18 }}>확대</span>}
+          {s.off && !s.reason && <span className="chip warn">{inClean ? '빠질 예정' : '잘림'}</span>}
+          {s.off && s.reason && <span className="chip" title="엔진이 잘라낸 문장 — 체크하면 글자 그대로 돌아와요">{s.reason} · 잘라냄</span>}
+          {s.sfx && <span className="chip ok">효과음</span>}
+          {s.zoom && <span className="chip">확대</span>}
         </div>
         {editing ? (
           <textarea

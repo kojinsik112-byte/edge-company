@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, bootstrapEngine, isTauri } from '../api'
+import Icon from '../ui/Icon'
 import { finishSetup, refreshEngine, refreshSetup, useStore } from '../store'
 
 /**
@@ -38,16 +39,16 @@ export default function Setup() {
   const canStart = step1 === 'ok' && step2 === 'ok'
 
   return (
-    <div className="setup fade-in">
+    <main className="setup fade-in">
       <div className="hero">
-        <img src="/logo_mark_white.png" alt="" />
-        <h1>엣지 스튜디오에 오신 걸 환영해요</h1>
-        <p>영상 하나를 넣으면 컷 · 자막 · 효과음 · 숏츠 · 썸네일 · 업로드 문구까지 한 번에 나옵니다. 처음 한 번만 준비하면 돼요.</p>
+        <img src="/logo_mark.svg" alt="" />
+        <h1>처음 한 번만<br />준비할게요</h1>
+        <p>준비가 끝나면 영상 하나로 컷, 자막, 효과음, 숏츠, 썸네일, 업로드 문구까지 한 번에 나와요.</p>
       </div>
 
       <ol className="stages">
         <li className={`stage ${step1}`}>
-          <div className="n">1</div>
+          <div className="n">{step1 === 'ok' ? <Icon name="check" size={16} /> : 1}</div>
           <div className="body">
             <b>편집 엔진 준비</b>
             {mode === 'dev' && <span className="muted">개발 환경의 엔진을 그대로 써요</span>}
@@ -70,7 +71,7 @@ export default function Setup() {
         </li>
 
         <li className={`stage ${step2}`}>
-          <div className="n">2</div>
+          <div className="n">{step2 === 'ok' ? <Icon name="check" size={16} /> : 2}</div>
           <div className="body">
             <b>음성 인식 모델</b>
             <span className="muted">말을 글로 받아 적는 모델이에요. 한 번 받으면 계속 써요.</span>
@@ -78,7 +79,7 @@ export default function Setup() {
               <div className="seg models">
                 {setup.models.filter((x) => ['large-v3', 'large-v3-turbo', 'small'].includes(x.key)).map((x) => (
                   <button key={x.key} className={cur === x.key ? 'on' : ''} disabled={m?.running} onClick={() => { setModel(x.key); void refreshSetup(x.key) }}>
-                    {x.label} · {x.size_mb >= 1000 ? `${(x.size_mb / 1000).toFixed(1)}GB` : `${x.size_mb}MB`}{x.ready ? ' ✓' : ''}
+                    {x.label} · {x.size_mb >= 1000 ? `${(x.size_mb / 1000).toFixed(1)}GB` : `${x.size_mb}MB`}{x.ready ? ' · 받음' : ''}
                   </button>
                 ))}
               </div>
@@ -103,6 +104,6 @@ export default function Setup() {
           </div>
         </li>
       </ol>
-    </div>
+    </main>
   )
 }

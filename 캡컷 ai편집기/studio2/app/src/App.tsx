@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { installUpdate, restartEngine } from './api'
-import { boot, go, reset, setUpdatePct, toast, useStore } from './store'
+import { boot, go, reset, setUpdatePct, toast, useStore, type Screen } from './store'
 import Setup from './screens/Setup'
 import Home from './screens/Home'
 import Working from './screens/Working'
@@ -8,8 +8,12 @@ import EditRoom from './screens/EditRoom'
 import Export from './screens/Export'
 import Batch from './screens/Batch'
 import BrandKit from './screens/BrandKit'
+import Sidebar from './components/Sidebar'
+import DialogHost from './ui/dialog'
+import Icon from './ui/Icon'
+import WindowControls from './ui/WindowControls'
 
-const CRUMB: Record<string, string> = { setup: '준비', home: '홈', working: '분석', room: '편집실', export: '내보내기', batch: '일괄 편집', brand: '브랜드 키트' }
+const FLOW: { k: Screen; l: string }[] = [{ k: 'working', l: '분석' }, { k: 'room', l: '편집' }, { k: 'export', l: '내보내기' }]
 
 export default function App() {
   const screen = useStore((s) => s.screen)
@@ -25,38 +29,52 @@ export default function App() {
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t) }, [])
   // 엔진이 15초 넘게 답이 없으면 — 다시 시작 버튼 (설치본에서만 의미 있음)
   const stuck = offline && offlineSince > 0 && now - offlineSince > 15000 && screen !== 'setup'
+  const step = FLOW.findIndex((f) => f.k === screen)
+  const inFlow = step >= 0 && !!job
+  const busy = job?.stage === 'analyzing' || job?.stage === 'rendering'
+  const status = stuck ? '' : offline && inFlow ? '편집 엔진을 다시 연결하는 중' : syncing ? '영상을 다시 맞추는 중' : ''
 
   return (
     <div className="app">
-      <div className="titlebar">
-        <button className="brand" onClick={() => (screen === 'home' ? undefined : reset())} title="홈으로">
-          <img src="/logo_mark_white.png" alt="" /> 엣지 스튜디오
+      <header className="topbar" data-tauri-drag-region>
+        <button className="brand" onClick={() => (screen === 'home' || screen === 'setup' ? undefined : reset())} title="홈으로">
+          <img src="/logo_mark.svg" alt="" /><b>엣지 스튜디오</b>
         </button>
-        <div className="crumbs">
-          {job && <><span>›</span><b>{job.name}</b></>}
-          {screen !== 'home' && <><span>›</span><span>{CRUMB[screen]}</span></>}
-        </div>
-        <div className="spacer" />
-        {screen === 'room' && (
-          <button className="btn primary sm" onClick={() => go('export')} disabled={syncing}>내보내기</button>
+        {inFlow && (
+          <>
+            <span className="jobname" title={job.name}>{job.name}</span>
+            <ol className="flow">
+              {FLOW.map((f, i) => (
+                <li key={f.k} className={i === step ? 'on' : i < step ? 'past' : ''}>
+                  <button disabled={i === step || busy || f.k === 'working' || (f.k === 'export' && syncing)} onClick={() => go(f.k)}>{f.l}</button>
+                  {i < 2 && <Icon name="right" size={14} />}
+                </li>
+              ))}
+            </ol>
+          </>
         )}
+        <div className="fill" data-tauri-drag-region />
+        {status && <span className="status"><i className="spin" />{status}</span>}
+        {stuck && <button className="btn sm warnbtn" onClick={() => { void restartEngine(); toast('편집 엔진을 다시 시작했어요') }}><Icon name="alert" size={15} />편집 엔진이 응답하지 않아요 · 다시 시작</button>}
         {update && updatePct < 0 && (
-          <button className="btn sm ghost upd" onClick={() => { setUpdatePct(0); installUpdate(setUpdatePct).catch(() => { setUpdatePct(-1); toast('업데이트를 받지 못했어요. 나중에 다시 시도해요') }) }}>
-            새 버전 {update.version} 설치
-          </button>
+          <button className="btn sm" onClick={() => { setUpdatePct(0); installUpdate(setUpdatePct).catch(() => { setUpdatePct(-1); toast('업데이트를 받지 못했어요. 나중에 다시 시도해 주세요') }) }}>새 버전 {update.version} 설치</button>
         )}
         {updatePct >= 0 && <span className="status">업데이트 받는 중 {updatePct}%</span>}
-        <span className="status">{stuck ? '' : offline ? '편집 엔진을 깨우는 중' : syncing ? '영상을 다시 자르는 중' : ''}</span>
-        {stuck && <button className="btn sm" onClick={() => { void restartEngine(); toast('편집 엔진을 다시 시작했어요') }}>편집 엔진이 응답하지 않아요 · 다시 시작</button>}
+        {screen === 'room' && <button className="btn sm primary" onClick={() => go('export')} disabled={syncing}><Icon name="export" size={16} />내보내기</button>}
+        <WindowControls />
+      </header>
+      <div className="shell">
+        {(screen === 'home' || screen === 'batch' || screen === 'brand') && <Sidebar />}
+        {screen === 'setup' && <Setup />}
+        {screen === 'home' && <Home />}
+        {screen === 'working' && <Working />}
+        {screen === 'room' && <EditRoom />}
+        {screen === 'export' && <Export />}
+        {screen === 'batch' && <Batch />}
+        {screen === 'brand' && <BrandKit />}
       </div>
-      {screen === 'setup' && <Setup />}
-      {screen === 'home' && <Home />}
-      {screen === 'working' && <Working />}
-      {screen === 'room' && <EditRoom />}
-      {screen === 'export' && <Export />}
-      {screen === 'batch' && <Batch />}
-      {screen === 'brand' && <BrandKit />}
-      {toastMsg && <div className="toast">{toastMsg}</div>}
+      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      <DialogHost />
     </div>
   )
 }
