@@ -105,8 +105,12 @@ def burn_subtitles(
     font_size: Optional[int] = None,
     margin_v: Optional[int] = None,
     keywords: Optional[Set[str]] = None,
+    extra_ass: Optional[tuple] = None,
 ) -> Path:
-    """영상에 자막을 구워 넣어 새 파일로 저장한다."""
+    """영상에 자막을 구워 넣어 새 파일로 저장한다.
+
+    extra_ass = (Style 줄들, Dialogue 줄들) — 인포카드·챕터 카드처럼 자막과 **같은 libass 패스**로 그릴 것 (infocards.cards_ass_parts).
+    """
     # ASS PlayRes를 실제 영상 해상도에 맞추면 글자 크기/여백이 픽셀 단위로 정확하다.
     real = probe_dimensions(video)
     if real:
@@ -129,6 +133,7 @@ def burn_subtitles(
             keywords=keywords, layout=layout, auto_emph=getattr(sub_cfg, "auto_emph", False),
         )
         fdir = fonts_dir()
+        _merge_extra(ass, extra_ass)
         vf = f"subtitles='{_escape_filter_path(ass)}'"
         if getattr(sub_cfg, "punch_zoom", False):
             # 자동 줌인을 자막보다 먼저 → 글자는 확대되지 않음
@@ -153,7 +158,31 @@ def burn_subtitles(
         outline=sub_cfg.outline,
         margin_v=margin_v if margin_v is not None else sub_cfg.margin_v,
     )
+    _merge_extra(ass, extra_ass)
     vf = f"subtitles='{_escape_filter_path(ass)}'"
+    _encode(video, vf, out_path, out_cfg)
+    return out_path
+
+
+def _merge_extra(ass_path: Path, extra_ass: Optional[tuple]) -> None:
+    if not extra_ass or not extra_ass[1]:
+        return
+    from .infocards import merge_ass
+
+    text = ass_path.read_text(encoding="utf-8")
+    ass_path.write_text(merge_ass(text, extra_ass[0], extra_ass[1]), encoding="utf-8")
+
+
+def burn_ass_document(video: Path, text: str, out_path: Path, out_cfg: OutputConfig, work_dir: Path) -> Path:
+    """자막은 안 굽지만 카드만 얹을 때 — 완성된 ASS 문서를 그대로 굽는다 (libass, drawtext 아님)."""
+    from .styles import fonts_dir
+
+    ass_path = work_dir / f"{out_path.stem}.ass"
+    ass_path.write_text(text, encoding="utf-8")
+    vf = f"subtitles='{_escape_filter_path(ass_path)}'"
+    fdir = fonts_dir()
+    if fdir.exists():
+        vf += f":fontsdir='{_escape_filter_path(fdir)}'"
     _encode(video, vf, out_path, out_cfg)
     return out_path
 

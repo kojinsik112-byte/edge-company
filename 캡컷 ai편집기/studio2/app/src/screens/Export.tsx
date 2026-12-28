@@ -57,11 +57,17 @@ export default function Export() {
         {done && (
           <div className="col">
             <div className="row">
-              <button className="btn primary" onClick={() => api.open(job.out_dir)}><Icon name="folder" size={17} />폴더 열기</button>
+              <button className="btn primary" onClick={() => api.open(r.final || r.deliver_dir || job.out_dir)}><Icon name="folder" size={17} />완성본 폴더 열기</button>
               <button className="btn" onClick={() => go('room')}>다시 손보기</button>
               <button className="btn" onClick={() => setRemake(true)}>다시 만들기</button>
               <button className="btn ghost" onClick={() => reset()}>새 영상</button>
             </div>
+            {r.final && (
+              <p className="muted small" style={{ margin: 0 }}>
+                바탕화면 › 캡컷_완성본 › <b>{r.final.split(/[\\/]/).pop()}</b>
+                {r.extras_dir ? <> · 숏츠·썸네일·업로드 정보는 옆의 <b>{r.extras_dir.split(/[\\/]/).pop()}</b> 폴더</> : null}
+              </p>
+            )}
             {r.upload ? <Upload u={r.upload} /> : r.meta ? <textarea className="input" readOnly rows={12} value={r.meta} /> : null}
             {r.audio && <SoundReport a={r.audio} />}
           </div>

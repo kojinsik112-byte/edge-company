@@ -1,11 +1,11 @@
 import { api, pickDirectory } from '../api'
 import { useEffect, useState } from 'react'
-import { go, loadBgmTracks, scanBroll, setStyle, setTime, toggleBrollCue, updateSentence, useStore } from '../store'
+import { go, loadBgmTracks, restoreCards, scanBroll, setChapterTitle, setStyle, setTime, startPrivacyScan, toggleBrollCue, toggleCard, togglePrivacyTrack, updateSentence, useStore } from '../store'
 import type { AnimKind, EmphKind } from '../types'
 import Icon from '../ui/Icon'
 
-type Tab = 'look' | 'line' | 'sound' | 'broll'
-const TABS: { k: Tab; l: string; i: string }[] = [{ k: 'look', l: '자막', i: 'text' }, { k: 'line', l: '이 문장', i: 'spark' }, { k: 'sound', l: '소리', i: 'sound' }, { k: 'broll', l: 'B롤', i: 'image' }]
+type Tab = 'look' | 'line' | 'sound' | 'broll' | 'cards' | 'privacy'
+const TABS: { k: Tab; l: string; i: string }[] = [{ k: 'look', l: '자막', i: 'text' }, { k: 'line', l: '이 문장', i: 'spark' }, { k: 'sound', l: '소리', i: 'sound' }, { k: 'broll', l: 'B롤', i: 'image' }, { k: 'cards', l: '카드', i: 'card' }, { k: 'privacy', l: '가리기', i: 'shield' }]
 const CYCLE: (EmphKind | null)[] = [null, 'color', 'big', 'red', 'marker']
 
 export default function StylePanel() {
@@ -21,6 +21,9 @@ export default function StylePanel() {
   const channels = useStore((x) => x.channels)
   const brollLib = useStore((x) => x.brollLib)
   const broll = useStore((x) => x.broll)
+  const cards = useStore((x) => x.cards)
+  const extras = useStore((x) => x.extras)
+  const privacy = useStore((x) => x.privacy)
   useEffect(() => { void loadBgmTracks() }, [])
   useEffect(() => { void scanBroll(style.broll_dir) }, [style.broll_dir])
   const pickBroll = async () => {
@@ -189,6 +192,90 @@ export default function StylePanel() {
               {style.broll_skip.length > 0 && <button className="btn sm ghost" onClick={() => setStyle({ broll_skip: [] })}>뺀 곳 모두 되돌리기</button>}
             </div>
           )}
+        </div>
+        </>}
+        {tab === 'cards' && <>
+        <div className="section sound cards">
+          <h4>숫자 카드 · 챕터 소제목</h4>
+          <div className="opt">
+            <span>숫자 카드 <span className="hint">"35만원", "24dB"처럼 숫자를 말하는 순간 화면 구석에 작은 카드 · 자막과 같은 글꼴·포인트색</span></span>
+            <div className="seg"><button className={style.cards_numbers ? 'on' : ''} onClick={() => setStyle({ cards_numbers: true })}>켜기</button><button className={!style.cards_numbers ? 'on' : ''} onClick={() => setStyle({ cards_numbers: false })}>끄기</button></div>
+          </div>
+          <div className="opt">
+            <span>챕터 소제목 <span className="hint">주제가 바뀌는 지점에 '챕터 02 · 제목' 카드 (60초 넘고 챕터 2개 이상일 때) · 제목은 아래에서 바로 고쳐요</span></span>
+            <div className="seg"><button className={style.cards_chapters ? 'on' : ''} onClick={() => setStyle({ cards_chapters: true })}>켜기</button><button className={!style.cards_chapters ? 'on' : ''} onClick={() => setStyle({ cards_chapters: false })}>끄기</button></div>
+          </div>
+          {job && (style.cards_numbers || style.cards_chapters) && (
+            <div className="opt">
+              <span>{cards.length > 0 ? `이번 영상에 ${cards.length}장` : '이번 영상에는 카드 자리가 없어요'}{extras.cards_skip.length > 0 ? ` · 뺀 카드 ${extras.cards_skip.length}` : ''}</span>
+              {cards.length > 0 && (
+                <ul className="cuelist">
+                  {cards.map((c) => (
+                    <li key={c.id}>
+                      <button className="when" onClick={() => setTime(c.at)} title="이 자리로 이동">{fmt(c.at)}</button>
+                      {c.kind === 'chapter'
+                        ? <span className="what"><em className="tag">{c.sub}</em><input className="title" value={extras.cards_titles[c.id] ?? c.title} maxLength={20} placeholder="챕터 제목" onChange={(e) => setChapterTitle(c.id, e.target.value)} /></span>
+                        : <span className="what"><b>{c.title}</b> <span className="muted">{c.sub || c.text}</span></span>}
+                      <button className="btn sm ghost" onClick={() => toggleCard(c.id)}>빼기</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {extras.cards_skip.length > 0 && <button className="btn sm ghost" onClick={() => restoreCards()}>뺀 카드 모두 되돌리기</button>}
+              <div className="muted small">숏츠에는 카드를 얹지 않아요 (세로 화면이 좁아서)</div>
+            </div>
+          )}
+        </div>
+        </>}
+        {tab === 'privacy' && <>
+        <div className="section sound privacy">
+          <h4>얼굴 · 번호판 가리기</h4>
+          <div className="opt">
+            <span>다른 사람 얼굴 <span className="hint">촬영자(가장 크고 오래 나오는 얼굴)는 그대로 두고 지나가는 사람만 · 흐림 처리만 하고 AI 로 얼굴을 바꾸지 않아요</span></span>
+            <div className="seg"><button className={style.privacy_faces ? 'on' : ''} onClick={() => setStyle({ privacy_faces: true })}>켜기</button><button className={!style.privacy_faces ? 'on' : ''} onClick={() => setStyle({ privacy_faces: false })}>끄기</button></div>
+          </div>
+          <div className="opt">
+            <span>차량 번호판 <span className="hint">현장·주차장 영상에서 번호판을 자동으로 찾아 가려요</span></span>
+            <div className="seg"><button className={style.privacy_plates ? 'on' : ''} onClick={() => setStyle({ privacy_plates: true })}>켜기</button><button className={!style.privacy_plates ? 'on' : ''} onClick={() => setStyle({ privacy_plates: false })}>끄기</button></div>
+          </div>
+          {(style.privacy_faces || style.privacy_plates) && <>
+            <div className="opt">
+              <span>방식</span>
+              <div className="row">
+                <div className="seg"><button className={style.privacy_mode === 'blur' ? 'on' : ''} onClick={() => setStyle({ privacy_mode: 'blur' })}>흐림</button><button className={style.privacy_mode === 'pixel' ? 'on' : ''} onClick={() => setStyle({ privacy_mode: 'pixel' })}>모자이크</button></div>
+                {style.privacy_faces && <div className="seg"><button className={style.privacy_keep_main ? 'on' : ''} onClick={() => setStyle({ privacy_keep_main: true })}>촬영자 제외</button><button className={!style.privacy_keep_main ? 'on' : ''} onClick={() => setStyle({ privacy_keep_main: false })}>모두 가림</button></div>}
+              </div>
+            </div>
+            {job && (
+              <div className="opt">
+                <div className="row">
+                  <button className="btn sm" disabled={privacy?.state === 'running'} onClick={() => void startPrivacyScan()}>{privacy?.scan ? '다시 찾기' : '이 영상에서 찾기'}</button>
+                  {privacy?.state === 'running' && <span className="chip accent">{privacy.pct}% 찾는 중</span>}
+                  {privacy?.state === 'error' && <span className="chip warn">{privacy.error}</span>}
+                  {privacy?.summary && privacy.state !== 'running' && <span className="chip ok">가릴 것 · 얼굴 {privacy.summary.faces}명 · 번호판 {privacy.summary.plates}개</span>}
+                </div>
+                {!privacy?.scan && privacy?.state !== 'running' && <div className="muted small">찾기를 안 눌러도 완성본을 만들 때 자동으로 찾아서 가려요. 미리 찾아 두면 누구를 가릴지 고를 수 있어요.</div>}
+                {privacy?.scan && privacy.scan.tracks.length === 0 && privacy.state !== 'running' && <div className="muted small">이 영상에서는 얼굴·번호판을 찾지 못했어요</div>}
+                {privacy?.scan?.note && <span className="chip warn">{privacy.scan.note}</span>}
+                {privacy?.scan && privacy.scan.tracks.length > 0 && (
+                  <ul className="cuelist tracks">
+                    {privacy.scan.tracks.filter((t) => (t.kind === 'face' ? style.privacy_faces : style.privacy_plates)).map((t) => {
+                      const keptMain = t.main && style.privacy_keep_main
+                      const skipped = extras.privacy_skip.includes(t.id)
+                      return (
+                        <li key={t.id} className={keptMain || skipped ? 'off' : ''}>
+                          <button className="when" onClick={() => setTime(t.start)} title="이 자리로 이동">{fmt(t.start)}</button>
+                          {t.thumb ? <img src={api.media(t.thumb)} alt="" /> : <i className="noimg" />}
+                          <span className="what"><b>{t.kind === 'face' ? (t.main ? '촬영자' : '얼굴') : '번호판'}</b> <span className="muted">{fmt(t.start)}–{fmt(t.end)}{t.main ? ' · 가장 크고 오래 나옴' : ''}</span></span>
+                          {keptMain ? <span className="chip">안 가림</span> : <button className="btn sm ghost" onClick={() => togglePrivacyTrack(t.id)}>{skipped ? '가리기' : '안 가림'}</button>}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>}
         </div>
         </>}
       </div>

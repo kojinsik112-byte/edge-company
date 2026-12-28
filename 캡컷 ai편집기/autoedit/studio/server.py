@@ -74,8 +74,10 @@ DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "EdgeStudio"
 UPLOADS = DATA_DIR / "uploads"
 PREVIEWS = DATA_DIR / "previews"
 SETTINGS_FILE = DATA_DIR / "settings.json"
+PROJECTS_DIR = DATA_DIR / "projects"   # 작업 파일(_clean/_source/_project.json/자막) — 회장 눈에 안 보이는 곳
+EXTRAS_SUFFIX = "_추가자료"              # 바탕화면: <이름>.mp4 한 개 + <이름>_추가자료/ (숏츠·썸네일·업로드 정보)
 INFLIGHT_FILE = DATA_DIR / "inflight.json"  # 돌다가 끊긴 분석(앱 종료·정전) 을 엔진이 다시 뜰 때 이어서 돌리기 위한 표식
-for _d in (UPLOADS, PREVIEWS):
+for _d in (UPLOADS, PREVIEWS, PROJECTS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # 엣지컴퍼니 로고는 studio/brand/ 에 같이 들고 다닌다. 서버를 띄우는 방식(바로가기·Claude 앱)에 따라
@@ -157,6 +159,12 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "broll_on": False,
     "broll_dir": "",          # B롤 라이브러리 폴더 (하위 폴더 이름 = 키워드)
     "broll_density": "normal",  # few / normal / many
+    "privacy_faces": False,   # 얼굴 자동 가리기 (촬영자 제외)
+    "privacy_plates": False,  # 차량 번호판 자동 가리기
+    "privacy_keep_main": True,
+    "privacy_mode": "blur",   # blur / pixel
+    "cards_numbers": True,    # 숫자 인포카드
+    "cards_chapters": True,   # 챕터 소제목 카드
     "card_opening": False,
     "card_ending": False,
     "card_theme": "blur",
@@ -260,6 +268,13 @@ def build_config(opts: Dict[str, Any]) -> Config:
     br.min_gap = {"few": 20.0, "normal": 10.0, "many": 5.0}.get(str(opts.get("broll_density", "normal")), 10.0)
     br.max_per_min = {"few": 2.0, "normal": 3.0, "many": 6.0}.get(str(opts.get("broll_density", "normal")), 3.0)
     br.skip = [str(x) for x in (opts.get("broll_skip") or []) if x]
+    # 얼굴·번호판 가리기 / 인포카드 (트랙·카드별 선택은 프로젝트에 저장 → _run_render 가 넣는다)
+    pv = cfg.privacy
+    pv.faces, pv.plates = bool(opts.get("privacy_faces")), bool(opts.get("privacy_plates"))
+    pv.keep_main = bool(opts.get("privacy_keep_main", True))
+    pv.mode = "pixel" if opts.get("privacy_mode") == "pixel" else "blur"
+    ic = cfg.infocards
+    ic.numbers, ic.chapters = bool(opts.get("cards_numbers", True)), bool(opts.get("cards_chapters", True))
     n = int(opts.get("shorts", 3))
     cfg.shorts.enabled = n > 0
     cfg.shorts.count = max(1, n)
@@ -269,6 +284,7 @@ def build_config(opts: Dict[str, Any]) -> Config:
 
     ch = _channel(str(opts.get("channel", "edge")))
     cfg.thumbnail.chip, cfg.thumbnail.accent = ch.chip, ch.accent
+    cfg.infocards.accent = ch.accent or cfg.infocards.accent
     cfg.metadata.brand_tags, cfg.metadata.channel_name = list(ch.tags), ch.name
     # 브랜드 키트가 명함·오프닝/엔딩·로고의 기본값 (2.0 화면은 이걸로 관리한다)
     # (2.0 화면에는 명함 입력칸이 따로 없다 — 브랜드 키트가 정답. 예전 설정 파일의 card_* 값은 무시)
@@ -308,7 +324,8 @@ ANALYZE_STEPS = [
     ("typo", "AI 오타 교정 · 핵심 단어"),
 ]
 RENDER_STEPS = [
-    ("burn", "자막 입히기"),
+    ("privacy", "얼굴·번호판 가리기"),
+    ("burn", "자막 · 카드 입히기"),
     ("sfx", "효과음"),
     ("shorts", "숏츠 만들기"),
     ("bgm", "배경음악 더킹"),
@@ -324,7 +341,7 @@ class Job:
         self.id = uuid.uuid4().hex[:10]
         self.src = src
         self.name = name
-        self.out_dir = OUT_ROOT / name
+        self.out_dir = PROJECTS_DIR / name
         self.stage = "ready"       # ready / analyzing / review / rendering / done / error
         self.steps: List[Dict[str, Any]] = []
         self.step_key = ""
@@ -341,6 +358,14 @@ class Job:
         self.result: Dict[str, Any] = {}
         self.duration = 0.0
         self.poster: Optional[Path] = None
+        # 2.2 — 프로젝트별 선택 (설정이 아니라 이 영상에만 해당)
+        self.cards_titles: Dict[str, str] = {}   # 챕터 id → 제목 (AI 가 지은 것 / 사람이 고친 것)
+        self.cards_skip: List[str] = []          # 뺀 카드 id
+        self.privacy_skip: List[str] = []        # '안 가림'으로 바꾼 트랙 id
+        self.privacy_scan: Dict[str, Any] = {"state": "idle", "pct": 0, "error": ""}
+
+    def extras(self) -> Dict[str, Any]:
+        return {"cards_titles": self.cards_titles, "cards_skip": self.cards_skip, "privacy_skip": self.privacy_skip}
 
     def public(self) -> Dict[str, Any]:
         return {
@@ -414,7 +439,8 @@ class JobLog(logging.Handler):
         (r"오타 교정|메타데이터", "typo", 85),
     ]
     RENDER = [
-        (r"자막 번인", "burn", 5),
+        (r"가리기 스캔|가리기 적용|가리기: 가릴 대상 없음", "privacy", 1),
+        (r"자막 번인|인포카드|카드만 굽기", "burn", 5),
         (r"효과음", "sfx", 35),
         (r"숏츠", "shorts", 40),
         (r"배경음악 더킹", "bgm", 72),
@@ -535,6 +561,14 @@ def _run_analyze(job: Job, opts: Dict[str, Any]):
             job.keywords = sorted(res.keywords)
             job.cut = res.cut
             job.duration = ff.probe_duration(res.clean_video) if res.clean_video else 0
+            # 챕터 소제목 — API 키가 있으면 분석 때 한 번만 AI 가 짓는다 (없으면 규칙 제목, 편집실에서 고칠 수 있음)
+            if job.captions and cfg.smart_edit.enabled:
+                try:
+                    from ..infocards import ai_chapter_titles
+
+                    job.cards_titles = ai_chapter_titles(captions_from_json(job.captions), job.duration, cfg.smart_edit)
+                except Exception as exc:  # noqa: BLE001
+                    logger.info("AI 챕터 제목 건너뜀: %s", exc)
             _save_project(job)
             job.finish_steps()
             job.progress = 100
@@ -559,6 +593,10 @@ def _run_render(job: Job, opts: Dict[str, Any]):
         h = _attach(job, JobLog.RENDER)
         try:
             cfg = build_config(opts)
+            cfg.privacy.store = str(job.out_dir)
+            cfg.privacy.skip = list(job.privacy_skip)
+            cfg.infocards.skip = list(job.cards_skip)
+            cfg.infocards.titles = dict(job.cards_titles)
             caps = captions_from_json(job.captions)
             res = render_final(
                 job.clean_video, caps, job.out_dir, cfg,
@@ -579,10 +617,13 @@ def _run_render(job: Job, opts: Dict[str, Any]):
                 "upload": res.meta,
                 "channel": str(opts.get("channel", "edge")),
                 "broll": res.broll,
+                "privacy": res.privacy,
+                "cards": res.cards,
             }
             meta = job.out_dir / f"{job.name}_업로드정보.txt"
             if meta.exists():
                 job.result["meta"] = meta.read_text(encoding="utf-8")[:4000]
+            _deliver(job)
             job.stage = "done"
             job.detail = ""
         except Exception as exc:  # noqa: BLE001
@@ -590,6 +631,38 @@ def _run_render(job: Job, opts: Dict[str, Any]):
             job.log.append(traceback.format_exc())
         finally:
             _detach(h)
+
+
+def _run_privacy_scan(job: Job, faces: bool, plates: bool):
+    """편집실 '스캔' 버튼 — 얼굴·번호판을 찾아 트랙 목록을 만든다 (렌더와 같은 WORK_LOCK, 한 번에 하나)."""
+    from .. import privacy
+
+    with _working(job):
+        job.privacy_scan = {"state": "running", "pct": 0, "error": ""}
+        try:
+            if not job.clean_video or not Path(job.clean_video).exists():
+                raise RuntimeError("분석이 끝난 영상이 없어요")
+
+            def prog(p: float):
+                job.privacy_scan["pct"] = int(p * 100)
+
+            privacy.scan(Path(job.clean_video), job.out_dir, faces=faces, plates=plates, progress=prog)
+            job.privacy_scan = {"state": "done", "pct": 100, "error": ""}
+        except Exception as exc:  # noqa: BLE001
+            job.privacy_scan = {"state": "error", "pct": 0, "error": f"{exc}"}
+            job.log.append(traceback.format_exc())
+
+
+def privacy_state(job: Job, opts: Dict[str, Any]) -> Dict[str, Any]:
+    """스캔 상태 + 트랙 목록 + 지금 설정으로 가릴 개수."""
+    from .. import privacy
+
+    sc = privacy.load_scan(Path(job.clean_video), job.out_dir) if job.clean_video and Path(job.clean_video).exists() else None
+    out: Dict[str, Any] = {**job.privacy_scan, "scan": sc.public() if sc else None, "summary": None}
+    if sc:
+        out["summary"] = privacy.summary(sc, skip=job.privacy_skip, keep_main=bool(opts.get("privacy_keep_main", True)),
+                                         faces=bool(opts.get("privacy_faces")), plates=bool(opts.get("privacy_plates")))
+    return out
 
 
 # ───────────────────────────── 일괄 편집 ─────────────────────────────
@@ -632,6 +705,73 @@ def run_batch_item(item: Dict[str, Any], options: Dict[str, Any], batch: Batch, 
     }
 
 
+def _free_path(p: Path) -> Path:
+    """같은 이름의 지난 완성본은 덮어쓴다. 열려 있어(잠김) 지울 수 없으면 ' (2)' 를 붙인다."""
+    if not p.exists():
+        return p
+    try:
+        p.unlink()
+        return p
+    except OSError:
+        for k in range(2, 50):
+            q = p.with_name(f"{p.stem} ({k}){p.suffix}")
+            if not q.exists():
+                return q
+    return p
+
+
+def _deliver(job: Job) -> None:
+    """작업 파일은 PROJECTS_DIR 에 두고, 회장이 보는 바탕화면 폴더에는 **완성본 1개**만 놓는다.
+    숏츠·썸네일·업로드 정보가 있으면 그 옆에 `<이름>_추가자료/` 폴더 하나. (회장: "딱 수정한 것 한 개만")"""
+    r = job.result or {}
+    OUT_ROOT.mkdir(parents=True, exist_ok=True)
+    final = r.get("final")
+    if final and Path(final).exists():
+        dst = OUT_ROOT / f"{job.name}.mp4"
+        try:
+            if job.src and dst.exists() and dst.resolve() == Path(job.src).resolve():
+                dst = OUT_ROOT / f"{job.name}_편집.mp4"   # 원본이 바로 그 자리면 덮어쓰지 않는다
+        except OSError:
+            pass
+        dst = _free_path(dst)
+        shutil.move(str(final), str(dst))
+        r["final"] = str(dst)
+    extras = OUT_ROOT / f"{job.name}{EXTRAS_SUFFIX}"
+    shorts: List[str] = []
+    thumbs: List[str] = []
+    if r.get("shorts") or r.get("thumbnails"):
+        if extras.exists():
+            shutil.rmtree(extras, ignore_errors=True)
+        extras.mkdir(parents=True, exist_ok=True)
+        for i, sp in enumerate(r.get("shorts") or [], 1):
+            if Path(sp).exists():
+                d = extras / f"{job.name}_숏츠{i}.mp4"
+                shutil.move(str(sp), str(d))
+                shorts.append(str(d))
+        for i, tp in enumerate(r.get("thumbnails") or []):
+            if Path(tp).exists():
+                d = extras / f"{job.name}_썸네일_{'ABC'[i] if i < 3 else i + 1}.png"
+                shutil.move(str(tp), str(d))
+                thumbs.append(str(d))
+        meta = job.out_dir / f"{job.name}_업로드정보.txt"
+        if meta.exists():
+            shutil.copy2(meta, extras / "업로드정보(제목·설명·태그).txt")
+        r["shorts"], r["thumbnails"] = shorts, thumbs
+        if thumbs:
+            r["thumbnail"] = thumbs[0]
+        r["extras_dir"] = str(extras)
+    r["deliver_dir"] = str(OUT_ROOT)
+    job.result = r
+
+
+def _delivered_final(name: str, d: Path) -> Optional[Path]:
+    """완성본 위치: 바탕화면 <이름>.mp4 (새 방식) → 작업 폴더 <이름>_edited.mp4 (2.1 이전)."""
+    for p in (OUT_ROOT / f"{name}.mp4", OUT_ROOT / f"{name}_편집.mp4", d / f"{name}_edited.mp4"):
+        if p.exists():
+            return p
+    return None
+
+
 def _save_project(job: Job):
     """다시 열어 고칠 수 있게 프로젝트 정보 저장."""
     data = {
@@ -641,6 +781,7 @@ def _save_project(job: Job):
         "overlays": job.overlays,
         "cut": job.cut,
         "saved": time.strftime("%Y-%m-%d %H:%M"),
+        **job.extras(),
     }
     (job.out_dir / "_project.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     if job.captions:
@@ -685,28 +826,33 @@ def _list_versions(job: Job) -> List[Dict[str, Any]]:
 
 def list_projects() -> List[Dict[str, Any]]:
     out = []
-    if not OUT_ROOT.exists():
-        return out
-    for d in OUT_ROOT.iterdir():
-        pj = d / "_project.json"
-        if not pj.exists():
+    seen = set()
+    for root in (PROJECTS_DIR, OUT_ROOT):   # OUT_ROOT 는 2.1 이전에 만든 프로젝트 호환
+        if not root.exists():
             continue
-        try:
-            info = json.loads(pj.read_text(encoding="utf-8"))
-        except Exception:  # noqa: BLE001
-            continue
-        final = d / f"{info.get('name', d.name)}_edited.mp4"
-        thumb = d / f"{info.get('name', d.name)}_썸네일.png"
-        out.append(
-            {
-                "dir": str(d),
-                "name": info.get("name", d.name),
-                "saved": info.get("saved", ""),
-                "done": final.exists(),
-                "thumb": str(thumb) if thumb.exists() else None,
-                "mtime": pj.stat().st_mtime,
-            }
-        )
+        for d in root.iterdir():
+            pj = d / "_project.json"
+            if not d.is_dir() or not pj.exists():
+                continue
+            try:
+                info = json.loads(pj.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            name = info.get("name", d.name)
+            if name in seen:
+                continue
+            seen.add(name)
+            thumb = d / f"{name}_썸네일.png"
+            out.append(
+                {
+                    "dir": str(d),
+                    "name": name,
+                    "saved": info.get("saved", ""),
+                    "done": _delivered_final(name, d) is not None,
+                    "thumb": str(thumb) if thumb.exists() else None,
+                    "mtime": pj.stat().st_mtime,
+                }
+            )
     out.sort(key=lambda x: -x["mtime"])
     return out[:12]
 
@@ -721,19 +867,30 @@ def open_project(dir_path: Path) -> Job:
     job.keywords = info.get("keywords", [])
     job.overlays = info.get("overlays", [])
     job.cut = info.get("cut")
+    job.cards_titles = dict(info.get("cards_titles") or {})
+    job.cards_skip = list(info.get("cards_skip") or [])
+    job.privacy_skip = list(info.get("privacy_skip") or [])
     cj = dir_path / f"{name}_자막.json"
     job.captions = json.loads(cj.read_text(encoding="utf-8")) if cj.exists() else []
     job.duration = ff.probe_duration(clean) if clean.exists() else 0
     job.stage = "review"
-    final = dir_path / f"{name}_edited.mp4"
-    if final.exists():
-        shorts = sorted((dir_path / "shorts").glob("*.mp4")) if (dir_path / "shorts").exists() else []
+    final = _delivered_final(name, dir_path)
+    if final is not None:
+        extras = OUT_ROOT / f"{name}{EXTRAS_SUFFIX}"
+        if extras.exists():
+            shorts = sorted(extras.glob(f"{name}_숏츠*.mp4"))
+            thumbs = sorted(extras.glob(f"{name}_썸네일_*.png"))
+        else:  # 2.1 이전 구조
+            shorts = sorted((dir_path / "shorts").glob("*.mp4")) if (dir_path / "shorts").exists() else []
+            thumbs = sorted(dir_path.glob(f"{name}_썸네일_*.png"))
         thumb = dir_path / f"{name}_썸네일.png"
         job.result = {
             "final": str(final),
             "shorts": [str(s) for s in shorts],
-            "thumbnail": str(thumb) if thumb.exists() else None,
-            "thumbnails": [str(t) for t in sorted(dir_path.glob(f"{name}_썸네일_*.png"))],
+            "thumbnail": str(thumbs[0]) if thumbs else (str(thumb) if thumb.exists() else None),
+            "thumbnails": [str(t) for t in thumbs],
+            "deliver_dir": str(OUT_ROOT),
+            **({"extras_dir": str(extras)} if extras.exists() else {}),
         }
         meta = dir_path / f"{name}_업로드정보.txt"
         if meta.exists():

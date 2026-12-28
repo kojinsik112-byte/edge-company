@@ -75,6 +75,8 @@ class PipelineResult:
     shorts_info: List[dict] = field(default_factory=list)  # 숏츠별 구간·훅·이유
     meta: dict = field(default_factory=dict)    # 제목 5안·설명·태그·챕터
     broll: List[dict] = field(default_factory=list)  # 깔린 B롤 cue 목록
+    privacy: dict = field(default_factory=dict)      # 가리기 결과 {faces, plates, found_faces, found_plates, main_kept, note}
+    cards: List[dict] = field(default_factory=list)  # 얹은 인포카드·챕터 카드
 
 
 def _remove_fillers(
@@ -255,7 +257,33 @@ def _finish(
     keywords: Optional[Set[str]] = None,
     overlays: Optional[List[dict]] = None,
 ) -> None:
-    """B롤 → 자막 굽기 → 로고 → 효과음 → 숏츠 → 브랜딩. process/reburn 공통 마무리 단계."""
+    """가리기 → B롤 → 자막·카드 굽기 → 로고 → 효과음 → 숏츠 → 브랜딩. process/reburn 공통 마무리 단계."""
+    # 얼굴·번호판 가리기 — 맨 먼저, clean 자체를 바꾼다 (숏츠도 가린 영상에서 나오도록)
+    pv = config.privacy
+    if pv.faces or pv.plates:
+        from . import privacy as _privacy
+
+        store = Path(pv.store) if pv.store else work_dir
+        sc = _privacy.ensure_scan(clean, store, faces=pv.faces, plates=pv.plates)
+        sel = dict(skip=pv.skip, keep_main=pv.keep_main, faces=pv.faces, plates=pv.plates)
+        result.privacy = _privacy.summary(sc, **sel)
+        blurred = _privacy.apply(clean, sc, work_dir / "privacy.mp4", config.output, mode=pv.mode, **sel)
+        if blurred:
+            clean = blurred
+            result.steps.append(f"가리기 얼굴 {result.privacy['faces']}·번호판 {result.privacy['plates']}")
+    # 숫자 인포카드·챕터 카드 — 자막과 같은 ASS 문서에 끼워 한 번에 굽는다 (숏츠에는 안 얹음)
+    ic = config.infocards
+    cards_ass = None
+    if captions and (ic.numbers or ic.chapters):
+        from .infocards import cards_ass_parts, plan_cards
+
+        cards = plan_cards(captions, probe_duration(clean), ic)
+        if cards:
+            dims = probe_dimensions(clean) or (config.output.width, config.output.height)
+            cards_ass = cards_ass_parts(cards, dims[0], dims[1], accent=ic.accent, sub_pos=config.subtitle.pos)
+            result.cards = [c.public() for c in cards]
+            nn, nc = sum(1 for c in cards if c.kind == "number"), sum(1 for c in cards if c.kind == "chapter")
+            logger.info("인포카드 %d개 (숫자 %d · 챕터 %d)", len(cards), nn, nc)
     # B롤 컷어웨이 (자막보다 먼저 — 자막이 B롤 위에 얹히도록). 숏츠는 B롤 없는 clean 에서 만든다.
     main = clean
     if config.broll.enabled and captions:
@@ -280,9 +308,22 @@ def _finish(
             width=config.output.width,
             height=config.output.height,
             keywords=keywords,
+            extra_ass=cards_ass,
         )
         main = burned
-        result.steps.append("자막 번인")
+        result.steps.append("자막 번인" + (f" + 카드 {len(result.cards)}개" if cards_ass else ""))
+    elif cards_ass:
+        from .infocards import cards_ass_document
+        from .subtitles import burn_ass_document
+
+        logger.info("자막 번인 없이 카드만 굽기")
+        dims = probe_dimensions(clean_for_subs) or (config.output.width, config.output.height)
+        doc = cards_ass_document([], dims[0], dims[1])  # 머리글
+        doc = doc.split("[Events]")[0] + "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        from .infocards import merge_ass
+        doc = merge_ass(doc, cards_ass[0], cards_ass[1])
+        main = burn_ass_document(clean_for_subs, doc, work_dir / "cards.mp4", config.output, work_dir)
+        result.steps.append(f"카드 {len(result.cards)}개")
 
     # 효과음 (자막마다 고른 소리 / 강조 단어 자동)
     # 로고·스티커 (+ 회사 로고 워터마크: 처음부터 끝까지)
@@ -347,7 +388,6 @@ def _finish(
         from dataclasses import replace
 
         from .cards import CardInfo, make_card_video
-        from .ffmpeg import probe_dimensions
 
         W, H = probe_dimensions(main) or (config.output.width, config.output.height)
         info = CardInfo(
@@ -444,8 +484,17 @@ def process(
         _match_orientation(config, input_video)
         logger.info("입력 영상: %s (%s)", input_video.name, fmt_duration(dur))
 
-        # ── 0) 오디오 음질 개선 ─────────────────────────────────────
+        # ── 0) HDR 폰 영상 → SDR (한 번만) ─────────────────────────
+        # 갤럭시 기본 촬영(HDR10+/HLG)을 그대로 자르면 완성본이 HDR 태그를 단 8비트 영상이 되어 뿌옇게 보인다.
         current = input_video
+        from .procut import to_sdr
+
+        sdr = to_sdr(current, work_dir / "sdr.mp4", config.output)
+        if sdr:
+            current = sdr
+            result.steps.append("HDR→SDR")
+
+        # ── 0-1) 오디오 음질 개선 ───────────────────────────────────
         if config.audio.enabled:
             current = enhance_audio(
                 current, work_dir / "audio.mp4", config.audio, config.output
@@ -768,7 +817,6 @@ def render_final(
                 result.thumbnails = make_thumbnails(clean_video, specs, output_dir, work_dir, fonts_dir(), stem)
                 if result.thumbnails:
                     # 대표 썸네일(_썸네일.png) = A안 — 프로젝트 카드·예전 경로 호환
-                    import shutil
 
                     thumb_out = output_dir / f"{stem}_썸네일.png"
                     shutil.copyfile(result.thumbnails[0], thumb_out)

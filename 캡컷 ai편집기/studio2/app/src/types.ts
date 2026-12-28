@@ -76,7 +76,7 @@ export interface Job {
   elapsed: number
   clean_video: string | null
   out_dir: string
-  result: { final?: string | null; shorts?: string[]; shorts_info?: ShortInfo[]; thumbnail?: string | null; thumbnails?: string[]; srt?: string | null; meta?: string; steps?: string[]; audio?: AudioReport; upload?: UploadInfo; channel?: string }
+  result: { final?: string | null; shorts?: string[]; shorts_info?: ShortInfo[]; thumbnail?: string | null; thumbnails?: string[]; srt?: string | null; meta?: string; steps?: string[]; audio?: AudioReport; upload?: UploadInfo; channel?: string; broll?: unknown[]; deliver_dir?: string; extras_dir?: string; privacy?: PrivacySummary; cards?: InfoCard[] }
   duration: number
   poster: string | null
   n_captions: number
@@ -140,7 +140,24 @@ export interface StyleSettings {
   broll_dir: string          // 라이브러리 폴더 (하위 폴더 이름 = 키워드)
   broll_density: 'few' | 'normal' | 'many'
   broll_skip: string[]       // 사람이 끈 cue id
+  // ── 2.2 · 얼굴·번호판 가리기 (흐림/모자이크만, AI 생성 없음) ──
+  privacy_faces: boolean
+  privacy_plates: boolean
+  privacy_keep_main: boolean // 촬영자(가장 크고 오래 나오는 얼굴)는 안 가림
+  privacy_mode: 'blur' | 'pixel'
+  // ── 2.2 · 숫자 인포카드 · 챕터 소제목 카드 ──
+  cards_numbers: boolean
+  cards_chapters: boolean
 }
+/** 이 영상에만 해당하는 선택 — 프로젝트 파일에 저장 (설정이 아님) */
+export interface JobExtras { cards_titles: Record<string, string>; cards_skip: string[]; privacy_skip: string[] }
+/** 인포카드 한 장 — 숫자(number) 또는 챕터(chapter) */
+export interface InfoCard { id: string; kind: 'number' | 'chapter'; at: number; dur: number; title: string; sub: string; text: string; unit: string }
+/** 가리기 스캔이 찾은 한 개체(사람 얼굴 / 번호판) */
+export interface PrivacyTrack { id: string; kind: 'face' | 'plate'; start: number; end: number; n: number; size: number; main: boolean; thumb: string }
+export interface PrivacyScan { key: string; duration: number; faces: boolean; plates: boolean; note: string; tracks: PrivacyTrack[]; n_faces: number; n_plates: number }
+export interface PrivacySummary { faces: number; plates: number; found_faces: number; found_plates: number; main_kept: boolean; note: string }
+export interface PrivacyState { state: 'idle' | 'running' | 'done' | 'error'; pct: number; error: string; scan: PrivacyScan | null; summary: PrivacySummary | null }
 /** B롤 라이브러리 키워드 (폴더 이름) */
 export interface BrollKeyword { key: string; count: number; videos: number; sample: string | null }
 export interface BrollLibrary { ok: boolean; dir: string; keywords: BrollKeyword[]; total: number }

@@ -115,6 +115,19 @@ assets/bgm/            로열티프리 BGM(Epidemic Sound) + sources.json — �
 - 카카오 연결: 일괄 편집 화면 → '카카오톡 연결' → REST 키 → 로그인 → code 붙여넣기. 개발 PC 는 저장소 `.env` 의 키를 1회 자동으로 가져온다.
 - 새 API: `/api/batch*`, `/api/notify/kakao*`, `/api/broll/scan|plan`, `/api/brands*`, `/api/pick-dir`.
 
+### 2.2.1 · 판매용 기능 2단계 (2026-12-28) — "얼굴·번호판 가리기", "숫자 카드", "챕터 소제목" + 저장·화질 정리
+회장 지시 2가지를 먼저 고쳤다: **① 저장 구조** — 바탕화면 `캡컷_완성본` 에는 `<이름>.mp4` **한 개**만, 숏츠·썸네일·업로드 정보는 옆 `<이름>_추가자료\` 폴더. 작업 파일(_clean/_source/자막/프로젝트)은 `%LOCALAPPDATA%\EdgeStudio\projects\<이름>\` 로 숨겼다(홈 화면 '지난 작업'은 두 곳 다 읽음). **② 화질** — 원인은 재인코딩이 아니라(NVENC 4단 연쇄 PSNR 51dB, 눈으로 구분 불가) **HDR(HLG/PQ) 폰 영상을 SDR 로 안 바꾼 채** bt2020 태그로 내보낸 것. 이제 `procut.to_sdr` 가 맨 앞에서 **한 번만** 톤매핑(zscale, GPU 디코드)하고, 최종 인코딩은 `p5 cq14 multipass fullres lookahead 32` 로 올렸다(+23% 용량, PSNR 53dB).
+
+| 기능 | 어디서 | 엔진 | 검증 |
+|---|---|---|---|
+| **얼굴·번호판 가리기** — 지나가는 사람 얼굴(촬영자=가장 크고 오래 나오는 큰 얼굴은 제외)·차량 번호판을 찾아 **흐림/모자이크**. 편집실에서 '이 영상에서 찾기' → 사람(번호판)마다 썸네일 보고 '안 가림' 선택. 안 찾아도 완성본 때 자동. AI 로 얼굴을 바꾸거나 만들지 않는다. | 편집실 → 가리기 탭 | `privacy.py` — YuNet(OpenCV, Apache-2.0) + YOLOv9-t 번호판(open-image-models, MIT, onnxruntime) · 초당 10장 검출 → IoU 추적 → 원본 해상도 rawvideo 파이프로 흐림 → NVENC. **윈도우 기본 파이프(4KB)로는 16배 느려** 64MB 파이프를 직접 만든다(`_big_pipe`). `_finish` 맨 앞에서 clean 을 바꿔 숏츠도 가려진다 | 1080p 43초: 스캔 34초·적용 12초. 4K 4:42: 스캔 100초. 번호판은 키보드·모니터 오검출이 있어 모양 필터(높이 ≤9%·가로세로 1.7~6.5) 추가 — 실제 한국 번호판 영상으로는 아직 미검증 |
+| **숫자 인포카드** — "35만원", "1400평", "24dB" 를 말하는 순간 왼쪽 위 작은 카드(숫자 네이비 + 단위 포인트색 + 앞 명사 라벨). 단위 없는 작은 수는 제외, 5초 간격 | 편집실 → 카드 탭 · 타임라인 '카드' 트랙 · 미리보기에 그대로 | `infocards.py` — 자막과 **같은 ASS 문서에 끼워 libass 한 번에** 굽는다(둥근 상자·그림자·슬라이드인 전부 ASS 드로잉, drawtext 없음). `/api/ass` 도 같은 생성기라 미리보기 = 결과물 | 성동자이 4K: 숫자 4 · 챕터 7 → 프레임 확인(`card_*.png`) |
+| **챕터 소제목 카드** — 60초 넘고 챕터 2개 이상이면 주제가 바뀌는 지점에 '챕터 02 · 제목'. 제목은 API 키가 있으면 분석 때 Claude 가 1회(≤12자), 없으면 명사 규칙. 편집실에서 제목을 바로 고치고 카드를 뺄 수 있다(프로젝트에 저장, 다음 영상에 안 샘) | 같은 탭 | `metadata.build_chapters` 경계 + `infocards.plan_chapters` · 선택은 `_project.json` 의 `cards_titles/cards_skip/privacy_skip` | 제목 고침·카드 빼기 → `/api/cards-plan` 반영 확인 |
+
+- 새 API: `/api/jobs/{id}/privacy-scan`(POST) · `/api/jobs/{id}/privacy`(GET) · `/api/jobs/{id}/extras`(POST) · `/api/cards-plan`(POST) · `/api/ass` 에 `cards`·`accent`.
+- 새 설정: `privacy_faces/plates/keep_main/mode`, `cards_numbers/chapters` (기본: 가리기 끔 · 카드 켬). 의존성 `onnxruntime` 추가(`requirements-engine.txt`).
+- 한계(솔직): 가리기는 검출이 놓친 프레임엔 못 씌운다(앞뒤 0.15초 합집합·끊김 0.7초 보간으로 완화). 숏츠엔 카드를 얹지 않는다. HDR 변환은 HDR 원본에만 돌며 5분 4K 기준 약 6분 추가.
+
 ### 개발 환경 띄우기
 
 ```powershell

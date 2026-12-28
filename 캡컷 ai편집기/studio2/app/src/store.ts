@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { api, checkUpdate, engineState } from './api'
 import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
-import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InitData, Job, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo } from './types'
+import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo } from './types'
 
 export type Screen = 'setup' | 'home' | 'working' | 'room' | 'export' | 'batch' | 'brand'
 
@@ -32,19 +32,25 @@ export interface State {
   broll: BrollCue[]               // 지금 자막·설정으로 깔릴 B롤 자리 (서버 계산)
   batch: BatchState | null        // 일괄 편집 큐 상태 (엔진이 가짐)
   queue: QueuedFile[]             // 시작 전: 놓은 영상 목록
+  cards: InfoCard[]               // 지금 자막·설정으로 얹힐 숫자·챕터 카드 (서버 계산, 완성본과 같은 규칙)
+  extras: JobExtras               // 이 영상에만 해당하는 선택 (챕터 제목·뺀 카드·안 가릴 사람) — 프로젝트에 저장
+  privacy: PrivacyState | null    // 얼굴·번호판 스캔 상태·트랙 목록
 }
+const EMPTY_EXTRAS: JobExtras = { cards_titles: {}, cards_skip: [], privacy_skip: [] }
 
 const DEFAULT_STYLE: StyleSettings = {
   style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, anim: 'auto', punch_zoom: true,
   shorts: 3, shorts_subs: true, channel: 'edge',
   auto_sfx: true, sfx_level: 0, bgm_choice: '', bgm_level: 0,
   broll_on: false, broll_dir: '', broll_density: 'normal', broll_skip: [],
+  privacy_faces: false, privacy_plates: false, privacy_keep_main: true, privacy_mode: 'blur',
+  cards_numbers: true, cards_chapters: true,
 }
 
 let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
-  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [],
+  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [], cards: [], extras: EMPTY_EXTRAS, privacy: null,
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -106,7 +112,7 @@ export async function boot() {
     set({
       init, setup, offline: false, offlineSince: 0,
       screen: setup && !setup.onboarded ? 'setup' : state.screen === 'setup' ? 'home' : state.screen,
-      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level', 'broll_on', 'broll_dir', 'broll_density', 'broll_skip']) },
+      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level', 'broll_on', 'broll_dir', 'broll_density', 'broll_skip', 'privacy_faces', 'privacy_plates', 'privacy_keep_main', 'privacy_mode', 'cards_numbers', 'cards_chapters']) },
       analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
     // 일괄 편집이 돌고 있으면 그 화면으로. 아니면 돌고 있는 개별 작업(앱 재시작 전 작업 등)에 붙는다
@@ -209,7 +215,9 @@ export async function openProject(dir: string) {
 }
 
 async function enterRoom(j: Job) {
-  const { captions } = await api.captions(j.id)
+  const { captions, cards_titles, cards_skip, privacy_skip } = await api.captions(j.id)
+  set({ extras: { cards_titles: cards_titles || {}, cards_skip: cards_skip || [], privacy_skip: privacy_skip || [] }, cards: [], privacy: null })
+  void refreshPrivacy()
   const keep = currentKeep(j)
   // 엔진이 분석 때 잘라낸 문장(반복·추임새·잡담)도 회색으로 보여 준다 — 체크 한 번이면 글자 그대로 돌아온다
   const live = sentencesFromCaptions(captions, keep)
@@ -305,6 +313,75 @@ export function refreshBroll() {
     } catch { /* 다음 변경 때 */ }
   }, 200)
 }
+let cardsTimer = 0
+/** 숫자·챕터 카드 자리 다시 계산 — 문장·컷·카드 설정·제목이 바뀔 때 (완성본과 같은 규칙) */
+export function refreshCards() {
+  window.clearTimeout(cardsTimer)
+  cardsTimer = window.setTimeout(async () => {
+    const j = state.job
+    const st = state.style
+    if (!j || (!st.cards_numbers && !st.cards_chapters)) { set({ cards: [] }); return }
+    const keep = currentKeep(j)
+    const caps = captionsFromSentences(state.sentences, keep)
+    const total = keep.reduce((a, [x, y]) => a + (y - x), 0)
+    try {
+      const r = await api.cardsPlan(caps, total, { cards_numbers: st.cards_numbers, cards_chapters: st.cards_chapters, channel: st.channel }, state.extras.cards_titles, state.extras.cards_skip)
+      set({ cards: r.cards })
+    } catch { /* 다음 변경 때 */ }
+  }, 200)
+}
+let extrasTimer = 0
+function setExtras(patch: Partial<JobExtras>) {
+  set((s) => ({ extras: { ...s.extras, ...patch } }))
+  const j = state.job
+  if (!j) return
+  window.clearTimeout(extrasTimer)
+  extrasTimer = window.setTimeout(() => { void api.extras(j.id, state.extras).catch(() => {}) }, 400)
+}
+/** 카드 한 장 빼기/되돌리기 — id 만 기록 (되돌릴 수 있음) */
+export function toggleCard(id: string) {
+  const skip = state.extras.cards_skip.includes(id) ? state.extras.cards_skip.filter((x) => x !== id) : [...state.extras.cards_skip, id]
+  setExtras({ cards_skip: skip })
+  refreshCards()
+}
+export function restoreCards() { setExtras({ cards_skip: [] }); refreshCards() }
+/** 챕터 제목 고치기 (빈 값이면 자동 제목으로) */
+export function setChapterTitle(id: string, title: string) {
+  const titles = { ...state.extras.cards_titles }
+  if (title.trim()) titles[id] = title.slice(0, 20); else delete titles[id]
+  setExtras({ cards_titles: titles })
+  refreshCards()
+}
+let privacyTimer = 0
+/** 가리기 스캔 상태·트랙 목록 — 스캔 중이면 1초마다 */
+export async function refreshPrivacy() {
+  window.clearTimeout(privacyTimer)
+  const j = state.job
+  if (!j) { set({ privacy: null }); return }
+  const st = state.style
+  try {
+    const p = await api.privacyGet(j.id, st.privacy_faces, st.privacy_plates, st.privacy_keep_main)
+    if (state.job?.id !== j.id) return
+    set({ privacy: p })
+    if (p.state === 'running') privacyTimer = window.setTimeout(() => void refreshPrivacy(), 1000)
+  } catch { /* 엔진이 잠깐 없음 */ }
+}
+/** 얼굴·번호판 찾기 시작 — 둘 다 찾아 두면 켜고 끌 때 다시 안 찾아도 된다 */
+export async function startPrivacyScan() {
+  const j = state.job
+  if (!j) return
+  try {
+    const p = await api.privacyScan(j.id, true, true)
+    set({ privacy: p })
+    privacyTimer = window.setTimeout(() => void refreshPrivacy(), 1000)
+  } catch (e) { toast((e as Error).message) }
+}
+/** 이 사람(번호판)은 가림/안 가림 */
+export function togglePrivacyTrack(id: string) {
+  const skip = state.extras.privacy_skip.includes(id) ? state.extras.privacy_skip.filter((x) => x !== id) : [...state.extras.privacy_skip, id]
+  setExtras({ privacy_skip: skip })
+  void refreshPrivacy()
+}
 /** B롤 폴더 읽기 (키워드 = 하위 폴더 이름) */
 export async function scanBroll(dir: string) {
   if (!dir) { set({ brollLib: null }); return }
@@ -327,6 +404,8 @@ export function setStyle(patch: Partial<StyleSettings>) {
   set((s) => ({ style: { ...s.style, ...patch } }))
   void api.settings({ ...state.style }).catch(() => {})
   if ('broll_on' in patch || 'broll_dir' in patch || 'broll_density' in patch || 'broll_skip' in patch) refreshBroll()
+  if ('cards_numbers' in patch || 'cards_chapters' in patch || 'channel' in patch) refreshCards()
+  if ('privacy_faces' in patch || 'privacy_plates' in patch || 'privacy_keep_main' in patch) void refreshPrivacy()
 }
 export function setAnalyze(patch: Partial<AnalyzeOptions>) {
   set((s) => ({ analyze: { ...s.analyze, ...patch } }))
@@ -393,7 +472,7 @@ export async function clearBatch() { try { set({ batch: await api.batchClear() }
 
 export function reset() {
   unfollow?.(); unfollow = null
-  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false })
+  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false, cards: [], extras: EMPTY_EXTRAS, privacy: null })
   void api.projects().then((projects) => set((s) => (s.init ? { init: { ...s.init, projects } } : {}))).catch(() => {})
 }
 

@@ -171,8 +171,10 @@ class Batch:
         self.state, self.finished, self.current_job = "done", time.time(), None
         self.report = self.make_report()
         try:
-            self.out_root.mkdir(parents=True, exist_ok=True)
-            (self.out_root / f"_일괄편집_보고_{self.id}.txt").write_text(self.report, encoding="utf-8")
+            # 보고문 파일은 앱 데이터 폴더(reports/)에 — 바탕화면 완성본 폴더에는 영상만 둔다
+            rep = self.store.parent / "reports"
+            rep.mkdir(parents=True, exist_ok=True)
+            (rep / f"일괄편집_보고_{self.id}.txt").write_text(self.report, encoding="utf-8")
         except Exception:  # noqa: BLE001
             pass
         if self.notify:

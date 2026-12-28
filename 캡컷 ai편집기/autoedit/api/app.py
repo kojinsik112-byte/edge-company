@@ -101,6 +101,9 @@ _NARRATE = [
     (r"전문가 컷: (\d+)구간, 컷 (\d+)곳", lambda m: f"컷 {m.group(2)}곳을 크로스페이드로 부드럽게 이었어요"),
     (r"숏츠 (\d+)/(\d+) 생성", lambda m: f"숏츠 {m.group(1)}/{m.group(2)}를 만들고 있어요"),
     (r"썸네일 생성", lambda m: "썸네일을 고르고 있어요"),
+    (r"가리기 스캔:", lambda m: "얼굴과 번호판을 찾고 있어요"),
+    (r"가리기 적용: 얼굴 (\d+)명 · 번호판 (\d+)개", lambda m: f"얼굴 {m.group(1)}명·번호판 {m.group(2)}개를 가리고 있어요"),
+    (r"인포카드 (\d+)개", lambda m: f"숫자·챕터 카드 {m.group(1)}개를 얹어요"),
     (r"인트로/아웃트로/BGM", lambda m: "배경음악과 인트로를 붙이고 있어요"),
 ]
 
@@ -454,7 +457,56 @@ async def job_events(jid: str, request: Request):
 @app.get("/api/jobs/{jid}/captions")
 def captions_get(jid: str):
     job = _job(jid)
-    return {"captions": job.captions, "keywords": job.keywords, "overlays": job.overlays, "cut": job.cut}
+    return {"captions": job.captions, "keywords": job.keywords, "overlays": job.overlays, "cut": job.cut, **job.extras()}
+
+
+@app.post("/api/jobs/{jid}/extras")
+def extras_put(jid: str, body: Dict[str, Any] = Body(...)):
+    """이 영상에만 해당하는 선택 — 챕터 제목·뺀 카드·안 가릴 사람. 프로젝트 파일에 저장."""
+    job = _job(jid)
+    if isinstance(body.get("cards_titles"), dict):
+        job.cards_titles = {str(k): str(v)[:20] for k, v in body["cards_titles"].items() if str(v).strip()}
+    if isinstance(body.get("cards_skip"), list):
+        job.cards_skip = [str(x) for x in body["cards_skip"]]
+    if isinstance(body.get("privacy_skip"), list):
+        job.privacy_skip = [str(x) for x in body["privacy_skip"]]
+    if job.out_dir.exists():
+        st._save_project(job)
+    return {"ok": True, **job.extras()}
+
+
+@app.post("/api/jobs/{jid}/privacy-scan")
+def privacy_scan(jid: str, body: Dict[str, Any] = Body(default={})):
+    """얼굴·번호판 찾기 (스레드). 진행률은 GET /api/jobs/{id}/privacy 로."""
+    job = _job(jid)
+    if st.WORK_LOCK.locked():
+        return _busy()
+    faces, plates = bool(body.get("faces", True)), bool(body.get("plates", True))
+    job.privacy_scan = {"state": "running", "pct": 0, "error": ""}
+    threading.Thread(target=st._run_privacy_scan, args=(job, faces, plates), daemon=True).start()
+    return st.privacy_state(job, {**st.load_settings(), **(body.get("options") or {})})
+
+
+@app.get("/api/jobs/{jid}/privacy")
+def privacy_get(jid: str, faces: int = 0, plates: int = 0, keep_main: int = 1):
+    job = _job(jid)
+    return st.privacy_state(job, {"privacy_faces": bool(faces), "privacy_plates": bool(plates), "privacy_keep_main": bool(keep_main)})
+
+
+@app.post("/api/cards-plan")
+def cards_plan(body: Dict[str, Any] = Body(...)):
+    """지금 자막·설정으로 어떤 카드가 어디에 얹히는지 — 완성본과 같은 규칙(infocards.plan_cards)."""
+    from ..infocards import plan_cards
+    from ..transcribe import captions_from_json
+
+    cfg = st.build_config({**st.load_settings(), **(body.get("options") or {})}).infocards
+    cfg.skip = [str(x) for x in (body.get("skip") or [])]
+    cfg.titles = {str(k): str(v) for k, v in (body.get("titles") or {}).items()}
+    if not (cfg.numbers or cfg.chapters):
+        return {"cards": []}
+    caps = captions_from_json(body.get("captions") or [])
+    cards = plan_cards(caps, float(body.get("total") or 0), cfg)
+    return {"cards": [c.public() for c in cards]}
 
 
 @app.post("/api/jobs/{jid}/captions")
@@ -940,6 +992,15 @@ def ass_text(body: Dict[str, Any] = Body(...)):
     lay = Layout.from_dict(body)
     style = body.get("style") or "pop"
     text = build_ass(caps, style, w, h, keywords=set(body.get("keywords") or []), layout=lay, auto_emph=False)
+    # 인포카드·챕터 카드도 같은 문서에 — 완성본(subtitles.burn_subtitles + extra_ass)과 같은 생성기
+    if body.get("cards"):
+        from ..infocards import Card, cards_ass_parts, merge_ass
+
+        cards = [Card(id=str(c.get("id", "")), kind=str(c.get("kind", "number")), at=float(c.get("at", 0)), dur=float(c.get("dur", 2.8)),
+                      title=str(c.get("title", "")), sub=str(c.get("sub", "")), text=str(c.get("text", "")), unit=str(c.get("unit", "")))
+                 for c in body["cards"] if isinstance(c, dict)]
+        styles, events = cards_ass_parts(cards, w, h, accent=str(body.get("accent") or "#F28C28"), sub_pos=str(body.get("pos") or "bottom"))
+        text = merge_ass(text, styles, events)
     return Response(content=text, media_type="text/x-ssa; charset=utf-8")
 
 

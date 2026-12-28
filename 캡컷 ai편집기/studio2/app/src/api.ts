@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InitData, Job, KakaoStatus, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo } from './types'
+import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -32,7 +32,8 @@ export const api = {
     req<Job>(`/api/jobs/${id}/analyze`, { method: 'POST', body: JSON.stringify({ options }) }),
   render: (id: string, options: Record<string, unknown>, captions: Caption[]) =>
     req<Job>(`/api/jobs/${id}/render`, { method: 'POST', body: JSON.stringify({ options, captions }) }),
-  captions: (id: string) => req<{ captions: Caption[]; keywords: string[]; cut: Job['cut'] }>(`/api/jobs/${id}/captions`),
+  captions: (id: string) => req<{ captions: Caption[]; keywords: string[]; cut: Job['cut'] } & JobExtras>(`/api/jobs/${id}/captions`),
+  extras: (id: string, e: Partial<JobExtras>) => req<{ ok: boolean } & JobExtras>(`/api/jobs/${id}/extras`, { method: 'POST', body: JSON.stringify(e) }),
   saveCaptions: (id: string, captions: Caption[]) =>
     req<{ ok: boolean; saved: string }>(`/api/jobs/${id}/captions`, { method: 'POST', body: JSON.stringify({ captions }) }),
   sentences: (id: string, off: Seg[], on: Seg[] = []) =>
@@ -93,6 +94,13 @@ export const api = {
   brollScan: (dir: string) => req<BrollLibrary>(`/api/broll/scan?dir=${encodeURIComponent(dir)}`),
   brollPlan: (captions: Caption[], total: number, options: Record<string, unknown>) =>
     req<{ cues: BrollCue[] }>('/api/broll/plan', { method: 'POST', body: JSON.stringify({ captions, total, options }) }),
+  /** 인포카드·챕터 카드 자리 — 완성본과 같은 규칙(infocards.plan_cards) */
+  cardsPlan: (captions: Caption[], total: number, options: Record<string, unknown>, titles: Record<string, string>, skip: string[]) =>
+    req<{ cards: InfoCard[] }>('/api/cards-plan', { method: 'POST', body: JSON.stringify({ captions, total, options, titles, skip }) }),
+  privacyScan: (id: string, faces: boolean, plates: boolean) =>
+    req<PrivacyState>(`/api/jobs/${id}/privacy-scan`, { method: 'POST', body: JSON.stringify({ faces, plates }) }),
+  privacyGet: (id: string, faces: boolean, plates: boolean, keepMain: boolean) =>
+    req<PrivacyState>(`/api/jobs/${id}/privacy?faces=${faces ? 1 : 0}&plates=${plates ? 1 : 0}&keep_main=${keepMain ? 1 : 0}`),
   setup: (model?: string) => req<SetupState>(`/api/setup${model ? `?model=${encodeURIComponent(model)}` : ''}`),
   setupModel: (model: string) => req<SetupState['model']>('/api/setup/model', { method: 'POST', body: JSON.stringify({ model }) }),
   setupDone: () => req<{ ok: boolean }>('/api/setup/done', { method: 'POST', body: '{}' }),

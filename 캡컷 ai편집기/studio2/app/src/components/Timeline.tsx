@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { currentKeep, refreshBroll, refreshSound, select, setTime, useStore } from '../store'
+import { currentKeep, refreshBroll, refreshCards, refreshSound, select, setTime, useStore } from '../store'
 import { editDuration, toEdit } from '../timemap'
 import Icon from '../ui/Icon'
 
-/** 4트랙 타임라인: 영상 · 자막 · 효과음 · 배경음악. 효과음 자리와 더킹 곡선은 서버(sound.py)가 완성본과 같은 규칙으로 계산한다. */
+/** 5트랙 타임라인: 영상 · 자막 · 카드 · 효과음 · 배경음악. 효과음 자리와 더킹 곡선은 서버(sound.py)가 완성본과 같은 규칙으로 계산한다. */
 export default function Timeline() {
   const job = useStore((s) => s.job)
   const sents = useStore((s) => s.sentences)
@@ -14,6 +14,7 @@ export default function Timeline() {
   const style = useStore((s) => s.style)
   const tracks = useStore((s) => s.bgmTracks)
   const init = useStore((s) => s.init)
+  const cards = useStore((s) => s.cards)
   const [pps, setPps] = useState(24) // 1초당 픽셀
   const keep = useMemo(() => currentKeep(job), [job])
   const total = editDuration(keep)
@@ -22,7 +23,7 @@ export default function Timeline() {
 
   // 문장·켬/끔·효과음 선택·자동 효과음 설정이 바뀌면 사운드 계획을 다시 받는다
   const sentKey = sents.map((s) => `${s.id}:${s.off ? 0 : 1}:${s.sfx || ''}:${s.zoom ?? ''}`).join('|')
-  useEffect(() => { refreshSound(); refreshBroll() }, [sentKey, keep, style.auto_sfx])
+  useEffect(() => { refreshSound(); refreshBroll(); refreshCards() }, [sentKey, keep, style.auto_sfx])
 
   const subs = sents.map((s) => {
     const a = toEdit(s.srcStart + 0.01, keep); const b = toEdit(s.srcEnd - 0.01, keep)
@@ -71,6 +72,16 @@ export default function Timeline() {
               <div key={s.id} className={`blk sub ${s.off ? 'off' : ''} ${s.id === cur ? 'cur' : ''}`} style={{ left: X(a), width: Math.max(4, (b - a) * pps) }}
                 onClick={(e) => { e.stopPropagation(); select(s.id); setTime(a + 0.15) }} title={s.text}>{s.text.replace('\n', ' ')}</div>
             ))}
+          </div>
+          <div className="track"><div className="lbl">카드{cards.length ? <em>{cards.length}</em> : null}</div>
+            {cards.map((c) => (
+              <div key={c.id} className={`blk card ${c.kind}`} style={{ left: X(c.at), width: Math.max(8, c.dur * pps) }}
+                title={`${c.kind === 'chapter' ? `${c.sub} · ${c.title}` : `${c.title}${c.sub ? ` (${c.sub})` : ''}`} · ${c.at.toFixed(1)}초`}
+                onClick={(e) => { e.stopPropagation(); setTime(c.at + 0.1) }}>
+                {c.kind === 'chapter' ? `${c.sub} ${c.title}` : c.title}
+              </div>
+            ))}
+            {!cards.length && <div className="blk none" style={{ left: X(0) }}>{style.cards_numbers || style.cards_chapters ? '카드 자리 없음 (숫자를 말하거나 60초 넘는 영상이면 자동)' : '카드 꺼짐'}</div>}
           </div>
           <div className="track"><div className="lbl">효과음{sound ? <em>{sound.count}</em> : null}</div>
             {(sound?.cues || []).map((c, i) => (

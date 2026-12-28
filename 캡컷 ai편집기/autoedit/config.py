@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 # 음성인식이 자주 틀리는 회사·제품 용어 (Whisper 힌트 + AI 교정 사전)
 DEFAULT_VOCAB = [
@@ -168,6 +168,31 @@ class BrollConfig:
 
 
 @dataclass
+class PrivacyConfig:
+    """얼굴·번호판 자동 가리기 (privacy.py). 흐림/모자이크만 — AI 로 얼굴을 바꾸거나 만들지 않는다."""
+
+    faces: bool = False
+    plates: bool = False
+    keep_main: bool = True       # 촬영자(가장 크고 오래 나오는 얼굴)는 가리지 않음
+    mode: str = "blur"           # blur(흐림) / pixel(모자이크)
+    skip: List[str] = field(default_factory=list)   # 사람이 '안 가림'으로 바꾼 트랙 id
+    store: str = ""              # 스캔 결과(_privacy.json)·썸네일 폴더 = 프로젝트 폴더
+
+
+@dataclass
+class InfoCardsConfig:
+    """숫자 인포카드 · 챕터 소제목 카드 (infocards.py). 자막과 같은 libass 로 한 번에 굽는다."""
+
+    numbers: bool = True         # 말 속 숫자("24dB", "35만원") 나오는 순간 작은 카드
+    chapters: bool = True        # 주제가 바뀌는 지점에 '챕터 02 · 제목' 카드 (60초 이상·챕터 2개 이상일 때)
+    min_gap: float = 5.0         # 숫자 카드 사이 최소 간격(초)
+    chapter_gap: float = 40.0    # 챕터 최소 간격(초)
+    skip: List[str] = field(default_factory=list)   # 사람이 뺀 카드 id
+    titles: Dict[str, str] = field(default_factory=dict)  # 챕터 id → 제목 (AI 가 지은 것 / 사람이 고친 것)
+    accent: str = "#F28C28"      # 포인트색 (채널 브랜드 키트)
+
+
+@dataclass
 class WatermarkConfig:
     """회사 로고 워터마크 — 영상 내내 한쪽 구석에."""
 
@@ -241,6 +266,8 @@ class Config:
     cards: CardsConfig = field(default_factory=CardsConfig)
     watermark: WatermarkConfig = field(default_factory=WatermarkConfig)
     broll: BrollConfig = field(default_factory=BrollConfig)
+    privacy: PrivacyConfig = field(default_factory=PrivacyConfig)
+    infocards: InfoCardsConfig = field(default_factory=InfoCardsConfig)
     subtitle: SubtitleConfig = field(default_factory=SubtitleConfig)
     shorts: ShortsConfig = field(default_factory=ShortsConfig)
     branding: BrandingConfig = field(default_factory=BrandingConfig)
@@ -266,6 +293,9 @@ class Config:
             ("video", VideoFixConfig),
             ("cards", CardsConfig),
             ("watermark", WatermarkConfig),
+            ("broll", BrollConfig),
+            ("privacy", PrivacyConfig),
+            ("infocards", InfoCardsConfig),
             ("subtitle", SubtitleConfig),
             ("shorts", ShortsConfig),
             ("branding", BrandingConfig),

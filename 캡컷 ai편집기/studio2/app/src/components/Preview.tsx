@@ -84,10 +84,13 @@ export default function Preview() {
   }, [init])
 
   // 자막 문서: 문장·강조·스타일·크기·움직임이 바뀌면 엔진에서 ASS 를 새로 받아 바로 반영 (살짝 모아서)
+  const cards = useStore((s) => s.cards)
+  const channels = useStore((s) => s.channels)
+  const accent = channels.find((c) => c.key === style.channel)?.accent || '#F28C28'
   const assKey = useMemo(() => JSON.stringify({
     caps: captionsFromSentences(sents, keep), style: style.style, pos: style.pos, align: style.align,
-    scale: style.scale, offset: style.offset, anim: style.anim, w: dims.w, h: dims.h,
-  }), [sents, keep, style, dims])
+    scale: style.scale, offset: style.offset, anim: style.anim, w: dims.w, h: dims.h, cards, accent,
+  }), [sents, keep, style, dims, cards, accent])
   useEffect(() => {
     if (!subsReady || !dims.w) return
     const inst = subs.current
@@ -97,7 +100,7 @@ export default function Preview() {
         const body = JSON.parse(assKey)
         const text = await api.ass({
           captions: body.caps, style: body.style, pos: body.pos, align: body.align, scale: body.scale,
-          offset: body.offset, anim: body.anim, width: body.w, height: body.h,
+          offset: body.offset, anim: body.anim, width: body.w, height: body.h, cards: body.cards, accent: body.accent,
         })
         if (subs.current !== inst) return
         await inst.renderer.setTrack(text)

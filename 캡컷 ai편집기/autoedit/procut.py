@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -80,6 +81,30 @@ def normalize_source(
         args += ["-af", ",".join(af), "-c:a", "aac", "-b:a", out_cfg.audio_bitrate]
     args += ["-movflags", "+faststart", str(out_path)]
     run(args, show_progress=True)
+    return out_path
+
+
+def to_sdr(video: Path, out_path: Path, out_cfg: OutputConfig) -> Optional[Path]:
+    """HDR(HLG/PQ) 폰 영상을 SDR(BT.709)로 **한 번만** 바꾼다. 소리는 그대로, 화질은 중간 파일 등급(거의 무손실).
+
+    안 바꾸면 완성본이 HDR 색 태그를 단 채 8비트 H.264 로 나가 일반 플레이어·유튜브·카톡에서 뿌옇고 탁하게 보인다
+    (갤럭시 기본 촬영 = HDR10+). SDR 영상이면 None 을 돌려주고 아무 것도 하지 않는다."""
+    tr = hdr_transfer(video)
+    if not tr:
+        return None
+    from . import ffmpeg as ff
+
+    logger.info("HDR(%s) 영상 → SDR 색 변환 (한 번만, 거의 무손실)", "HLG" if tr == "arib-std-b67" else "PQ")
+    ff.PROGRESS_LABEL = "HDR 색 변환"
+    try:
+        run([
+            "ffmpeg", "-y", "-filter_threads", str(max(2, (os.cpu_count() or 4) - 2)), "-i", str(video),
+            "-vf", tonemap_filter(tr) + ",setsar=1",
+            *encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
+            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(out_path),
+        ], show_progress=True)
+    finally:
+        ff.PROGRESS_LABEL = "인코딩"
     return out_path
 
 
