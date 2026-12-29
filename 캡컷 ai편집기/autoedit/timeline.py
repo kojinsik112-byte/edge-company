@@ -78,7 +78,7 @@ def remap_captions(caps: List[Caption], old_keep: List[Seg], new_keep: List[Seg]
                 if ws is None or we is None:
                     ws = we = s
                 words.append(Word(ws, max(ws, we), w.text, w.prob))
-        out.append(Caption(s, e, c.text, words, c.emph, c.pos, c.align, c.sfx, c.zoom))
+        out.append(Caption(s, e, c.text, words, c.emph, c.pos, c.align, c.sfx, c.zoom, c.size, c.dy))
     return out
 
 

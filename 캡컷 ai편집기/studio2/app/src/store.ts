@@ -1,8 +1,11 @@
 /** 앱 전역 상태 — 작은 외부 스토어 (useSyncExternalStore). */
 import { useSyncExternalStore } from 'react'
 import { api, checkUpdate, engineState } from './api'
-import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
-import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo, BleepPlan, TransState } from './types'
+import { captionsFromSentences, editDuration, normalizeKeep, sentencesFromCaptions, subtract, toEdit, toSource } from './timemap'
+import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo, BleepPlan, TransState, CanvasSet, FxItem, Look, LookClip } from './types'
+
+/** 편집실 오른쪽 패널 탭 */
+export type Tab = 'look' | 'line' | 'add' | 'face' | 'frame' | 'sound' | 'broll' | 'cards' | 'privacy'
 
 export type Screen = 'setup' | 'home' | 'working' | 'room' | 'export' | 'batch' | 'brand'
 
@@ -37,8 +40,15 @@ export interface State {
   privacy: PrivacyState | null    // 얼굴·번호판 스캔 상태·트랙 목록
   bleep: BleepPlan | null         // 비속어 삐 자리 (서버 계산, 완성본과 같은 규칙)
   trans: TransState | null        // 번역 상태 + 줄
+  tab: Tab
+  sel: string | null              // 고른 '넣은 것' id (줌·사진·글자·효과음)
+  faces: number | null            // 보정 미리보기에서 찾은 얼굴 수
+  lookClip: (LookClip & { key: string }) | null   // '움직임으로 보기' 영상 상태
+  canUndo: boolean; canRedo: boolean
+  srcDims: { w: number; h: number }  // 원본 영상 크기 (미리보기가 읽은 값)
+  savedAt: string                 // 마지막 자동 저장 시각
 }
-const EMPTY_EXTRAS: JobExtras = { cards_titles: {}, cards_skip: [], privacy_skip: [], bleep_skip: [], bleep_words: [], trans_edits: {} }
+const EMPTY_EXTRAS: JobExtras = { cards_titles: {}, cards_skip: [], privacy_skip: [], bleep_skip: [], bleep_words: [], trans_edits: {}, items: [], look: {}, canvas: {} }
 
 const DEFAULT_STYLE: StyleSettings = {
   style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, anim: 'auto', punch_zoom: true,
@@ -54,6 +64,7 @@ let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
   style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [], cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null,
+  tab: 'look', sel: null, faces: null, lookClip: null, canUndo: false, canRedo: false, savedAt: '', srcDims: { w: 0, h: 0 },
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -218,8 +229,9 @@ export async function openProject(dir: string) {
 }
 
 async function enterRoom(j: Job) {
-  const { captions, cards_titles, cards_skip, privacy_skip, bleep_skip, bleep_words, trans_edits } = await api.captions(j.id)
-  set({ extras: { cards_titles: cards_titles || {}, cards_skip: cards_skip || [], privacy_skip: privacy_skip || [], bleep_skip: bleep_skip || [], bleep_words: bleep_words || [], trans_edits: trans_edits || {} }, cards: [], privacy: null, bleep: null, trans: null })
+  const { captions, cards_titles, cards_skip, privacy_skip, bleep_skip, bleep_words, trans_edits, items, look, canvas } = await api.captions(j.id)
+  clearHistory()
+  set({ extras: { cards_titles: cards_titles || {}, cards_skip: cards_skip || [], privacy_skip: privacy_skip || [], bleep_skip: bleep_skip || [], bleep_words: bleep_words || [], trans_edits: trans_edits || {}, items: items || [], look: look || {}, canvas: canvas || {} }, sel: null, lookClip: null, faces: null, savedAt: '', cards: [], privacy: null, bleep: null, trans: null })
   void refreshPrivacy()
   refreshBleep()
   refreshTrans()
@@ -249,7 +261,161 @@ export function setTime(t: number) { set({ time: t }) }
 export function setPlaying(p: boolean) { set({ playing: p }) }
 export function go(screen: Screen) { set({ screen }) }
 
-export function updateSentence(id: string, patch: Partial<Sentence>) {
+// ── 실행취소 / 다시실행 ── 문장·꾸미기·자막 모양을 한 덩어리로 되돌린다 (컷은 체크 상자로 되돌리므로 제외)
+type Snap = Pick<State, 'sentences' | 'extras' | 'style'>
+let past: Snap[] = []
+let future: Snap[] = []
+let lastMark = { key: '', t: 0 }
+const snap = (): Snap => ({ sentences: state.sentences, extras: state.extras, style: state.style })
+function clearHistory() { past = []; future = []; lastMark = { key: '', t: 0 }; set({ canUndo: false, canRedo: false }) }
+/** 바꾸기 직전에 부른다. 같은 조절(슬라이더 끌기·글자 치기)은 한 번으로 묶는다. */
+function mark(key: string) {
+  if (state.screen !== 'room') return
+  const t = Date.now()
+  if (key === lastMark.key && t - lastMark.t < 800) { lastMark.t = t; return }
+  lastMark = { key, t }
+  past = [...past.slice(-99), snap()]
+  future = []
+  set({ canUndo: true, canRedo: false })
+}
+function restore(to: Snap) {
+  // 켬/끔은 지금 상태를 지킨다 (서버 영상과 어긋나지 않게)
+  const off = new Map(state.sentences.map((s) => [s.id, s.off]))
+  const sentences = to.sentences.map((s) => ({ ...s, off: off.get(s.id) ?? s.off }))
+  lastMark = { key: '', t: 0 }
+  set({ sentences, extras: to.extras, style: to.style, canUndo: past.length > 0, canRedo: future.length > 0,
+    cur: sentences.some((s) => s.id === state.cur) ? state.cur : sentences[0]?.id || null, sel: to.extras.items.some((i) => i.id === state.sel) ? state.sel : null })
+  saveSettings(); saveExtras(); autosave()
+  refreshSound(); refreshBroll(); refreshCards(); refreshBleep(); refreshTrans(); void refreshPrivacy()
+}
+export function undo() { const s = past.pop(); if (s) { future.push(snap()); restore(s) } }
+export function redo() { const s = future.pop(); if (s) { past.push(snap()); restore(s) } }
+
+// ── 자동 저장 ── 고친 문장을 1.5초 뒤 프로젝트에 저장 (꾸미기는 saveExtras 가 저장)
+let saveTimer = 0
+export function autosave() {
+  window.clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(async () => {
+    const j = state.job
+    if (!j || state.screen !== 'room') return
+    if (state.syncing) { autosave(); return }
+    // 아직 영상에 남아 있는 '뺄 문장'도 함께 저장해야 다시 켤 수 있다
+    const caps = captionsFromSentences(state.sentences.map((s) => (s.off && !s.reason ? { ...s, off: false } : s)), currentKeep(j))
+    try { const r = await api.saveCaptions(j.id, caps); if (state.job?.id === j.id) set({ savedAt: r.saved.slice(0, 5) }) } catch { /* 다음 변경 때 */ }
+  }, 1500)
+}
+
+/** 문장 시작·끝 시각 바꾸기 (원본 시간) — 이웃 문장을 넘지 않게 */
+export function setSentenceTime(id: string, start: number, end: number) {
+  const list = state.sentences
+  const i = list.findIndex((s) => s.id === id)
+  if (i < 0) return
+  const lo = i > 0 ? list[i - 1].srcEnd : 0
+  const hi = i < list.length - 1 ? list[i + 1].srcStart : Infinity
+  const a = Math.max(Math.min(lo, list[i].srcStart), Math.min(start, end - 0.2)), b = Math.min(Math.max(hi, list[i].srcEnd), Math.max(end, a + 0.2))
+  const ws = list[i].words
+  const words = ws.map((w, k) => ({ ...w,
+    start: k === 0 ? a : Math.min(Math.max(w.start, a), b), end: k === ws.length - 1 ? b : Math.min(Math.max(w.end, a), b) }))
+  updateSentence(id, { srcStart: a, srcEnd: b, words }, 'time')
+}
+/** 재생 위치(문장 밖이면 가운데)에서 두 문장으로 나누기 */
+export function splitSentence(id: string) {
+  const i = state.sentences.findIndex((s) => s.id === id)
+  const s = state.sentences[i]
+  const toks = s?.text.split(/\s+/).filter(Boolean) || []
+  if (!s || toks.length < 2) { toast('단어가 하나라 나눌 수 없어요'); return }
+  const has = s.words.length === toks.length
+  const t = toSource(state.time, currentKeep(state.job))
+  let k = has && t > s.srcStart + 0.25 && t < s.srcEnd - 0.1 ? s.words.findIndex((w) => w.start >= t - 0.12) : -1
+  if (k < 1) k = Math.ceil(toks.length / 2)
+  const cut = has ? s.words[k].start : s.srcStart + (s.srcEnd - s.srcStart) * (toks.slice(0, k).join('').length / toks.join('').length)
+  const emph = (from: number, to: number) => Object.fromEntries(Object.entries(s.emph).filter(([n]) => +n >= from && +n < to).map(([n, v]) => [+n - from, v]))
+  mark('split')
+  const a: Sentence = { ...s, srcEnd: has ? s.words[k - 1].end : cut, text: toks.slice(0, k).join(' '), words: has ? s.words.slice(0, k) : [], emph: emph(0, k) }
+  const b: Sentence = { ...s, id: `${s.id}_${Date.now() % 1e6}`, srcStart: cut, text: toks.slice(k).join(' '), words: has ? s.words.slice(k) : [], emph: emph(k, toks.length), sfx: null, zoom: null }
+  set({ sentences: [...state.sentences.slice(0, i), a, b, ...state.sentences.slice(i + 1)] })
+  autosave()
+}
+/** 바로 다음 문장과 합치기 */
+export function mergeSentence(id: string) {
+  const i = state.sentences.findIndex((s) => s.id === id)
+  const a = state.sentences[i], b = state.sentences[i + 1]
+  if (!a || !b || a.off || b.off) { toast('바로 뒤에 켜져 있는 문장이 있어야 합칠 수 있어요'); return }
+  const n = a.text.split(/\s+/).filter(Boolean).length, m = b.text.split(/\s+/).filter(Boolean).length
+  const has = a.words.length === n && b.words.length === m
+  mark('merge')
+  const s: Sentence = { ...a, srcEnd: b.srcEnd, text: `${a.text} ${b.text}`.replace(/\n/g, ' '), words: has ? [...a.words, ...b.words] : [],
+    emph: { ...a.emph, ...Object.fromEntries(Object.entries(b.emph).map(([k, v]) => [+k + n, v])) }, sfx: a.sfx || b.sfx }
+  set({ sentences: [...state.sentences.slice(0, i), s, ...state.sentences.slice(i + 2)], cur: s.id })
+  autosave()
+}
+
+// ── 넣은 것 (줌·사진·글자·효과음) ──
+export function setSrcDims(w: number, h: number) { set({ srcDims: { w, h } }) }
+export function setTab(tab: Tab) { set({ tab }) }
+export function pickItem(id: string | null) { set(id ? { sel: id, tab: 'add' } : { sel: null }) }
+/** 편집본 시간으로 옮긴 목록 — 잘려 나간 자리에 있는 것은 뺀다 (엔진 Job.edit_items 와 같은 규칙) */
+export function editItems(items: FxItem[], keep: Seg[]): FxItem[] {
+  return items.flatMap((i) => { const at = toEdit(i.at, keep); return at === null ? [] : [{ ...i, at }] })
+}
+export function addItem(item: Omit<FxItem, 'id' | 'at'>) {
+  const keep = currentKeep(state.job)
+  const t = Math.min(state.time, Math.max(0, editDuration(keep) - 0.3))
+  const it: FxItem = { ...item, id: `i${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, at: toSource(t, keep) }
+  mark('add')
+  setExtras({ items: [...state.extras.items, it] }, false)
+  set({ sel: it.id, tab: 'add' })
+}
+export function updateItem(id: string, patch: Partial<FxItem>) {
+  mark(`item:${id}:${Object.keys(patch).join()}`)
+  setExtras({ items: state.extras.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }, false)
+}
+/** 편집본 시간으로 옮기기 (타임라인에서 끌기) */
+export function moveItem(id: string, t: number) { updateItem(id, { at: toSource(Math.max(0, t), currentKeep(state.job)) }) }
+export function removeItem(id: string) {
+  mark('remove')
+  setExtras({ items: state.extras.items.filter((i) => i.id !== id) }, false)
+  if (state.sel === id) set({ sel: null })
+}
+export function copyItem(id: string) {
+  const i = state.extras.items.find((x) => x.id === id)
+  if (i) { const { id: _i, at: _a, ...rest } = i; void _i; void _a; addItem(rest) }
+}
+export async function addImageFile(file: Blob, name: string) {
+  const j = state.job
+  if (!j) return
+  try {
+    const r = await api.addImage(j.id, file, name)
+    const ar = r.w / r.h
+    addItem({ kind: 'image', dur: 3, x: 50, y: 58, path: r.path, ar, w: ar > 1.2 ? 80 : 55, h: null, full: false, fx: 'pop', round: 4, shadow: true, opacity: 100, sfx: 'swipe', sfx_db: 0 })
+  } catch (e) { toast((e as Error).message) }
+}
+
+// ── 인물 보정·색감 · 화면 크기 ──
+export function setLook(patch: Look) { mark(`look:${Object.keys(patch).join()}`); setExtras({ look: { ...state.extras.look, ...patch } }, false) }
+export function setCanvas(patch: CanvasSet) { mark(`canvas:${Object.keys(patch).join()}`); setExtras({ canvas: { ...state.extras.canvas, ...patch } }, false) }
+export function setFaces(faces: number | null) { set({ faces }) }
+export const lookKey = (l: Look, clean?: string | null, keep?: number) => JSON.stringify([Object.entries(l).filter(([, v]) => v).sort(), clean, keep])
+export const lookOn = (l: Look) => Object.values(l).some((v) => !!v)
+let clipTimer = 0
+/** '움직임으로 보기' — 보정을 입힌 가벼운 영상을 만들어 미리보기에서 재생한다 */
+export async function makeLookClip() {
+  const j = state.job
+  if (!j) return
+  const key = lookKey(state.extras.look, j.clean_video, currentKeep(j).length)
+  const tick = (r: LookClip) => {
+    if (state.job?.id !== j.id) return
+    set({ lookClip: { ...r, key } })
+    window.clearTimeout(clipTimer)
+    if (r.state === 'running') clipTimer = window.setTimeout(() => { void api.lookClipState(j.id).then(tick).catch(() => {}) }, 700)
+    else if (r.state === 'error') toast(r.error || '보정 미리보기를 만들지 못했어요')
+  }
+  try { tick(await api.lookClip(j.id, state.extras.look)) } catch (e) { toast((e as Error).message) }
+}
+export async function cancelLookClip() { const j = state.job; if (j) try { await api.lookClipCancel(j.id) } catch { /* 이미 끝남 */ } }
+
+export function updateSentence(id: string, patch: Partial<Sentence>, key?: string) {
+  if (!('off' in patch)) { mark(`sent:${id}:${key || Object.keys(patch).join()}`); autosave() }
   set((s) => ({ sentences: s.sentences.map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
 }
 
@@ -279,6 +445,7 @@ export async function syncCut(): Promise<boolean> {
     const res = await api.sentences(j.id, off, on)
     const fresh = await api.job(j.id)
     set({ job: { ...fresh, cut: res.cut, clean_video: res.clean_video }, dirty: false })
+    autosave()
     return true
   } catch (e) {
     toast((e as Error).message)
@@ -298,7 +465,7 @@ export function refreshSound() {
     const keep = currentKeep(j)
     const caps = captionsFromSentences(state.sentences, keep)
     const total = keep.reduce((a, [x, y]) => a + (y - x), 0)
-    try { set({ sound: await api.soundPlan(caps, total, state.style.auto_sfx) }) } catch { /* 다음 변경 때 */ }
+    try { set({ sound: await api.soundPlan(caps, total, state.style.auto_sfx, editItems(state.extras.items, keep), state.style.punch_zoom) }) } catch { /* 다음 변경 때 */ }
   }, 150)
 }
 let brollTimer = 0
@@ -336,8 +503,13 @@ export function refreshCards() {
   }, 200)
 }
 let extrasTimer = 0
-function setExtras(patch: Partial<JobExtras>) {
+function setExtras(patch: Partial<JobExtras>, undoable = true) {
+  if (undoable) mark(`extras:${Object.keys(patch).join()}`)
   set((s) => ({ extras: { ...s.extras, ...patch } }))
+  saveExtras()
+  if ('items' in patch) refreshSound()
+}
+function saveExtras() {
   const j = state.job
   if (!j) return
   window.clearTimeout(extrasTimer)
@@ -467,9 +639,16 @@ export async function loadBrands() {
   try { set({ channels: (await api.brands()).brands }) } catch { set({ channels: [] }) }
 }
 
+let settingsTimer = 0
+function saveSettings() {
+  window.clearTimeout(settingsTimer)
+  settingsTimer = window.setTimeout(() => { void api.settings({ ...state.style }).catch(() => {}) }, 250)
+}
 export function setStyle(patch: Partial<StyleSettings>) {
+  mark(`style:${Object.keys(patch).join()}`)
   set((s) => ({ style: { ...s.style, ...patch } }))
-  void api.settings({ ...state.style }).catch(() => {})
+  saveSettings()
+  if ('punch_zoom' in patch) refreshSound()
   if ('broll_on' in patch || 'broll_dir' in patch || 'broll_density' in patch || 'broll_skip' in patch) refreshBroll()
   if ('cards_numbers' in patch || 'cards_chapters' in patch || 'channel' in patch) refreshCards()
   if ('privacy_faces' in patch || 'privacy_plates' in patch || 'privacy_keep_main' in patch) void refreshPrivacy()
@@ -488,7 +667,10 @@ export async function startRender() {
   if (!(await syncCut())) return
   const job = state.job!
   const caps = captionsFromSentences(state.sentences, currentKeep(job))
+  window.clearTimeout(saveTimer)
+  window.clearTimeout(extrasTimer)
   try {
+    await api.extras(job.id, state.extras)      // 방금 바꾼 꾸미기까지 확실히 저장한 뒤 렌더
     const st = state.style
     const r = await api.render(job.id, {
       ...st, auto_emph: false,
@@ -540,8 +722,16 @@ export async function cancelBatch() { try { set({ batch: await api.batchCancel()
 export async function clearBatch() { try { set({ batch: await api.batchClear() }) } catch (e) { toast((e as Error).message) } }
 
 export function reset() {
+  // 저장 대기 중인 수정이 있으면 나가기 전에 저장
+  const j0 = state.job
+  if (j0 && state.screen === 'room' && !state.syncing && past.length) {
+    window.clearTimeout(saveTimer); window.clearTimeout(extrasTimer)
+    void api.saveCaptions(j0.id, captionsFromSentences(state.sentences.map((s) => (s.off && !s.reason ? { ...s, off: false } : s)), currentKeep(j0))).catch(() => {})
+    void api.extras(j0.id, state.extras).catch(() => {})
+  }
+  clearHistory()
   unfollow?.(); unfollow = null
-  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false, cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null })
+  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false, cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null, sel: null, lookClip: null, faces: null, tab: 'look', savedAt: '' })
   void api.projects().then((projects) => set((s) => (s.init ? { init: { ...s.init, projects } } : {}))).catch(() => {})
 }
 

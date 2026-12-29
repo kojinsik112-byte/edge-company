@@ -244,13 +244,13 @@ def remap_captions(captions: List[Caption], emap: EditMap) -> List[Caption]:
             # 글자(text)와 단어 수가 다르면 words_for 가 비율로 다시 나눈다 — 글자는 사람이 고친 그대로
             start, end = words[0].start, max(words[-1].end, words[0].start + 0.3)
             text = c.text if len(c.text.split()) == len(words) else " ".join(w.text for w in words)
-            out.append(Caption(start, end, text, words, emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom))
+            out.append(Caption(start, end, text, words, emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom, size=c.size, dy=c.dy))
         else:
             mid = (c.start + c.end) / 2
             if emap.to_edit(mid) is None:
                 continue
             out.append(Caption(emap.snap(c.start), max(emap.snap(c.end), emap.snap(c.start) + 0.3), c.text,
-                               None, emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom))
+                               None, emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom, size=c.size, dy=c.dy))
     return out
 
 

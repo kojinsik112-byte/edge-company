@@ -344,6 +344,7 @@ RENDER_STEPS = [
     ("privacy", "얼굴·번호판 가리기"),
     ("bleep", "비속어 삐"),
     ("trans", "번역 자막"),
+    ("look", "인물 보정 · 화면 꾸미기"),
     ("burn", "자막 · 카드 입히기"),
     ("sfx", "효과음"),
     ("shorts", "숏츠 만들기"),
@@ -386,11 +387,31 @@ class Job:
         self.bleep_skip: List[str] = []
         self.bleep_words: List[str] = []
         self.trans_edits: Dict[str, Dict[str, str]] = {}
+        # 2.4 — 직접 넣은 줌·사진·글자·효과음(at = 원본 시간), 인물 보정·색감, 화면 크기
+        self.items: List[Dict[str, Any]] = []
+        self.look: Dict[str, float] = {}
+        self.canvas: Dict[str, Any] = {}
+        self.look_state: Dict[str, Any] = {"state": "idle", "pct": 0, "error": ""}
         self.translate_state: Dict[str, Any] = {"state": "idle", "pct": 0, "error": "", "langs": []}
 
     def extras(self) -> Dict[str, Any]:
         return {"cards_titles": self.cards_titles, "cards_skip": self.cards_skip, "privacy_skip": self.privacy_skip,
-                "bleep_skip": self.bleep_skip, "bleep_words": self.bleep_words, "trans_edits": self.trans_edits}
+                "bleep_skip": self.bleep_skip, "bleep_words": self.bleep_words, "trans_edits": self.trans_edits,
+                "items": self.items, "look": self.look, "canvas": self.canvas}
+
+    def edit_items(self) -> List[Dict[str, Any]]:
+        """직접 넣은 것들을 편집본 시간으로 (잘려 나간 자리에 있던 것은 뺀다)."""
+        from ..timeline import to_edit
+
+        if not self.cut:
+            return [dict(i) for i in self.items]
+        keep = [(float(a), float(b)) for a, b in self.cut["keep"]]
+        out = []
+        for i in self.items:
+            t = to_edit(float(i.get("at") or 0), keep)
+            if t is not None:
+                out.append({**i, "at": t})
+        return out
 
     def public(self) -> Dict[str, Any]:
         return {
@@ -467,6 +488,7 @@ class JobLog(logging.Handler):
         (r"가리기 스캔|가리기 적용|가리기: 가릴 대상 없음", "privacy", 1),
         (r"비속어", "bleep", 2),
         (r"번역 자막|번역 모델|번역 .* \d+줄", "trans", 3),
+        (r"인물 보정|화면 꾸미기", "look", 4),
         (r"자막 번인|인포카드|카드만 굽기", "burn", 5),
         (r"효과음", "sfx", 35),
         (r"숏츠", "shorts", 40),
@@ -622,6 +644,10 @@ def _run_render(job: Job, opts: Dict[str, Any]):
             cfg = build_config(opts)
             cfg.privacy.store = str(job.out_dir)
             cfg.privacy.skip = list(job.privacy_skip)
+            cfg.fx.items, cfg.fx.look, cfg.fx.canvas = job.edit_items(), dict(job.look), dict(job.canvas)
+            cfg.fx.store = str(job.out_dir)
+            if job.canvas.get("speed"):
+                cfg.output.speed = float(job.canvas["speed"])
             cfg.infocards.skip = list(job.cards_skip)
             cfg.infocards.titles = dict(job.cards_titles)
             cfg.bleep.skip = list(job.bleep_skip)
@@ -684,6 +710,56 @@ def _run_privacy_scan(job: Job, faces: bool, plates: bool):
         except Exception as exc:  # noqa: BLE001
             job.privacy_scan = {"state": "error", "pct": 0, "error": f"{exc}"}
             job.log.append(traceback.format_exc())
+
+
+LOOK_CANCEL: Dict[str, bool] = {}
+
+
+def look_clip_path(job: Job, look: Dict[str, float]) -> Path:
+    """'움직임으로 보기' 파일 — 보정값과 컷이 같으면 다시 만들지 않는다."""
+    import hashlib
+
+    from ..privacy import scan_key
+
+    key = hashlib.sha1((json.dumps(look, sort_keys=True) + scan_key(Path(job.clean_video))).encode()).hexdigest()[:12]
+    return job.out_dir / f"_look_{key}.mp4"
+
+
+def _run_look(job: Job, look: Dict[str, float]):
+    """편집실 '움직임으로 보기' — 보정을 입힌 가벼운 미리보기 영상을 만든다 (완성본과 같은 계산)."""
+    from .. import compose
+
+    with _working(job):
+        old = (ff.PROGRESS_HOOK, ff.PROGRESS_LABEL)
+        try:
+            out = look_clip_path(job, look)
+            job.look_state = {"state": "running", "pct": 0, "error": ""}
+
+            def hook(sec: float):
+                base = 0 if ff.PROGRESS_LABEL == "얼굴 찾기" else 45
+                job.look_state["pct"] = int(base + (45 if base == 0 else 54) * min(1.0, sec / max(0.1, job.duration)))
+
+            ff.PROGRESS_HOOK = hook
+            if not out.exists():
+                for f in job.out_dir.glob("_look_*.mp4"):
+                    try:
+                        f.unlink()
+                    except OSError:      # 화면이 아직 재생 중인 옛 미리보기
+                        pass
+                tmp = out.with_suffix(".part.mp4")
+                cfg = build_config(load_settings())
+                cfg.output.inter_preset = "veryfast"
+                compose.apply(Path(job.clean_video), tmp, cfg.output, look=look, store=job.out_dir, label="보정 미리보기", side=720, crf=20,
+                              stop=lambda: LOOK_CANCEL.pop(job.id, False))
+                tmp.replace(out)
+            job.look_state = {"state": "done", "pct": 100, "error": "", "file": str(out)}
+        except InterruptedError:
+            job.look_state = {"state": "idle", "pct": 0, "error": ""}
+        except Exception as exc:  # noqa: BLE001
+            job.look_state = {"state": "error", "pct": 0, "error": f"{exc}"[:300]}
+            job.log.append(traceback.format_exc())
+        finally:
+            ff.PROGRESS_HOOK, ff.PROGRESS_LABEL = old
 
 
 def _run_translate(job: Job, langs: List[str]):
@@ -882,6 +958,7 @@ def _save_version(job: Job, label: str, settings: Optional[Dict[str, Any]] = Non
         "saved": time.strftime("%m/%d %H:%M:%S"),
         "captions": job.captions,
         "overlays": job.overlays,
+        "extras": job.extras(),
         "settings": settings or {},
     }
     (d / f"{vid}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
@@ -954,6 +1031,8 @@ def open_project(dir_path: Path) -> Job:
     job.bleep_skip = list(info.get("bleep_skip") or [])
     job.bleep_words = [str(x) for x in (info.get("bleep_words") or [])]
     job.trans_edits = {str(k): dict(v) for k, v in (info.get("trans_edits") or {}).items() if isinstance(v, dict)}
+    job.items = [i for i in (info.get("items") or []) if isinstance(i, dict)]
+    job.look, job.canvas = dict(info.get("look") or {}), dict(info.get("canvas") or {})
     cj = dir_path / f"{name}_자막.json"
     job.captions = json.loads(cj.read_text(encoding="utf-8")) if cj.exists() else []
     job.duration = ff.probe_duration(clean) if clean.exists() else 0

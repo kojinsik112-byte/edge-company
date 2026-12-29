@@ -42,6 +42,8 @@ class Caption:
     align: Optional[str] = None   # left / center / right
     sfx: Optional[str] = None     # 효과음 이름 (첫 강조 단어 타이밍, 없으면 자막 시작에 재생)
     zoom: Optional[bool] = None   # 자동 줌인: None=자동(강조·효과음 있으면), True=켬, False=끔
+    size: Optional[float] = None  # 이 문장만 글자 크기(%) — 확대 자막
+    dy: Optional[float] = None    # 이 문장만 높이(화면 높이 %, +면 위로)
 
 
 def _cuda_dll_dirs() -> List[str]:
@@ -263,6 +265,8 @@ def slice_captions(
                 align=cap.align,
                 sfx=cap.sfx if cap.start >= start else None,
                 zoom=cap.zoom,
+                size=cap.size,
+                dy=cap.dy,
             )
         )
     return out
@@ -296,9 +300,18 @@ def captions_to_list(captions: List[Caption]) -> list:
             "align": c.align,
             "sfx": c.sfx,
             "zoom": c.zoom,
+            "size": c.size,
+            "dy": c.dy,
         }
         for c in captions
     ]
+
+
+def _num(v, lo: float, hi: float) -> Optional[float]:
+    try:
+        return min(hi, max(lo, float(v))) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
 
 
 def captions_from_json(data) -> List[Caption]:
@@ -337,6 +350,8 @@ def captions_from_json(data) -> List[Caption]:
                 align=d.get("align") or None,
                 sfx=d.get("sfx") or None,
                 zoom=d.get("zoom"),
+                size=_num(d.get("size"), 40, 400),
+                dy=_num(d.get("dy"), -100, 100),
             )
         )
     return out

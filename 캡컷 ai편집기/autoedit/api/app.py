@@ -11,6 +11,7 @@ studio/server.py 의 함수·전역(JOBS, WORK_LOCK, build_config, _run_analyze,
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import os
 import re
@@ -64,7 +65,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost",
                    "http://localhost:1420", "http://127.0.0.1:1420", "http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["*"], allow_headers=["*"],
+    allow_methods=["*"], allow_headers=["*"], expose_headers=["X-Faces"],
 )
 
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm", ".mts")
@@ -181,6 +182,14 @@ def ping(alive: Optional[str] = None):
     return {"ok": True, "app": "edge-studio", "version": st.APP_VERSION, "api": 2}
 
 
+def fx_catalog() -> Dict[str, Any]:
+    from .. import beauty, fx, texts
+
+    return {"zooms": [{"key": k, "label": v[0], "desc": v[1]} for k, v in fx.ZOOMS.items()], "image_fx": fx.IMAGE_FX, "texts": texts.public(),
+            "faces": [{"key": k, "label": v[0], "values": v[1]} for k, v in beauty.FACE_LOOKS.items()],
+            "grades": [{"key": k, "label": v[0], "values": v[1]} for k, v in beauty.GRADES.items()]}
+
+
 @app.get("/api/init")
 def init():
     from ..bgm import MOODS, user_tracks
@@ -197,7 +206,7 @@ def init():
              "active": s.active, "keyword": s.keyword, "box": s.box, "box_color": s.box_color, "glow": s.glow,
              "size": s.size, "size_v": s.size_v, "max_chars": s.max_chars, "max_chars_v": s.max_chars_v,
              "outline": s.outline, "outline_color": s.outline_color, "font": s.font, "bold": s.bold,
-             "anim": s.anim}
+             "anim": s.anim, "pos": s.pos, "pos_v": s.pos_v}
             for s in STYLES.values()
         ],
         "anims": ANIMS,
@@ -205,6 +214,7 @@ def init():
         "emphasis": EMPHASIS,
         "sfx": {k: v[0] for k, v in SFX_LIST.items()},
         "sfx_desc": {k: v[1] for k, v in SFX_LIST.items()},
+        "fx": fx_catalog(),
         "projects": st.list_projects(),
         "genres": [{"key": g.key, "label": g.label, "desc": g.desc} for g in GENRES.values()],
         "bgm_moods": {k: v[0] for k, v in MOODS.items()},
@@ -481,9 +491,107 @@ def extras_put(jid: str, body: Dict[str, Any] = Body(...)):
         job.bleep_words = [str(x).strip()[:20] for x in body["bleep_words"] if str(x).strip()][:50]
     if isinstance(body.get("trans_edits"), dict):
         job.trans_edits = {str(k): {str(a): str(b)[:300] for a, b in v.items() if str(b).strip()} for k, v in body["trans_edits"].items() if isinstance(v, dict)}
+    if isinstance(body.get("items"), list):
+        from ..fx import clean_items
+
+        job.items = clean_items(body["items"][:500])
+    if isinstance(body.get("look"), dict):
+        from ..beauty import clean_look
+
+        job.look = {k: v for k, v in clean_look(body["look"]).items() if v}
+    if isinstance(body.get("canvas"), dict):
+        from ..compose import clean_canvas
+
+        job.canvas = clean_canvas(body["canvas"])
     if job.out_dir.exists():
         st._save_project(job)
     return {"ok": True, **job.extras()}
+
+
+# ───────────────────────────── 꾸미기: 사진 · 인물 보정 (2.4) ─────────────────────────────
+
+
+@app.put("/api/jobs/{jid}/image")
+async def image_add(jid: str, request: Request, name: str = Query("사진.png")):
+    """사진을 프로젝트 폴더로 복사한다 (원본을 지우거나 옮겨도 프로젝트가 깨지지 않게)."""
+    from ..fx import import_image
+
+    job = _job(jid)
+    data = await request.body()
+    if len(data) > 80_000_000:
+        raise HTTPException(413, "사진이 너무 커요 (80MB 까지)")
+    try:
+        p = import_image(data, job.out_dir / "_images", name)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(400, "사진으로 열 수 없는 파일이에요 (PNG · JPG · WEBP 를 넣어 주세요)")
+    from PIL import Image
+
+    with Image.open(p) as im:
+        return {"path": str(p), "w": im.width, "h": im.height}
+
+
+@app.post("/api/jobs/{jid}/look.jpg")
+def look_still(jid: str, body: Dict[str, Any] = Body(...)):
+    """멈춘 화면에 보정을 입힌 사진 한 장 — 완성본과 같은 계산. 얼굴을 몇 명 찾았는지는 X-Faces 머리글."""
+    import cv2
+
+    from .. import compose
+    from ..beauty import clean_look
+
+    job = _job(jid)
+    if not job.clean_video:
+        raise HTTPException(404, "영상이 없어요")
+    t = max(0.0, float(body.get("t") or 0))
+    bgr = _still(str(job.clean_video), Path(job.clean_video).stat().st_mtime_ns, round(t, 2))
+    if bgr is None:
+        raise HTTPException(404, "화면을 읽지 못했어요")
+    out, n = compose.look_frame(bgr, clean_look(body.get("look") or {}), side=int(body.get("side") or 1080))
+    ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 93])
+    return Response(content=buf.tobytes(), media_type="image/jpeg", headers={"X-Faces": str(n), "Cache-Control": "no-store"})
+
+
+@functools.lru_cache(maxsize=4)
+def _still(path: str, mtime: int, t: float):
+    from .. import compose
+
+    return compose.grab(Path(path), t)
+
+
+@app.post("/api/jobs/{jid}/look-clip")
+def look_clip(jid: str, body: Dict[str, Any] = Body(...)):
+    """보정을 입혀 재생해 볼 가벼운 영상 만들기 (스레드). 상태는 GET 으로."""
+    from ..beauty import clean_look
+
+    job = _job(jid)
+    if body.get("cancel"):
+        st.LOOK_CANCEL[job.id] = True
+        return job.look_state
+    look = clean_look(body.get("look") or {})
+    out = st.look_clip_path(job, look)
+    if out.exists():
+        job.look_state = {"state": "done", "pct": 100, "error": "", "file": str(out)}
+        return job.look_state
+    if st.WORK_LOCK.locked():
+        return _busy()
+    st.LOOK_CANCEL.pop(job.id, None)
+    job.look_state = {"state": "running", "pct": 0, "error": ""}
+    threading.Thread(target=st._run_look, args=(job, look), daemon=True).start()
+    return job.look_state
+
+
+@app.get("/api/jobs/{jid}/look-clip")
+def look_clip_state(jid: str):
+    return _job(jid).look_state
+
+
+@app.get("/api/fx-lines/{i}.png")
+def fx_lines(i: int, w: int = 720, h: int = 1280):
+    import cv2
+
+    from ..fx import lines_png
+
+    ok, buf = cv2.imencode(".png", lines_png(max(0, min(5, i)), max(64, min(1920, w)), max(64, min(1920, h))))
+    return Response(content=buf.tobytes(), media_type="image/png", headers={"Cache-Control": "max-age=86400"})
 
 
 @app.post("/api/jobs/{jid}/privacy-scan")
@@ -990,7 +1098,8 @@ def bgm_library():
     sources = json.loads(src.read_text(encoding="utf-8")) if src.exists() else {}
     files = user_tracks(st.APP_ROOT / "assets")
     return {"files": [{"name": p.name, "stem": p.stem, "title": (sources.get(p.stem) or {}).get("title", p.stem),
-                       "note": (sources.get(p.stem) or {}).get("note", "")} for p in files]}
+                       "note": (sources.get(p.stem) or {}).get("note", ""), "mood": (sources.get(p.stem) or {}).get("mood", ""),
+                       "artist": (sources.get(p.stem) or {}).get("artist", "")} for p in files]}
 
 
 @app.get("/api/bgm-file/{name}")
@@ -1011,7 +1120,11 @@ def sound_plan(body: Dict[str, Any] = Body(...)):
 
     caps = captions_from_json(body.get("captions") or [])
     total = float(body.get("total") or (max((c.end for c in caps), default=0.0) + 1.0))
-    return sound_plan_public(caps, total, auto=bool(body.get("auto_sfx", True)))
+    from ..fx import auto_zooms, clean_items, cues_of
+
+    out = sound_plan_public(caps, total, auto=bool(body.get("auto_sfx", True)), placed=cues_of(clean_items(body.get("items"))))
+    out["zooms"] = auto_zooms(caps, st.build_config({}).subtitle.zoom_strength) if body.get("punch_zoom") else []
+    return out
 
 
 @app.get("/api/bgm/{mood}.wav")
@@ -1068,6 +1181,14 @@ def ass_text(body: Dict[str, Any] = Body(...)):
                  for c in body["cards"] if isinstance(c, dict)]
         styles, events = cards_ass_parts(cards, w, h, accent=str(body.get("accent") or "#F28C28"), sub_pos=str(body.get("pos") or "bottom"))
         text = merge_ass(text, styles, events)
+    if body.get("items"):       # 직접 넣은 글자 — 완성본과 같은 생성기
+        from ..fx import clean_items
+        from ..infocards import merge_ass as _merge_txt
+        from ..texts import text_ass
+
+        styles, events = text_ass(clean_items(body["items"]), w, h)
+        if events:
+            text = _merge_txt(text, styles, events)
     # 이중 자막(번역 한 줄) — 완성본(pipeline._finish → translate.trans_ass_parts)과 같은 생성기
     tr = body.get("trans")
     if isinstance(tr, dict) and tr.get("lang") and tr.get("lines"):

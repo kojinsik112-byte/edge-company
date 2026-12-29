@@ -35,7 +35,7 @@ def scale_captions(caps: List[Caption], speed: float) -> List[Caption]:
     return [
         Caption(c.start * k, c.end * k, c.text,
                 [Word(w.start * k, w.end * k, w.text, w.prob) for w in c.words] if c.words else None,
-                c.emph, c.pos, c.align, c.sfx, c.zoom)
+                c.emph, c.pos, c.align, c.sfx, c.zoom, c.size, c.dy)
         for c in caps
     ]
 

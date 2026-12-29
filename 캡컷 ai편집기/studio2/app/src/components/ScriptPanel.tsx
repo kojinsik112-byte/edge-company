@@ -82,7 +82,8 @@ function Row({ s, isCur, keep, time }: { s: Sentence; isCur: boolean; keep: [num
           {s.off && !s.reason && <span className="chip warn">{inClean ? '빠질 예정' : '잘림'}</span>}
           {s.off && s.reason && <span className="chip" title="엔진이 잘라낸 문장 — 체크하면 글자 그대로 돌아와요">{s.reason} · 잘라냄</span>}
           {s.sfx && <span className="chip ok">효과음</span>}
-          {s.zoom && <span className="chip">확대</span>}
+          {s.zoom && <span className="chip">줌</span>}
+          {!!s.size && s.size !== 100 && <span className="chip accent">글자 {s.size}%</span>}
         </div>
         {editing ? (
           <textarea

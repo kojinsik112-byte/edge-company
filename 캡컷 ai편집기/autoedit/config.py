@@ -214,6 +214,16 @@ class TranslateConfig:
 
 
 @dataclass
+class FxConfig:
+    """사람이 직접 넣는 것 — 줌·사진·글자·효과음(fx.py), 인물 보정·색감(beauty.py), 화면 크기(compose.py). 프로젝트별 값."""
+
+    items: List[Dict] = field(default_factory=list)   # 편집본 시간 기준
+    look: Dict[str, float] = field(default_factory=dict)
+    canvas: Dict = field(default_factory=dict)
+    store: str = ""              # 얼굴 추적 캐시(_beauty.json) 폴더 = 프로젝트 폴더
+
+
+@dataclass
 class WatermarkConfig:
     """회사 로고 워터마크 — 영상 내내 한쪽 구석에."""
 
@@ -286,6 +296,7 @@ class Config:
     video: VideoFixConfig = field(default_factory=VideoFixConfig)
     cards: CardsConfig = field(default_factory=CardsConfig)
     watermark: WatermarkConfig = field(default_factory=WatermarkConfig)
+    fx: FxConfig = field(default_factory=FxConfig)
     broll: BrollConfig = field(default_factory=BrollConfig)
     privacy: PrivacyConfig = field(default_factory=PrivacyConfig)
     infocards: InfoCardsConfig = field(default_factory=InfoCardsConfig)

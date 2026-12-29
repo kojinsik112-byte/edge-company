@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo, BleepPlan, TransState } from './types'
+import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo, BleepPlan, TransState, FxItem, Look, LookClip } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -113,8 +113,25 @@ export const api = {
   setupModel: (model: string) => req<SetupState['model']>('/api/setup/model', { method: 'POST', body: JSON.stringify({ model }) }),
   setupDone: () => req<{ ok: boolean }>('/api/setup/done', { method: 'POST', body: '{}' }),
   /** 사운드 계획 — 완성본과 같은 규칙으로 효과음 자리·BGM 더킹 곡선을 계산 */
-  soundPlan: (captions: Caption[], total: number, auto_sfx: boolean) =>
-    req<SoundPlan>('/api/sound-plan', { method: 'POST', body: JSON.stringify({ captions, total, auto_sfx }) }),
+  soundPlan: (captions: Caption[], total: number, auto_sfx: boolean, items: FxItem[], punch_zoom: boolean) =>
+    req<SoundPlan>('/api/sound-plan', { method: 'POST', body: JSON.stringify({ captions, total, auto_sfx, items, punch_zoom }) }),
+  /** 사진 넣기 — 프로젝트 폴더로 복사된다 */
+  async addImage(id: string, file: Blob, name: string): Promise<{ path: string; w: number; h: number }> {
+    const r = await fetch(`${API_BASE}/api/jobs/${id}/image?name=${encodeURIComponent(name)}`, { method: 'PUT', body: file })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(d.detail || '사진을 넣지 못했어요')
+    return d
+  },
+  /** 멈춘 화면에 보정을 입힌 사진 — 완성본과 같은 계산 */
+  async lookStill(id: string, t: number, look: Look): Promise<{ url: string; faces: number }> {
+    const r = await fetch(`${API_BASE}/api/jobs/${id}/look.jpg`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t, look }) })
+    if (!r.ok) throw new Error('보정 미리보기를 만들지 못했어요')
+    return { url: URL.createObjectURL(await r.blob()), faces: Number(r.headers.get('X-Faces') || 0) }
+  },
+  lookClip: (id: string, look: Look) => req<LookClip>(`/api/jobs/${id}/look-clip`, { method: 'POST', body: JSON.stringify({ look }) }),
+  lookClipCancel: (id: string) => req<LookClip>(`/api/jobs/${id}/look-clip`, { method: 'POST', body: JSON.stringify({ cancel: true }) }),
+  lookClipState: (id: string) => req<LookClip>(`/api/jobs/${id}/look-clip`),
+  linesUrl: (i: number, w: number, h: number) => `${API_BASE}/api/fx-lines/${i}.png?w=${Math.round(w)}&h=${Math.round(h)}`,
   frame: (id: string, t: number) => `${API_BASE}/api/jobs/${id}/frame.jpg?t=${t.toFixed(1)}`,
 
   /** SSE 구독: 상태가 바뀔 때마다 Job 전체. 끝나면 onEnd. */

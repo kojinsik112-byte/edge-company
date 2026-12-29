@@ -458,13 +458,10 @@ def apply(video: Path, scan: Scan, out_path: Path, out_cfg, *, skip: Sequence[st
     logger.info("가리기 적용: 얼굴 %d명 · 번호판 %d개 · %s · %dx%d",
                 sum(1 for t in tracks if t.kind == "face"), sum(1 for t in tracks if t.kind == "plate"),
                 "모자이크" if mode == "pixel" else "흐림", W, H)
-    dec_cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(video), "-vf", f"fps={fps:g}",
-               "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
-    enc_cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-               "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-",
-               "-i", str(video), "-map", "0:v", "-map", "1:a?", "-c:a", "copy",
-               *encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset),
-               "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out_path)]
+    from .compose import reader_cmd, writer_cmd      # 색 규격(bt709)을 명시 — 가리기를 켜도 색이 변하지 않게
+
+    dec_cmd = reader_cmd(video, fps)
+    enc_cmd = writer_cmd(W, H, fps, video, encode_args(out_cfg, out_cfg.inter_crf, out_cfg.inter_preset), out_path)
     dec, rpipe = _spawn_reader(ff._with_hw_decode(dec_cmd))
     enc, wpipe = _spawn_writer(enc_cmd)
     nbytes = W * H * 3

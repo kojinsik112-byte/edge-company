@@ -106,6 +106,7 @@ def render_short(
     index: int,
     keywords: Optional[Set[str]] = None,
     overlays: Optional[List[dict]] = None,
+    items: Optional[List[dict]] = None,
 ) -> Path:
     """하이라이트 구간을 9:16 세로 클립으로 렌더링한다."""
     # 1) 구간을 잘라 세로 비율로 cover-crop (가운데 정렬)
@@ -172,6 +173,17 @@ def render_short(
         show_progress=True,
     )
 
+    # 직접 넣은 줌·사진·글자·효과음 중 이 구간에 걸친 것
+    from .compose import apply as compose_apply
+    from .fx import shift_items
+    from .texts import text_ass
+
+    its = shift_items(items or [], highlight.start, highlight.end)
+    raw2 = compose_apply(raw, work_dir / f"short_{index}_fx.mp4", out_cfg, items=its, label=f"숏츠 {index} 꾸미기")
+    if raw2 != raw:
+        raw.unlink(missing_ok=True)
+        raw = raw2
+    extra = text_ass(its, cfg.width, cfg.height)
     # 2) 자막 굽기 (있고, 켜져 있으면) — 세로 해상도에 맞춰 크게
     if cfg.burn_subtitles and captions:
         clip_caps = slice_captions(captions, highlight.start, highlight.end)
@@ -188,16 +200,26 @@ def render_short(
                 font_size=cfg.font_size,
                 margin_v=cfg.margin_v,
                 keywords=keywords,
+                extra_ass=extra,
             )
             raw.unlink(missing_ok=True)
-            _finish_short(out_path, clip_caps, sub_cfg, out_cfg, work_dir, overlays, highlight)
+            _finish_short(out_path, clip_caps, sub_cfg, out_cfg, work_dir, overlays, highlight, its)
             return out_path
 
-    raw.replace(out_path)
+    if extra[1]:
+        from .infocards import cards_ass_document, merge_ass
+        from .subtitles import burn_ass_document
+
+        doc = cards_ass_document([], cfg.width, cfg.height).split("[Events]")[0]
+        doc += "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        burn_ass_document(raw, merge_ass(doc, *extra), out_path, out_cfg, work_dir)
+        raw.unlink(missing_ok=True)
+    else:
+        raw.replace(out_path)
     _finish_short(
         out_path,
         slice_captions(captions, highlight.start, highlight.end) if captions else [],
-        sub_cfg, out_cfg, work_dir, overlays, highlight,
+        sub_cfg, out_cfg, work_dir, overlays, highlight, its,
     )
     return out_path
 
@@ -214,6 +236,7 @@ def make_shorts(
     keywords: Optional[Set[str]] = None,
     overlays: Optional[List[dict]] = None,
     report: Optional[List[dict]] = None,
+    items: Optional[List[dict]] = None,
 ) -> List[Path]:
     """숏츠 여러 개를 만들어 경로 목록을 반환한다. report 에 구간·훅·이유를 남긴다."""
     highlights = pick_highlights(video, captions, cfg)
@@ -234,7 +257,7 @@ def make_shorts(
         )
         out_path = out_dir / f"{stem}_short{i}.mp4"
         render_short(
-            video, h, out_path, cfg, out_cfg, captions, sub_cfg, work_dir, i, keywords, overlays
+            video, h, out_path, cfg, out_cfg, captions, sub_cfg, work_dir, i, keywords, overlays, items
         )
         results.append(out_path)
         if report is not None:
@@ -251,18 +274,20 @@ def _finish_short(
     work_dir: Path,
     overlays: Optional[List[dict]],
     highlight: "Highlight",
+    items: Optional[List[dict]] = None,
 ) -> None:
     """숏츠에도 같은 로고·효과음을 넣는다 (제자리 교체)."""
     from .ffmpeg import has_audio
     from .overlays import apply_overlays, sfx_cues, shift, valid
-    from .sound import MASTER_LUFS, master, mix_sfx, plan_sfx
+    from .fx import cues_of
+    from .sound import MASTER_LUFS, add_items, master, mix_sfx, plan_sfx
 
     ovs = shift(valid(overlays), highlight.start, highlight.end)
     if ovs:
         tmp = work_dir / f"{clip.stem}_ov.mp4"
         if apply_overlays(clip, ovs, tmp, out_cfg) != clip:
             tmp.replace(clip)
-    cues = plan_sfx(caps, auto=sub_cfg.auto_sfx, extra=sfx_cues(ovs))
+    cues = add_items(plan_sfx(caps, auto=sub_cfg.auto_sfx, extra=sfx_cues(ovs)), cues_of(items or []))
     if cues:
         tmp = work_dir / f"{clip.stem}_sfx.mp4"
         out, _ = mix_sfx(clip, cues, tmp, out_cfg, level_db=sub_cfg.sfx_gain_db)

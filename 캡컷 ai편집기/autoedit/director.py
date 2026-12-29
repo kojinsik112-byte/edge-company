@@ -267,7 +267,7 @@ def direct(
             return Plan(caps, bgm, genre.style, True, n)
         except SmartEditUnavailable as exc:
             notes.append(f"AI 없이 진행: {exc}")
-    caps = resegment(captions) if tidy else [Caption(c.start, c.end, c.text, c.words, c.emph, c.pos, c.align, c.sfx) for c in captions]
+    caps = resegment(captions) if tidy else [Caption(c.start, c.end, c.text, c.words, c.emph, c.pos, c.align, c.sfx, c.zoom, c.size, c.dy) for c in captions]
     if tidy:
         notes.append(f"{len(captions)}줄 → {len(caps)}문장으로 정리 (규칙)")
     rule_direct(caps, genre, do_sfx=do_sfx, do_emph=do_emph, vocab=vocab)

@@ -89,6 +89,8 @@ export function sentencesFromCaptions(caps: Caption[], keep: Seg[]): Sentence[] 
       align: c.align,
       sfx: c.sfx,
       zoom: c.zoom,
+      size: c.size ?? null,
+      dy: c.dy ?? null,
       off: false,
     }
   })
@@ -112,7 +114,7 @@ export function captionsFromSentences(sents: Sentence[], keep: Seg[]): Caption[]
       start, end, text: s.text,
       words: words.length === s.text.split(/\s+/).length ? words : [],
       emph: Object.keys(emph).length ? emph : null,
-      pos: s.pos, align: s.align, sfx: s.sfx, zoom: s.zoom,
+      pos: s.pos, align: s.align, sfx: s.sfx, zoom: s.zoom, size: s.size ?? null, dy: s.dy ?? null,
     })
   }
   return out

@@ -18,6 +18,8 @@ export interface Caption {
   align: 'left' | 'center' | 'right' | null
   sfx: string | null
   zoom: boolean | null
+  size?: number | null       // 이 문장만 글자 크기(%) — 확대 자막
+  dy?: number | null         // 이 문장만 높이(화면 높이 %, +면 위로)
 }
 
 /** 편집실 대본 패널의 문장 — 원본 시간 기준(컷을 다시 해도 흔들리지 않는 기준점) */
@@ -32,6 +34,8 @@ export interface Sentence {
   align: Caption['align']
   sfx: string | null
   zoom: boolean | null
+  size?: number | null
+  dy?: number | null
   off: boolean               // 끈 문장 (회색·취소선, 영상에서 잘림, 언제든 복원)
   reason?: string | null     // 엔진이 잘라낸 이유 (반복·추임새·잡담·AI 판단). 없으면 사람이 끈 것
 }
@@ -89,6 +93,7 @@ export interface StyleInfo {
   box: boolean; box_color: string; glow: string | null; size: number; size_v: number; max_chars: number; max_chars_v: number
   outline: number; outline_color: string; font: string; bold: boolean
   anim: AnimKind
+  pos: number; pos_v: number   // 아래에서부터 기본 높이 (화면 높이 비율) — 가로/세로 영상
 }
 
 /** 단어 애니메이션 — 엔진(styles.ANIMS)과 같은 키 */
@@ -105,6 +110,7 @@ export interface InitData {
   anims: Record<AnimKind, string>
   fonts: { file: string; url: string }[]
   emphasis: Record<string, string>
+  fx: FxCatalog
   sfx: Record<string, string>
   sfx_desc: Record<string, string>
   projects: ProjectCard[]
@@ -157,7 +163,36 @@ export interface StyleSettings {
   translate_bilingual: string     // 화면에 같이 굽는 언어 ('' = SRT 만)
 }
 /** 이 영상에만 해당하는 선택 — 프로젝트 파일에 저장 (설정이 아님) */
-export interface JobExtras { cards_titles: Record<string, string>; cards_skip: string[]; privacy_skip: string[]; bleep_skip: string[]; bleep_words: string[]; trans_edits: Record<string, Record<string, string>> }
+export interface JobExtras { cards_titles: Record<string, string>; cards_skip: string[]; privacy_skip: string[]; bleep_skip: string[]; bleep_words: string[]; trans_edits: Record<string, Record<string, string>>; items: FxItem[]; look: Look; canvas: CanvasSet }
+
+// ── 2.4 · 직접 넣는 것 (줌·사진·글자·효과음) — 엔진 fx.py 와 같은 모양. 위치는 화면 비율(%), y 는 바닥에서 위로
+export type FxKind = 'zoom' | 'image' | 'text' | 'sfx'
+export interface FxItem {
+  id: string; kind: FxKind
+  at: number                 // 원본 시간(초) — 컷을 다시 해도 그 장면에 붙어 있다
+  dur: number; x: number; y: number
+  sfx?: string | null; sfx_db?: number
+  type?: string; strength?: number                                                                     // zoom
+  path?: string; w?: number; h?: number | null; full?: boolean; round?: number; shadow?: boolean; opacity?: number; ar?: number  // image (ar = 사진 가로/세로)
+  text?: string; preset?: string; font?: string; color?: string; size?: number; sx?: number; sy?: number; rot?: number          // text
+  fx?: string                // image·text 움직임
+  name?: string              // sfx
+}
+/** 인물 보정·조명·색감 (0~100, 색감은 -100~100) */
+export type LookKey = 'smooth' | 'white' | 'tone' | 'eyes' | 'sparkle' | 'face' | 'spot' | 'bright' | 'contrast' | 'warm' | 'sat' | 'sharp'
+export type Look = Partial<Record<LookKey, number>>
+export interface CanvasSet {
+  ratio?: 'src' | '9:16' | '16:9' | '1:1' | '4:5' | '3:4' | 'custom'; w?: number; h?: number
+  res?: number               // 짧은 변 (0 = 원본, 1080 / 1440 / 2160)
+  fit?: 'cover' | 'blur' | 'white' | 'black'; cx?: number; cy?: number; zoom?: number
+  quality?: 'high' | 'ultra'; speed?: number
+}
+export interface FxCatalog {
+  zooms: { key: string; label: string; desc: string }[]; image_fx: Record<string, string>
+  texts: { presets: { key: string; label: string; color: string; line: string; box: string | null; font: string; size: number }[]; fonts: Record<string, string>; fx: Record<string, string> }
+  faces: { key: string; label: string; values: Look }[]; grades: { key: string; label: string; values: Look }[]
+}
+export interface LookClip { state: 'idle' | 'running' | 'done' | 'error'; pct: number; error: string; file?: string }
 /** 비속어 삐 자리 하나 */
 export interface BleepHit { id: string; cap: number; word: string; masked: string; start: number; end: number; level: 'strong' | 'mild' }
 export interface BleepPlan { hits: BleepHit[]; masked: string[]; level: string }
@@ -177,15 +212,16 @@ export interface BrollLibrary { ok: boolean; dir: string; keywords: BrollKeyword
 export interface BrollCue { id: string; start: number; dur: number; keyword: string; asset: string; is_video: boolean; text: string }
 
 /** 서버가 계산한 사운드 계획 — 타임라인·미리듣기가 그대로 쓴다 (완성본과 같은 규칙) */
-export interface SoundCue { at: number; name: string; label: string; why: string; prio: number; source: 'manual' | 'auto' | 'overlay' }
+export interface SoundCue { at: number; name: string; label: string; why: string; prio: number; source: 'manual' | 'auto' | 'overlay' | 'item'; db?: number }
 export interface SoundPlan {
   cues: SoundCue[]
   speech: [number, number][]
   duck: [number, number][]           // (t, dB) 0.1초 간격 목표 곡선
   levels: { speech: number; gap: number; edge: number; fade_ms: number }
   count: number; max_per_10s: number; min_gap: number | null
+  zooms?: FxItem[]                   // '강조 순간 확대' 자리 (편집본 시간)
 }
-export interface BgmTrack { name: string; stem: string; title: string; note: string }
+export interface BgmTrack { name: string; stem: string; title: string; note: string; mood?: string; artist?: string }
 /** 숏츠 한 개 — 어디를 왜 골랐는지 */
 export interface ShortInfo { file: string; start: number; end: number; duration: number; hook: string; why: string[]; score: number }
 /** 업로드 정보 — 제목 5안·설명·태그·챕터 (복사해서 바로 붙여넣기) */

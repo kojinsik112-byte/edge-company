@@ -46,11 +46,11 @@ MASTER_LUFS, MASTER_TP = -16.0, -1.5
 
 # 효과음 이름 → 실음원 파일(assets/sfx/<이름>.mp3). 없으면 sfx._synth 로 합성.
 REAL_SAMPLES: Dict[str, str] = {
-    "ding": "ping_gentle", "chime": "ping_gentle", "notify": "ping_gentle", "coin": "ping_gentle",
+    "ding": "ping_gentle",      # 나머지 벨 소리는 합성음 — 예전엔 4가지가 모두 같은 음원이라 똑같이 들렸다
     "boom": "boom_deep",
-    "pop": "pop_cute", "click": "pop_cute", "bubble": "pop_cute",
-    "whoosh": "whoosh_soft", "laser": "whoosh_soft", "rise": "whoosh_soft",
-    "sparkle": "sparkle_short", "tada": "sparkle_short",
+    "pop": "pop_cute",
+    "whoosh": "whoosh_soft",
+    "sparkle": "sparkle_short",
     "shutter": "shutter_phone",
 }
 
@@ -77,12 +77,15 @@ class Cue:
     name: str          # 효과음 이름 (sfx.SFX_LIST 키)
     why: str = ""      # 왜 넣었나 (화면 표시)
     prio: int = 9      # 0=사람이 고름, 1~ 규칙
-    source: str = "auto"  # manual / auto / overlay
+    source: str = "auto"  # manual / auto / overlay / item(사람이 직접 놓음)
+    db: float = 0.0       # 이 소리만 크게·작게
 
     def public(self) -> Dict:
         d = asdict(self)
         d["at"] = round(self.at, 3)
-        d["label"] = LABELS.get(self.name, self.name)
+        from .sfx import SFX_LIST
+
+        d["label"] = LABELS.get(self.name) or SFX_LIST.get(self.name, (self.name,))[0]
         return d
 
 
@@ -151,6 +154,15 @@ def plan_sfx(
             last_whoosh = c.at
         kept.append(c)
     return kept
+
+
+def add_items(cues: Sequence[Cue], placed: Sequence[Tuple[float, str, float]]) -> List[Cue]:
+    """사람이 직접 놓은 효과음(fx.cues_of)을 더한다. 밀도 한도는 적용하지 않고, 0.4초 안에 겹친 자동 효과음은 양보한다."""
+    from .sfx import SFX_LIST
+
+    mine = [Cue(t, n, "직접 놓음", 0, "item", db) for t, n, db in placed if n in SFX_LIST]
+    rest = [c for c in cues if c.source != "auto" or all(abs(c.at - m.at) > 0.4 for m in mine)]
+    return sorted(rest + mine, key=lambda c: c.at)
 
 
 def thin_by_priority(cands: List[Cue], *, per_10s: int = SFX_PER_10S, min_gap: float = SFX_MIN_GAP) -> List[Cue]:
@@ -225,7 +237,7 @@ def mix_sfx(
         real += int(is_real)
         if f not in peaks:
             peaks[f] = _peak_db(f)
-        sc.append(SfxCue(at=c.at, path=f, gain_db=target - peaks[f], name=c.name))
+        sc.append(SfxCue(at=c.at, path=f, gain_db=target - peaks[f] + c.db, name=c.name))
     out = mix_sfx_files(video, sc, out_path, out_cfg)
     info = {
         "count": len(cues), "real": real, "voice_tp": round(voice_tp, 1), "target_peak_db": round(target, 1),
@@ -383,9 +395,10 @@ def level_jumps(video: Path, *, max_jump_db: float = 8.0) -> Dict:
     return {"jumps": len(jumps), "where": jumps[:10], "threshold_db": max_jump_db}
 
 
-def sound_plan_public(captions: Sequence[Caption], total: float, *, auto: bool = True) -> Dict:
+def sound_plan_public(captions: Sequence[Caption], total: float, *, auto: bool = True,
+                      placed: Sequence[Tuple[float, str, float]] = ()) -> Dict:
     """편집실 표시용: 효과음 큐 + 더킹 곡선 + 말하는 구간."""
-    cues = plan_sfx(captions, auto=auto)
+    cues = add_items(plan_sfx(captions, auto=auto), placed)
     speech = speech_segments(captions)
     return {
         "cues": [c.public() for c in cues],

@@ -1,24 +1,28 @@
 import { api, pickDirectory } from '../api'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { captionsFromSentences } from '../timemap'
-import { currentKeep, go, loadBgmTracks, restoreBleep, restoreCards, scanBroll, setBleepWords, setChapterTitle, setStyle, setTime, setTransEdit, startPrivacyScan, startTranslate, toggleBleepHit, toggleBrollCue, toggleCard, togglePrivacyTrack, updateSentence, useStore } from '../store'
+import { currentKeep, go, loadBgmTracks, restoreBleep, mergeSentence, restoreCards, scanBroll, setSentenceTime, setTab, splitSentence, type Tab, setBleepWords, setChapterTitle, setStyle, setTime, setTransEdit, startPrivacyScan, startTranslate, toggleBleepHit, toggleBrollCue, toggleCard, togglePrivacyTrack, updateSentence, useStore } from '../store'
+import { canvasSize } from '../fx'
 import type { AnimKind, EmphKind } from '../types'
 import Icon from '../ui/Icon'
+import Slider from '../ui/Slider'
+import AddPanel, { SfxSelect } from './AddPanel'
+import FacePanel from './FacePanel'
+import FramePanel from './FramePanel'
 
-type Tab = 'look' | 'line' | 'sound' | 'broll' | 'cards' | 'privacy'
-const TABS: { k: Tab; l: string; i: string }[] = [{ k: 'look', l: '자막', i: 'text' }, { k: 'line', l: '이 문장', i: 'spark' }, { k: 'sound', l: '소리', i: 'sound' }, { k: 'broll', l: 'B롤', i: 'image' }, { k: 'cards', l: '카드', i: 'card' }, { k: 'privacy', l: '가리기', i: 'shield' }]
+const TABS: { k: Tab; l: string; i: string }[] = [{ k: 'look', l: '자막', i: 'text' }, { k: 'line', l: '이 문장', i: 'spark' }, { k: 'add', l: '꾸미기', i: 'zoom' }, { k: 'face', l: '보정', i: 'face' }, { k: 'frame', l: '화면', i: 'frame' }, { k: 'sound', l: '소리', i: 'sound' }, { k: 'broll', l: 'B롤', i: 'image' }, { k: 'cards', l: '카드', i: 'card' }, { k: 'privacy', l: '가리기', i: 'shield' }]
 const CYCLE: (EmphKind | null)[] = [null, 'color', 'big', 'red', 'marker']
 
 export default function StylePanel() {
   const init = useStore((s) => s.init)
-  const [tab, setTab] = useState<Tab>('look')
+  const tab = useStore((s) => s.tab)
+  const src = useStore((s) => s.srcDims)
   const style = useStore((s) => s.style)
   const job = useStore((s) => s.job)
   const cur = useStore((s) => s.cur)
   const sents = useStore((s) => s.sentences)
   const s = sents.find((x) => x.id === cur)
   const sound = useStore((x) => x.sound)
-  const tracks = useStore((x) => x.bgmTracks)
   const channels = useStore((x) => x.channels)
   const brollLib = useStore((x) => x.brollLib)
   const broll = useStore((x) => x.broll)
@@ -52,7 +56,11 @@ export default function StylePanel() {
   }
   const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
   const q = { pos: style.pos, align: style.align, scale: style.scale, offset: style.offset }
-  const playBgm = (choice: string) => { const u = api.bgmUrl(choice); if (u) { const a = new Audio(u); a.volume = 0.5; void a.play().catch(() => {}); setTimeout(() => a.pause(), 6000) } }
+  // 자막 높이: 스타일 기본 높이 + 사람이 옮긴 만큼 = 바닥에서 몇 % 인지 그대로 보여 준다
+  const [cw, ch] = canvasSize(extras.canvas, src.w || 1920, src.h || 1080)
+  const info = init?.styles.find((x) => x.key === style.style)
+  const vertical = ch > cw
+  const baseH = style.pos === 'bottom' ? Math.round((vertical ? info?.pos_v ?? 0.13 : info?.pos ?? 0.08) * 1000) / 10 : style.pos === 'middle' ? 50 : vertical ? 84 : 92
 
   return (
     <div className="pane style">
@@ -72,10 +80,11 @@ export default function StylePanel() {
             ))}
           </div>
           <div className="field"><span>위치</span>
-            <div className="seg full">{(['bottom', 'middle', 'top'] as const).map((p) => <button key={p} className={style.pos === p ? 'on' : ''} onClick={() => setStyle({ pos: p })}>{{ bottom: '아래', middle: '가운데', top: '위' }[p]}</button>)}</div>
+            <div className="seg full">{(['bottom', 'middle', 'top'] as const).map((p) => <button key={p} className={style.pos === p ? 'on' : ''} onClick={() => setStyle({ pos: p, offset: 0 })}>{{ bottom: '아래', middle: '가운데', top: '위' }[p]}</button>)}</div>
             <div className="seg full">{(['left', 'center', 'right'] as const).map((a) => <button key={a} className={style.align === a ? 'on' : ''} onClick={() => setStyle({ align: a })}>{{ left: '왼쪽', center: '중앙', right: '오른쪽' }[a]}</button>)}</div>
           </div>
-          <label className="slide">크기<input type="range" min={70} max={140} value={style.scale} onChange={(e) => setStyle({ scale: Number(e.target.value) })} /><b>{style.scale}%</b></label>
+          <Slider label="높이" hint="바닥에서" value={Math.round((baseH + style.offset) * 10) / 10} min={1} max={97} step={0.5} unit="%" base={baseH} onChange={(v) => setStyle({ offset: Math.round((v - baseH) * 10) / 10 })} />
+          <Slider label="글자 크기" value={style.scale} min={50} max={220} unit="%" base={100} onChange={(v) => setStyle({ scale: v })} />
           <div className="field">
             <span>단어 움직임</span>
             <div className="seg wrap">
@@ -146,6 +155,12 @@ export default function StylePanel() {
           <h4>이 문장</h4>
           {!s ? <div className="muted small">왼쪽 대본에서 문장을 고르면 여기서 강조와 효과음을 바꿀 수 있어요</div> : (
             <>
+              <div className="field"><span>이 자막만 크게</span>
+                <div className="seg full">{([[null, '보통'], [135, '확대'], [170, '강조'], [220, '아주 크게']] as const).map(([v, l]) => <button key={l} className={(s.size ?? null) === v ? 'on' : ''} onClick={() => updateSentence(s.id, { size: v })}>{l}</button>)}</div>
+              </div>
+              <Slider label="크기" value={s.size ?? 100} min={40} max={300} unit="%" base={100} onChange={(v) => updateSentence(s.id, { size: v === 100 ? null : v })} />
+              <Slider label="높이 옮기기" hint="+ 위로" value={s.dy ?? 0} min={-60} max={80} step={0.5} unit="%" base={0} onChange={(v) => updateSentence(s.id, { dy: v || null })} />
+              <div className="field"><span>이 자막만 위치</span><div className="seg full">{([[null, '전체와 같게'], ['bottom', '아래'], ['middle', '가운데'], ['top', '위']] as const).map(([v, l]) => <button key={l} className={(s.pos ?? null) === v ? 'on' : ''} onClick={() => updateSentence(s.id, { pos: v })}>{l}</button>)}</div></div>
               <div className="muted small">단어를 누르면 강조가 바뀌어요 (포인트색 → 크게 → 빨강 → 형광)</div>
               <div className="emph">
                 {s.text.split(/\s+/).filter(Boolean).map((tk, i) => {
@@ -158,20 +173,26 @@ export default function StylePanel() {
                   }}>{tk}{k ? ` · ${{ color: '색', big: '크게', red: '빨강', marker: '형광' }[k]}` : ''}</button>
                 })}
               </div>
-              <label className="slide">효과음
-                <select value={s.sfx || ''} onChange={(e) => updateSentence(s.id, { sfx: e.target.value || null })}>
-                  <option value="">없음</option>
-                  {Object.entries(init?.sfx || {}).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-                {s.sfx && <button className="btn sm ghost" onClick={() => new Audio(api.sfxUrl(s.sfx!)).play()}>듣기</button>}
-              </label>
+              <SfxSelect value={s.sfx} onChange={(v) => updateSentence(s.id, { sfx: v })} />
               <label className="slide">강조 순간 확대
                 <div className="seg"><button className={s.zoom ? 'on' : ''} onClick={() => updateSentence(s.id, { zoom: true })}>켜기</button><button className={!s.zoom ? 'on' : ''} onClick={() => updateSentence(s.id, { zoom: null })}>끄기</button></div>
               </label>
+              <div className="field"><span>시간 맞추기</span>
+                <div className="row nudge">
+                  <span>시작</span><button className="btn sm ghost" onClick={() => setSentenceTime(s.id, s.srcStart - 0.1, s.srcEnd)}>0.1초 빨리</button><button className="btn sm ghost" onClick={() => setSentenceTime(s.id, s.srcStart + 0.1, s.srcEnd)}>0.1초 늦게</button>
+                </div>
+                <div className="row nudge">
+                  <span>끝</span><button className="btn sm ghost" onClick={() => setSentenceTime(s.id, s.srcStart, s.srcEnd - 0.1)}>0.1초 빨리</button><button className="btn sm ghost" onClick={() => setSentenceTime(s.id, s.srcStart, s.srcEnd + 0.1)}>0.1초 늦게</button>
+                </div>
+              </div>
+              <div className="row"><button className="btn sm ghost" onClick={() => splitSentence(s.id)}>여기서 나누기</button><button className="btn sm ghost" onClick={() => mergeSentence(s.id)}>다음 자막과 합치기</button></div>
             </>
           )}
         </div>
         </>}
+        {tab === 'add' && <AddPanel />}
+        {tab === 'face' && <FacePanel />}
+        {tab === 'frame' && <FramePanel />}
         {tab === 'sound' && <>
         <div className="section sound">
           <h4>효과음과 배경음악</h4>
@@ -188,14 +209,7 @@ export default function StylePanel() {
           </div>
           <div className="opt">
             <span>배경음악 <span className="hint">말할 때 -18dB로 내려가고 쉴 때 -8dB로 올라와요 (300ms)</span></span>
-            <div className="row">
-              <select value={style.bgm_choice} onChange={(e) => setStyle({ bgm_choice: e.target.value })}>
-                <option value="">없음</option>
-                {tracks.map((t) => <option key={t.name} value={`file:${t.name}`}>{t.note || t.title}</option>)}
-                {Object.entries(init?.bgm_moods || {}).map(([k, l]) => <option key={k} value={`mood:${k}`}>{l} (엔진 합성)</option>)}
-              </select>
-              {style.bgm_choice && <button className="btn sm ghost" onClick={() => playBgm(style.bgm_choice)}>듣기</button>}
-            </div>
+            <BgmPicker />
             {style.bgm_choice && (
               <div className="seg">{([[-4, '조용히'], [0, '보통'], [3, '크게']] as const).map(([v, l]) => <button key={v} className={style.bgm_level === v ? 'on' : ''} onClick={() => setStyle({ bgm_level: v })}>{l}</button>)}</div>
             )}
@@ -381,5 +395,39 @@ export default function StylePanel() {
         </>}
       </div>
     </div>
+  )
+}
+
+const MOODS: Record<string, string> = { bright: '밝은', energetic: '신나는', calm: '잔잔한', emotional: '감성', luxury: '고급스러운', epic: '웅장한', funny: '재미있는', tense: '긴장' }
+/** 배경음악 목록 — 분위기로 거르고, 누르면 고르고, 재생 단추로 들어 본다 */
+function BgmPicker() {
+  const tracks = useStore((x) => x.bgmTracks)
+  const moods = useStore((x) => x.init?.bgm_moods) || {}
+  const choice = useStore((x) => x.style.bgm_choice)
+  const [mood, setMood] = useState('')
+  const [now, setNow] = useState('')
+  const el = useRef<HTMLAudioElement | null>(null)
+  useEffect(() => () => el.current?.pause(), [])
+  const listen = (c: string) => {
+    el.current?.pause()
+    if (now === c) { setNow(''); return }
+    const a = new Audio(api.bgmUrl(c)); a.volume = 0.5; a.onended = () => setNow(''); el.current = a; setNow(c)
+    void a.play().catch(() => setNow(''))
+  }
+  const rows = [...tracks.filter((t) => !mood || t.mood === mood).map((t) => ({ c: `file:${t.name}`, t: t.mood ? t.title : t.note || t.title, n: t.mood ? t.note : '유료 구독 음원 · 판매용 영상은 사용 조건 확인', free: !!t.mood })).sort((a, b) => Number(b.free) - Number(a.free)),
+    ...(mood ? [] : Object.entries(moods).map(([k, l]) => ({ c: `mood:${k}`, t: l, n: '프로그램이 만든 간단한 음악', free: true })))]
+  return (
+    <>
+      <div className="chips"><button className={!mood ? 'on' : ''} onClick={() => setMood('')}>전체</button>{Object.entries(MOODS).map(([k, l]) => <button key={k} className={mood === k ? 'on' : ''} onClick={() => setMood(k)}>{l}</button>)}</div>
+      <ul className="bgmlist">
+        <li className={!choice ? 'on' : ''}><i /><button className="nm" onClick={() => setStyle({ bgm_choice: '' })}><b>배경음악 없음</b></button></li>
+        {rows.map((r) => (
+          <li key={r.c} className={choice === r.c ? 'on' : ''}>
+            <button className="pl" aria-label={now === r.c ? '멈춤' : `${r.t} 듣기`} onClick={() => listen(r.c)}><Icon name={now === r.c ? 'pause' : 'play'} size={13} /></button>
+            <button className="nm" onClick={() => setStyle({ bgm_choice: r.c })}><b>{r.t}</b><span>{r.n}</span></button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

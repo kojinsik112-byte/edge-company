@@ -38,6 +38,23 @@ SFX_LIST: Dict[str, Tuple[str, str]] = {
     "bubble": ("뽀록", "물방울 — 귀여운 강조"),
     "laser": ("삐융", "레이저 — 빠른 전환"),
     "clap": ("박수", "짧은 박수 — 축하·마무리"),
+    # ── 2.4 추가 ──
+    "surprise": ("헉!", "높게 치솟는 놀람 — 깜짝 놀라는 순간"),
+    "impact": ("쾅", "크게 내려치는 소리 — 큰 글자 등장"),
+    "suspense": ("두근두근", "심장 박동 — 긴장·기대"),
+    "question": ("으잉?", "끝이 올라가는 소리 — 물음표·의문"),
+    "wrong": ("땡", "오답 버저 — 틀린 상식·나쁜 예"),
+    "typing": ("타닥타닥", "키보드 — 글자가 나타날 때"),
+    "swipe": ("샥", "아주 짧은 넘김 — 사진 넣을 때"),
+    "swoosh_big": ("후우웅", "길고 큰 바람 — 큰 장면 전환"),
+    "riser": ("고조", "점점 높아지는 소리 — 공개 직전"),
+    "drop": ("뚝 떨어짐", "아래로 떨어지는 소리 — 가격 인하·허탈"),
+    "tick": ("째깍째깍", "시계 — 마감·시간 재촉"),
+    "bell": ("종", "길게 울리는 종 — 시작·알림"),
+    "slide_up": ("뾰로롱", "빠르게 올라가는 음 — 귀여운 등장"),
+    "scratch": ("끼익", "멈칫하는 소리 — 잠깐만요!"),
+    "cash": ("착칭", "계산대 소리 — 가격·혜택"),
+    "magic": ("마법", "반짝이며 흐르는 소리 — 전후 비교·변신"),
 }
 
 # 사람이 효과음을 안 골랐을 때, 강조 종류별 자동 효과음
@@ -72,6 +89,16 @@ def _place(np, out, sig, at: float):
     j = min(len(out), i + len(sig))
     if i < len(out):
         out[i:j] += sig[: j - i]
+
+
+def _lp(np, x, a: float):
+    """1차 저역통과 (a 가 작을수록 어두운 소리)."""
+    out = np.empty_like(x)
+    acc = 0.0
+    for i, v in enumerate(x.tolist()):
+        acc += a * (v - acc)
+        out[i] = acc
+    return out
 
 
 def _synth(name: str):
@@ -197,6 +224,100 @@ def _synth(name: str):
             n = int(SR * 0.04)
             hit = np.diff(rng.standard_normal(n), prepend=0) * _env(np, n, 0.0008, 0.01)
             _place(np, out, hit * float(rng.uniform(0.5, 1.0)), k * 0.07 + float(rng.uniform(0, 0.02)))
+    elif name == "surprise":
+        n = int(SR * 0.75)
+        t = np.arange(n) / SR
+        f = 520 + 900 * np.clip(t / 0.09, 0, 1) ** 2 + 18 * np.sin(2 * math.pi * 22 * t)
+        ph = 2 * math.pi * np.cumsum(f) / SR
+        out = (np.sin(ph) + 0.4 * np.sin(1.5 * ph) + 0.25 * np.sin(2 * ph)) * _env(np, n, 0.004, 0.24)
+    elif name == "impact":
+        n = int(SR * 1.1)
+        t = np.arange(n) / SR
+        out = np.sin(2 * math.pi * np.cumsum(140 * np.exp(-t * 11) + 38) / SR) * _env(np, n, 0.001, 0.3)
+        out = np.tanh(out * 2.2) + 0.7 * _lp(np, rng.standard_normal(n), 0.35) * _env(np, n, 0.0008, 0.07)
+    elif name == "suspense":
+        out = np.zeros(int(SR * 1.9))
+        for at, amp in ((0.0, 1.0), (0.2, 0.7), (0.85, 1.0), (1.05, 0.7)):
+            n = int(SR * 0.32)
+            t = np.arange(n) / SR
+            _place(np, out, amp * np.tanh(1.8 * np.sin(2 * math.pi * np.cumsum(70 * np.exp(-t * 9) + 52) / SR)) * _env(np, n, 0.004, 0.08), at)
+    elif name == "question":
+        n = int(SR * 0.5)
+        t = np.arange(n) / SR
+        f = 330 + 420 * np.clip((t - 0.14) / 0.3, 0, 1) ** 1.6
+        ph = 2 * math.pi * np.cumsum(f) / SR
+        out = (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.25 * np.sin(3 * ph)) * np.sin(np.pi * np.clip(t / 0.5, 0, 1)) ** 0.5
+    elif name == "wrong":
+        n = int(SR * 0.7)
+        t = np.arange(n) / SR
+        out = sum(np.sin(2 * math.pi * 155 * h * t) / h + np.sin(2 * math.pi * 164 * h * t) / h for h in (1, 2, 3, 4, 5, 6, 7))
+        out = np.tanh(out) * np.clip(t / 0.005, 0, 1) * np.clip((0.62 - t) / 0.06, 0, 1)
+    elif name == "typing":
+        out = np.zeros(int(SR * 1.05))
+        at = 0.0
+        while at < 0.95:
+            n = int(SR * 0.045)
+            t = np.arange(n) / SR
+            hit = (rng.standard_normal(n) * 0.8 + np.sin(2 * math.pi * float(rng.uniform(1500, 2300)) * t)) * _env(np, n, 0.0004, 0.005)
+            _place(np, out, hit * float(rng.uniform(0.6, 1.0)), at)
+            at += float(rng.uniform(0.065, 0.12))
+    elif name == "swipe":
+        n = int(SR * 0.2)
+        u = np.arange(n) / n
+        out = np.diff(_lp(np, rng.standard_normal(n), 0.5), prepend=0) * np.sin(np.pi * u ** 0.6) ** 3
+    elif name == "swoosh_big":
+        n = int(SR * 1.1)
+        u = np.arange(n) / n
+        noise = rng.standard_normal(n)
+        low, high = _lp(np, noise, 0.02), _lp(np, noise, 0.18)
+        w = np.sin(np.pi * u) ** 2
+        out = (low * 5 * (1 - w) + high * 1.8 * w) * np.sin(np.pi * u) ** 1.6
+    elif name == "riser":
+        n = int(SR * 1.6)
+        t = np.arange(n) / SR
+        u = t / t[-1]
+        ph = 2 * math.pi * np.cumsum(180 * 2 ** (u * 2.6)) / SR
+        out = (np.sin(ph) + 0.5 * np.sin(1.498 * ph) + 0.8 * _lp(np, rng.standard_normal(n), 0.3) * u) * u ** 1.7 * np.clip((1 - u) / 0.015, 0, 1)
+    elif name == "drop":
+        n = int(SR * 0.8)
+        t = np.arange(n) / SR
+        ph = 2 * math.pi * np.cumsum(1250 * np.exp(-t * 3.6) + 90) / SR
+        out = (np.sin(ph) + 0.2 * np.sin(2 * ph)) * np.clip(t / 0.01, 0, 1) * np.clip((0.8 - t) / 0.12, 0, 1)
+    elif name == "tick":
+        out = np.zeros(int(SR * 2.0))
+        for k in range(4):
+            n = int(SR * 0.06)
+            t = np.arange(n) / SR
+            f = 2600 if k % 2 == 0 else 1900
+            _place(np, out, (np.sin(2 * math.pi * f * t) + 0.4 * rng.standard_normal(n)) * _env(np, n, 0.0004, 0.009), k * 0.5)
+    elif name == "bell":
+        n = int(SR * 2.0)
+        t = np.arange(n) / SR
+        out = sum(a * np.sin(2 * math.pi * 620 * r * t) * np.exp(-t / d)
+                  for r, a, d in ((0.5, 0.35, 1.1), (1, 1, 0.8), (1.19, 0.5, 0.6), (1.56, 0.35, 0.4), (2.0, 0.45, 0.35), (2.74, 0.25, 0.2), (3.76, 0.15, 0.12)))
+        out *= np.clip(t / 0.002, 0, 1) * np.clip((2.0 - t) / 0.2, 0, 1)
+    elif name == "slide_up":
+        out = np.zeros(int(SR * 0.8))
+        for k, f in enumerate((1046.5, 1174.7, 1318.5, 1568.0, 1760.0, 2093.0, 2637.0)):
+            _place(np, out, _bell(np, f, 0.3, 0.09) * 0.7, k * 0.045)
+    elif name == "scratch":
+        n = int(SR * 0.42)
+        t = np.arange(n) / SR
+        rate = np.where(t < 0.16, 1 + 4 * t / 0.16, np.maximum(0.15, 4.5 - 14 * (t - 0.16)))
+        src = _lp(np, rng.standard_normal(4096), 0.55)
+        idx = np.cumsum(rate) * 0.55
+        out = src[idx.astype(int) % 4096] * (0.4 + 0.6 * np.sin(2 * math.pi * np.cumsum(260 * rate) / SR)) * np.clip(t / 0.01, 0, 1) * np.clip((0.42 - t) / 0.08, 0, 1)
+    elif name == "cash":
+        out = np.zeros(int(SR * 1.0))
+        n = int(SR * 0.09)
+        _place(np, out, rng.standard_normal(n) * _env(np, n, 0.0008, 0.018) * 0.8, 0.0)
+        for at, f in ((0.12, 2093.0), (0.12, 2637.0), (0.17, 3136.0)):
+            _place(np, out, _bell(np, f, 0.8, 0.22) * 0.7, at)
+    elif name == "magic":
+        out = np.zeros(int(SR * 1.7))
+        for k in range(22):
+            f = 1046.5 * 2 ** ((k % 5) * 2 / 12 + (k // 5) * 0.5)
+            _place(np, out, _bell(np, min(f, 6500), 0.5, 0.13) * (0.35 + 0.02 * k), k * 0.048)
     else:
         raise KeyError(name)
     # 효과음끼리 체감 크기를 맞춘다: 평균 세기(RMS) 0.22 목표, 단 최고점은 0.9 넘지 않게

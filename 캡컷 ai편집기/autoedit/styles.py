@@ -49,7 +49,7 @@ class SubStyle:
     pop_in: bool = True          # 구절 등장 시 살짝 떠오르기
     fade_ms: int = 0             # 구절 페이드 인/아웃(ms)
     pos: float = 0.085           # 가로 영상: 아래에서부터 위치 (화면 높이 대비)
-    pos_v: float = 0.30          # 세로 영상: 아래에서부터 위치 (폰 UI 피함)
+    pos_v: float = 0.13          # 세로 영상: 아래에서부터 위치 (편집실 '높이'로 더 올리고 내린다)
     spacing: float = 0.0         # 자간 (글자 크기 대비)
     strip_punct: bool = True     # 마침표·쉼표 숨기기 (캡컷식 깔끔한 자막)
     preview_bg: str = "#2B3440"  # 미리보기 카드 배경
@@ -275,6 +275,51 @@ STYLES: Dict[str, SubStyle] = {
             fade_ms=150,
             preview_bg="#C9CDD4",
             anim="none",
+        ),
+        # ── 2.4 추가 ──
+        SubStyle(
+            key="tv", label="방송 노랑", desc="노란 굵은 글씨에 두꺼운 검정 테두리. 어떤 화면에서도 읽혀요 — 정보·뉴스형",
+            font="Pretendard", text="#FFE23F", outline=0.13, shadow=0.04, keyword="#FFFFFF", anim="none", size=0.062, size_v=0.078,
+        ),
+        SubStyle(
+            key="shout", label="외침", desc="흰 굵은 글씨에 빨간 테두리. 놀람·경고·반전에 강해요",
+            font="Black Han Sans", bold=False, outline_color="#D3121E", outline=0.14, shadow=0.06, active="#FFF06A", active_scale=118,
+            keyword="#FFF06A", size=0.072, size_v=0.092, max_chars_v=9, preview_bg="#3A2224", anim="bounce",
+        ),
+        SubStyle(
+            key="cobalt", label="코발트", desc="흰 굵은 글씨에 파란 테두리. 시원하고 또렷한 회사 영상용",
+            font="Black Han Sans", bold=False, outline_color="#0B57C9", outline=0.13, shadow=0.03, active="#BFE3FF", active_scale=110,
+            keyword="#FFE14D", preview_bg="#22344F",
+        ),
+        SubStyle(
+            key="mint", label="민트 라벨", desc="민트색 판 위 짙은 글씨. 생활 꿀팁·후기·브이로그",
+            font="Do Hyeon", bold=False, box=True, box_color="#8FF0D0", box_alpha=0x0C, outline=0.30, text="#0D3B33", keyword="#C2255C",
+            size=0.060, size_v=0.076, strip_punct=True, preview_bg="#33433F", anim="none", fade_ms=100, pop_in=False,
+        ),
+        SubStyle(
+            key="note", label="메모지", desc="노란 메모지 위 동글동글한 글씨. 귀엽고 친근한 설명",
+            font="Jua", bold=False, box=True, box_color="#FFF1A8", box_alpha=0x06, outline=0.32, text="#3A2C12", keyword="#D9480F",
+            size=0.060, size_v=0.076, preview_bg="#4A4334", anim="none",
+        ),
+        SubStyle(
+            key="red", label="속보", desc="빨간 판 위 흰 굵은 글씨. 할인·마감·중요 공지",
+            font="Pretendard", box=True, box_color="#D3121E", box_alpha=0x08, outline=0.30, text="#FFFFFF", keyword="#FFE14D",
+            size=0.056, size_v=0.072, preview_bg="#3A2A2C", anim="none", pop_in=False,
+        ),
+        SubStyle(
+            key="candy", label="캔디", desc="분홍 테두리의 통통한 글씨. 말하는 단어가 통통 튀어요",
+            font="Jua", bold=False, outline_color="#E64980", outline=0.15, active="#FFF3BF", active_scale=116, keyword="#FFF3BF",
+            size=0.068, size_v=0.086, preview_bg="#4A2F3B", anim="bounce",
+        ),
+        SubStyle(
+            key="thin", label="얇은 흰색", desc="가늘고 넓은 흰 글씨에 옅은 그림자. 인테리어·풍경 영상에 조용히",
+            font="Pretendard", bold=False, outline=0.03, outline_alpha=0x90, shadow=0.03, shadow_alpha=0x70, blur=0.03, spacing=0.05,
+            size=0.046, size_v=0.058, max_chars=24, max_chars_v=14, keyword="#FFE9A8", pop_in=False, fade_ms=200, anim="none",
+        ),
+        SubStyle(
+            key="novel", label="감성 명조", desc="따뜻한 크림색 명조에 부드러운 그림자. 사연·감사·엔딩 멘트",
+            font="Gowun Batang", fallback="Batang", text="#FFF6E3", outline=0.05, outline_alpha=0x60, shadow=0.05, shadow_alpha=0x50, blur=0.04,
+            size=0.056, size_v=0.070, max_chars=22, max_chars_v=12, keyword="#FFC9A3", pop_in=False, fade_ms=240, anim="none", preview_bg="#3B332B",
         ),
     ]
 }
@@ -557,7 +602,8 @@ class Phrase:
     breaks: Set[int]
     pos: Optional[str]
     align: Optional[str]
-    scale: float = 1.0   # 아주 긴 문장은 한 화면에 담으려고 글자를 살짝 줄임
+    scale: float = 1.0   # 이 문장만의 글자 크기 배율 (확대 자막)
+    dy: float = 0.0      # 이 문장만의 높이 조절 (화면 높이 %, +면 위로)
 
 
 def make_phrases(captions: List[Caption], max_chars: int, max_lines: int = MAX_LINES) -> List[Phrase]:
@@ -575,9 +621,9 @@ def make_phrases(captions: List[Caption], max_chars: int, max_lines: int = MAX_L
             continue
         emph = dict(cap.emph or {})
         text = cap.text.strip()
-        shrink = 1.0
+        shrink = min(4.0, max(0.4, float(cap.size) / 100)) if cap.size else 1.0
         if "\n" not in text:
-            text = "\n".join(wrap_ko(text, line_len))
+            text = "\n".join(wrap_ko(text, line_len if shrink == 1.0 else max(3, int(line_len / shrink))))
         lines = [ln.split() for ln in text.split("\n") if ln.strip()]
         # 줄 → 단어 번호 범위
         groups: List[List[int]] = []
@@ -596,7 +642,7 @@ def make_phrases(captions: List[Caption], max_chars: int, max_lines: int = MAX_L
             for g in screen[:-1]:
                 acc += len(g)
                 br.add(acc - 1)
-            phrases.append(Phrase(ws, ws[0].start, ws[-1].end, local, br, cap.pos, cap.align, shrink))
+            phrases.append(Phrase(ws, ws[0].start, ws[-1].end, local, br, cap.pos, cap.align, shrink, float(cap.dy or 0)))
 
     # 표시 시간: 다음 구절 시작 전까지(최대 0.6초 여유), 너무 짧으면 늘림
     for i, ph in enumerate(phrases):
@@ -671,7 +717,7 @@ def _render_text(
             else:
                 size_tag += f"\\t(0,90,\\fscx{target}\\fscy{target})"
         if hidden:
-            size_tag += "\\alpha&HFF&"
+            size_tag += "\\alpha&HFF&" + ("\\1a&H98&" if st.box and mode == "main" else "")   # 상자형은 빈 상자로 보이지 않게 흐리게 미리 보인다
         reset = "\\fscx100\\fscy100" + ("\\alpha&H00&" if hidden else "")
 
         if mode == "glow":
@@ -811,7 +857,14 @@ def build_ass(
             "bottom": height - margin_v,
             "middle": height // 2,
             "top": int(height * 0.08) if not vertical else int(height * 0.16),
-        }[pos] - off
+        }[pos] - off - int(height * ph.dy / 100)
+        # 글자가 화면 밖으로 나가지 않게 가둔다
+        k = ph.scale
+        pfs, ol = fs * k, outline * k
+        th, edge = (len(ph.breaks) + 1) * pfs * 1.15, int(height * 0.012)
+        lo = {"bottom": th, "middle": th / 2, "top": 0}[pos] + edge
+        hi = height - {"bottom": 0, "middle": th / 2, "top": th}[pos] - edge
+        y = int(min(max(y, lo), hi)) if lo < hi else int((lo + hi) / 2)
 
         if st.active and anim != "none":
             segs = []
@@ -826,12 +879,12 @@ def build_ass(
             segs = [(ph.start, ph.end, None)]
 
         has_marker = any(v == "marker" for v in ph.emph.values()) and not st.box
-        for k, (s, e, active) in enumerate(segs):
-            first = k == 0
-            last = k == len(segs) - 1
+        for si, (s, e, active) in enumerate(segs):
+            first = si == 0
+            last = si == len(segs) - 1
             lead = f"\\an{an}"
-            if getattr(ph, "scale", 1.0) < 0.999:
-                lead += f"\\fs{int(fs * ph.scale)}"
+            if k != 1.0:
+                lead += f"\\fs{int(pfs)}\\bord{ol:.1f}"
             if st.pop_in and first:
                 lead += f"\\move({x},{y + rise},{x},{y},0,120)\\alpha&HFF&\\t(0,90,\\alpha&H00&)"
             else:
@@ -840,18 +893,19 @@ def build_ass(
                 lead += f"\\fad({st.fade_ms if first else 0},{st.fade_ms if last else 0})"
             if st.blur:
                 lead += f"\\blur{max(1.0, fs * st.blur):.1f}"
-            body = _render_text(ph, st, active, outline=outline, anim=anim)
+            body = _render_text(ph, st, active, outline=ol, anim=anim)
             lines.append(f"Dialogue: 2,{_t(s)},{_t(e)},Main,,0,0,0,,{{{lead}}}{body}\n")
             if has_marker:
-                mlead = lead.replace("\\alpha&HFF&\\t(0,90,\\alpha&H00&)", "")
+                mlead = lead.replace(f"\\bord{ol:.1f}", f"\\bord{pfs * 0.14:.1f}").replace("\\alpha&HFF&\\t(0,90,\\alpha&H00&)", "")
                 mbody = _render_text(ph, st, active, mode="marker", anim=anim)
                 lines.append(
                     f"Dialogue: 1,{_t(s)},{_t(e)},Marker,,0,0,0,,{{{mlead}\\3a&HFF&}}{mbody}\n"
                 )
             if st.glow:
+                glead = lead.replace(f"\\bord{ol:.1f}", f"\\bord{pfs * 0.16:.1f}")
                 gbody = _render_text(ph, st, active, mode="glow", anim=anim)
                 lines.append(
-                    f"Dialogue: 0,{_t(s)},{_t(e)},Glow,,0,0,0,,{{{lead}\\blur{max(4, fs // 9)}}}{gbody}\n"
+                    f"Dialogue: 0,{_t(s)},{_t(e)},Glow,,0,0,0,,{{{glead}\\blur{max(4, fs // 9)}}}{gbody}\n"
                 )
     return "".join(lines)
 

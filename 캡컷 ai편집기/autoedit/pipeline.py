@@ -239,7 +239,7 @@ def _speech_only_cut(
             if not ws:
                 continue
             clean_kept.append(Caption(c.start, c.end, " ".join(w.text for w in ws), ws,
-                                      emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom))
+                                      emph=c.emph, pos=c.pos, align=c.align, sfx=c.sfx, zoom=c.zoom, size=c.size, dy=c.dy))
         else:
             clean_kept.append(c)
     new_caps = _remap_pro(clean_kept, emap)
@@ -273,6 +273,34 @@ def _finish(
         if blurred:
             clean = blurred
             result.steps.append(f"가리기 얼굴 {result.privacy['faces']}·번호판 {result.privacy['plates']}")
+    # 꾸미기(2.4): 인물 보정·조명·색감 / 화면 크기 / 줌·사진·글자·직접 놓은 효과음
+    from dataclasses import replace as _with
+
+    from . import compose as _compose
+    from . import fx as _fx
+    from .beauty import clean_look, is_active
+
+    fxc = config.fx
+    look, canvas = clean_look(fxc.look), _compose.clean_canvas(fxc.canvas)
+    items = _fx.clean_items(fxc.items)
+    items = [i for i in items if i["at"] < probe_duration(clean)]
+    sub_cfg = config.subtitle
+    if sub_cfg.burn_in and sub_cfg.punch_zoom and captions:
+        items = sorted(items + _fx.auto_zooms(captions, sub_cfg.zoom_strength), key=lambda i: i["at"])
+    sub_cfg = _with(sub_cfg, punch_zoom=False)      # 줌은 compose 가 한다 (정수 픽셀로 떨리던 ffmpeg 줌 대체)
+    if canvas["quality"] == "ultra":
+        config.output.crf, config.output.inter_crf = min(config.output.crf, 13), min(config.output.inter_crf, 9)
+        config.output.audio_bitrate = "320k"
+        if config.output.preset == "medium":
+            config.output.preset = "slow"
+    look_store = Path(fxc.store) if fxc.store else None
+    if is_active(look):
+        result.steps.append("인물 보정·색감")
+        if config.shorts.enabled:                   # 숏츠도 보정된 화면에서 나오도록 clean 을 먼저 바꾼다
+            clean = _compose.apply(clean, work_dir / "look.mp4", config.output, look=look, store=look_store, label="인물 보정")
+            look = None
+    src_dims = probe_dimensions(clean) or (config.output.width, config.output.height)
+    cw, ch = _compose.canvas_size(canvas, *src_dims)
     # 비속어 삐 — 소리는 clean 에서 바로(숏츠도 삐 처리), 자막 글자는 가린 복사본으로 (원문 보존)
     bl = config.bleep
     orig_captions = captions          # 번역 캐시·사람이 고친 번역은 원문 기준이라 원문을 따로 들고 간다
@@ -301,7 +329,7 @@ def _finish(
 
         cards = plan_cards(captions, probe_duration(clean), ic)
         if cards:
-            dims = probe_dimensions(clean) or (config.output.width, config.output.height)
+            dims = (cw, ch)
             cards_ass = cards_ass_parts(cards, dims[0], dims[1], accent=ic.accent, sub_pos=config.subtitle.pos)
             result.cards = [c.public() for c in cards]
             nn, nc = sum(1 for c in cards if c.kind == "number"), sum(1 for c in cards if c.kind == "chapter")
@@ -329,7 +357,7 @@ def _finish(
             result.translations[lang] = str(p)
             done_langs.append(lang)
             if lang == tc.bilingual:
-                dims = probe_dimensions(clean) or (config.output.width, config.output.height)
+                dims = (cw, ch)
                 sc = config.subtitle
                 trans_ass = trans_ass_parts(captions, lines, dims[0], dims[1], lang, style_key=sc.style,
                                             pos=sc.pos, align=sc.align, scale=sc.scale, offset=sc.offset)
@@ -338,9 +366,12 @@ def _finish(
             result.steps.append("번역 자막 " + "·".join(LANGS[l][0] for l in done_langs) + f" ({trs.engine.label.split(' — ')[0]})")
     # 카드 + 이중 자막 = 자막과 같은 ASS 문서
     extra_ass = None
-    if cards_ass or trans_ass:
-        extra_ass = ((cards_ass[0] if cards_ass else []) + (trans_ass[0] if trans_ass else []),
-                     (cards_ass[1] if cards_ass else []) + (trans_ass[1] if trans_ass else []))
+    from .texts import text_ass
+
+    txt_ass = text_ass(items, cw, ch)
+    parts = [p for p in (cards_ass, trans_ass, txt_ass) if p and p[1]]
+    if parts:
+        extra_ass = (sum((list(p[0]) for p in parts), []), sum((list(p[1]) for p in parts), []))
     # B롤 컷어웨이 (자막보다 먼저 — 자막이 B롤 위에 얹히도록). 숏츠는 B롤 없는 clean 에서 만든다.
     main = clean
     if config.broll.enabled and captions:
@@ -351,6 +382,13 @@ def _finish(
             main = apply_broll(clean, cues, work_dir / "broll.mp4", config.output)
             result.steps.append(f"B롤 {len(cues)}개")
             result.broll = [c.public() for c in cues]
+    done = _compose.apply(main, work_dir / "compose.mp4", config.output, look=look, items=items, canvas=canvas, store=look_store)
+    if done != main:
+        main = done
+        n_img, n_zoom = len(_fx.of_kind(items, "image")), len(_fx.of_kind(items, "zoom"))
+        result.steps.append(f"화면 {cw}×{ch}" + (f" · 줌 {n_zoom}" if n_zoom else "") + (f" · 사진 {n_img}" if n_img else ""))
+    if txt_ass[1]:
+        result.steps.append(f"글자 {len(_fx.of_kind(items, 'text'))}개")
     clean_for_subs = main
     if config.subtitle.burn_in and captions:
         logger.info("자막 번인(굽기)")
@@ -359,7 +397,7 @@ def _finish(
             clean_for_subs,
             captions,
             burned,
-            config.subtitle,
+            sub_cfg,
             config.output,
             work_dir,
             width=config.output.width,
@@ -399,10 +437,11 @@ def _finish(
             main = with_ov
             result.steps.append(f"로고 {len(overlays)}개")
 
-    if captions or overlays:
-        from .sound import mix_sfx, plan_sfx
+    placed = _fx.cues_of(items)
+    if captions or overlays or placed:
+        from .sound import add_items, mix_sfx, plan_sfx
 
-        cues = plan_sfx(captions or [], auto=config.subtitle.auto_sfx, extra=sfx_cues(overlays))
+        cues = add_items(plan_sfx(captions or [], auto=config.subtitle.auto_sfx, extra=sfx_cues(overlays)), placed)
         if cues:
             logger.info("효과음 %d개 배치 (%s)", len(cues),
                         ", ".join(f"{c.at:.1f}s {c.name}·{c.why}" for c in cues[:8]) + (" …" if len(cues) > 8 else ""))
@@ -427,10 +466,11 @@ def _finish(
             captions,
             config.shorts,
             config.output,
-            config.subtitle,
+            sub_cfg,
             stem,
             keywords,
             overlays,
+            items=items,
             report=result.shorts_info,
         )
         if result.shorts:
@@ -834,6 +874,10 @@ def render_final(
             clean_video = change_speed(clean_video, sp, work_dir / "speed.mp4", config.output)
             captions = scale_captions(captions, sp)
             overlays = scale_overlays(overlays or [], sp)
+            if config.fx.items:
+                from .fx import scale_items
+
+                config.fx.items = scale_items(config.fx.items, sp)
             result.steps.append(f"속도 {sp:g}배")
         if captions:
             # SRT 는 완성본(속도 반영) 시간 기준

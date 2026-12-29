@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { installUpdate, restartEngine } from './api'
-import { boot, go, reset, setUpdatePct, toast, useStore, type Screen } from './store'
+import { boot, go, redo, reset, undo, setUpdatePct, toast, useStore, type Screen } from './store'
 import Setup from './screens/Setup'
 import Home from './screens/Home'
 import Working from './screens/Working'
@@ -24,6 +24,9 @@ export default function App() {
   const offlineSince = useStore((s) => s.offlineSince)
   const update = useStore((s) => s.update)
   const updatePct = useStore((s) => s.updatePct)
+  const canUndo = useStore((s) => s.canUndo)
+  const canRedo = useStore((s) => s.canRedo)
+  const savedAt = useStore((s) => s.savedAt)
   const [now, setNow] = useState(Date.now())
   useEffect(() => { void boot() }, [])
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t) }, [])
@@ -60,6 +63,11 @@ export default function App() {
           <button className="btn sm" onClick={() => { setUpdatePct(0); installUpdate(setUpdatePct).catch(() => { setUpdatePct(-1); toast('업데이트를 받지 못했어요. 나중에 다시 시도해 주세요') }) }}>새 버전 {update.version} 설치</button>
         )}
         {updatePct >= 0 && <span className="status">업데이트 받는 중 {updatePct}%</span>}
+        {screen === 'room' && <div className="hist">
+          {savedAt && <span className="muted small">{savedAt} 자동 저장됨</span>}
+          <button aria-label="되돌리기" title="되돌리기 (Ctrl+Z)" disabled={!canUndo} onClick={undo}><Icon name="undo" size={18} /></button>
+          <button aria-label="다시 하기" title="다시 하기 (Ctrl+Y)" disabled={!canRedo} onClick={redo}><Icon name="redo" size={18} /></button>
+        </div>}
         {screen === 'room' && <button className="btn sm primary" onClick={() => go('export')} disabled={syncing}><Icon name="export" size={16} />내보내기</button>}
         <WindowControls />
       </header>

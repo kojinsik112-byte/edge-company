@@ -10,10 +10,10 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   clearScreen: false,
   server: {
-    port: 1420,
+    port: Number(process.env.EDGE_VITE_PORT || 1420),
     strictPort: true,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8818', changeOrigin: true },
+      '/api': { target: `http://127.0.0.1:${process.env.EDGE_STUDIO_API_PORT || 8818}`, changeOrigin: true },
     },
   },
   envPrefix: ['VITE_', 'TAURI_'],
