@@ -84,6 +84,10 @@ def _busy() -> JSONResponse:
 # ───────────────────────────── 편집자 중계 ─────────────────────────────
 
 _NARRATE = [
+    (r"비속어 (\d+)곳", lambda m: f"비속어 {m.group(1)}곳을 삐 처리했어요"),
+    (r"비속어 삐: 가릴 말 없음", lambda m: "비속어는 없었어요"),
+    (r"번역 모델 내려받기", lambda m: "번역 모델을 처음 한 번 내려받고 있어요 (467MB)"),
+    (r"번역 (\S+) (\d+)줄", lambda m: f"{m.group(1)} 자막 {m.group(2)}줄을 번역했어요"),
     (r"HDR\(.*?\) 영상 → SDR", lambda m: "폰 HDR 영상이라 색을 일반 화면용으로 맞췄어요"),
     (r"오디오 개선", lambda m: "잡음을 줄이고 소리 크기를 유튜브 기준으로 맞췄어요"),
     (r"Whisper 모델 로딩: (\S+)", lambda m: "받아쓰기를 시작할게요"),
@@ -187,6 +191,7 @@ def init():
     return {
         "settings": st.load_settings(),
         "api_key": st.has_api_key(),
+        "langs": __import__("autoedit.translate", fromlist=["public_langs"]).public_langs(),
         "styles": [
             {"key": s.key, "label": s.label, "desc": s.desc, "font_ok": font_available(s.font), "text": s.text,
              "active": s.active, "keyword": s.keyword, "box": s.box, "box_color": s.box_color, "glow": s.glow,
@@ -470,6 +475,12 @@ def extras_put(jid: str, body: Dict[str, Any] = Body(...)):
         job.cards_skip = [str(x) for x in body["cards_skip"]]
     if isinstance(body.get("privacy_skip"), list):
         job.privacy_skip = [str(x) for x in body["privacy_skip"]]
+    if isinstance(body.get("bleep_skip"), list):
+        job.bleep_skip = [str(x) for x in body["bleep_skip"]]
+    if isinstance(body.get("bleep_words"), list):
+        job.bleep_words = [str(x).strip()[:20] for x in body["bleep_words"] if str(x).strip()][:50]
+    if isinstance(body.get("trans_edits"), dict):
+        job.trans_edits = {str(k): {str(a): str(b)[:300] for a, b in v.items() if str(b).strip()} for k, v in body["trans_edits"].items() if isinstance(v, dict)}
     if job.out_dir.exists():
         st._save_project(job)
     return {"ok": True, **job.extras()}
@@ -491,6 +502,62 @@ def privacy_scan(jid: str, body: Dict[str, Any] = Body(default={})):
 def privacy_get(jid: str, faces: int = 0, plates: int = 0, keep_main: int = 1):
     job = _job(jid)
     return st.privacy_state(job, {"privacy_faces": bool(faces), "privacy_plates": bool(plates), "privacy_keep_main": bool(keep_main)})
+
+
+@app.post("/api/bleep-plan")
+def bleep_plan(body: Dict[str, Any] = Body(...)):
+    """지금 자막·설정으로 어디를 삐 처리할지 — 완성본과 같은 규칙(bleep.plan_bleep). 가린 글자도 같이."""
+    from ..bleep import mask_captions, plan_bleep
+    from ..transcribe import captions_from_json
+
+    opts = {**st.load_settings(), **(body.get("options") or {})}
+    level = "all" if opts.get("bleep_level") == "all" else "strong"
+    words = [str(x) for x in (body.get("words") or []) if str(x).strip()]
+    caps = captions_from_json(body.get("captions") or [])
+    hits = plan_bleep(caps, level=level, extra=words, skip=[str(x) for x in (body.get("skip") or [])])
+    masked = mask_captions(caps, hits, level=level, extra=words) if hits else caps
+    return {"hits": [h.public() for h in hits], "masked": [c.text for c in masked], "level": level}
+
+
+@app.post("/api/jobs/{jid}/translate")
+def translate_start(jid: str, body: Dict[str, Any] = Body(default={})):
+    """번역 시작 (스레드). 상태는 POST /api/jobs/{id}/translate-lines 로."""
+    job = _job(jid)
+    if st.WORK_LOCK.locked():
+        return _busy()
+    langs = [str(x) for x in (body.get("langs") or [])]
+    if not langs:
+        return {"ok": False, "error": "언어를 고르세요"}
+    job.translate_state = {"state": "running", "pct": 0, "error": "", "langs": langs}
+    threading.Thread(target=st._run_translate, args=(job, langs), daemon=True).start()
+    return {"ok": True, **job.translate_state}
+
+
+@app.post("/api/jobs/{jid}/translate-lines")
+def translate_lines(jid: str, body: Dict[str, Any] = Body(...)):
+    """지금 자막에 맞는 번역(캐시) + 번역 상태. body = {captions, langs}"""
+    job = _job(jid)
+    return st.translate_lines(job, body.get("captions") or [], [str(x) for x in (body.get("langs") or [])])
+
+
+@app.post("/api/jobs/{jid}/translate-edit")
+def translate_edit(jid: str, body: Dict[str, Any] = Body(...)):
+    """번역 한 줄 고치기 — 원문 해시로 저장 (빈 값이면 자동 번역으로 되돌림)."""
+    from ..translate import text_key
+
+    job = _job(jid)
+    lang, src, text = str(body.get("lang") or ""), str(body.get("src") or ""), str(body.get("text") or "").strip()
+    if not lang or not src:
+        raise HTTPException(400, "lang, src 가 필요해요")
+    bucket = job.trans_edits.setdefault(lang, {})
+    k = text_key(src)
+    if text:
+        bucket[k] = text[:300]
+    else:
+        bucket.pop(k, None)
+    if job.out_dir.exists():
+        st._save_project(job)
+    return {"ok": True, "trans_edits": job.trans_edits}
 
 
 @app.post("/api/cards-plan")
@@ -1001,6 +1068,21 @@ def ass_text(body: Dict[str, Any] = Body(...)):
                  for c in body["cards"] if isinstance(c, dict)]
         styles, events = cards_ass_parts(cards, w, h, accent=str(body.get("accent") or "#F28C28"), sub_pos=str(body.get("pos") or "bottom"))
         text = merge_ass(text, styles, events)
+    # 이중 자막(번역 한 줄) — 완성본(pipeline._finish → translate.trans_ass_parts)과 같은 생성기
+    tr = body.get("trans")
+    if isinstance(tr, dict) and tr.get("lang") and tr.get("lines"):
+        from ..infocards import merge_ass as _merge
+        from ..translate import trans_ass_parts
+
+        lines = [None] * len(caps)
+        by = {}
+        for ln in tr["lines"]:
+            if isinstance(ln, dict) and ln.get("text"):
+                by[(round(float(ln.get("start", 0)), 2))] = str(ln["text"])
+        for i, c in enumerate(caps):
+            lines[i] = by.get(round(c.start, 2))
+        styles, events = trans_ass_parts(caps, lines, w, h, str(tr["lang"]), style_key=style, pos=lay.pos, align=lay.align, scale=lay.scale, offset=lay.offset)
+        text = _merge(text, styles, events)
     return Response(content=text, media_type="text/x-ssa; charset=utf-8")
 
 

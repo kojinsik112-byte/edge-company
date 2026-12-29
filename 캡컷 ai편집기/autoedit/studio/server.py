@@ -165,6 +165,11 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "privacy_mode": "blur",   # blur / pixel
     "cards_numbers": True,    # 숫자 인포카드
     "cards_chapters": True,   # 챕터 소제목 카드
+    "bleep_on": False,        # 비속어 삐
+    "bleep_level": "strong",  # strong(강한 욕만) / all(비속어까지)
+    "bleep_mode": "beep",     # beep / mute
+    "translate_langs": [],    # 번역 자막 언어 (en/ja/zh/vi/es/id/th)
+    "translate_bilingual": "",  # 화면에 같이 굽는 언어 ("" = SRT 만)
     "card_opening": False,
     "card_ending": False,
     "card_theme": "blur",
@@ -275,6 +280,18 @@ def build_config(opts: Dict[str, Any]) -> Config:
     pv.mode = "pixel" if opts.get("privacy_mode") == "pixel" else "blur"
     ic = cfg.infocards
     ic.numbers, ic.chapters = bool(opts.get("cards_numbers", True)), bool(opts.get("cards_chapters", True))
+    # 비속어 삐 / 번역 자막 (자리별 선택·고친 번역은 프로젝트에 저장 → _run_render 가 넣는다)
+    from ..translate import LANGS as _LANGS
+
+    bl = cfg.bleep
+    bl.enabled = bool(opts.get("bleep_on"))
+    bl.level = "all" if opts.get("bleep_level") == "all" else "strong"
+    bl.mode = "mute" if opts.get("bleep_mode") == "mute" else "beep"
+    tc = cfg.translate
+    tc.langs = [str(x) for x in (opts.get("translate_langs") or []) if str(x) in _LANGS]
+    tc.bilingual = str(opts.get("translate_bilingual") or "")
+    if tc.bilingual not in tc.langs:
+        tc.bilingual = ""
     n = int(opts.get("shorts", 3))
     cfg.shorts.enabled = n > 0
     cfg.shorts.count = max(1, n)
@@ -325,6 +342,8 @@ ANALYZE_STEPS = [
 ]
 RENDER_STEPS = [
     ("privacy", "얼굴·번호판 가리기"),
+    ("bleep", "비속어 삐"),
+    ("trans", "번역 자막"),
     ("burn", "자막 · 카드 입히기"),
     ("sfx", "효과음"),
     ("shorts", "숏츠 만들기"),
@@ -363,9 +382,15 @@ class Job:
         self.cards_skip: List[str] = []          # 뺀 카드 id
         self.privacy_skip: List[str] = []        # '안 가림'으로 바꾼 트랙 id
         self.privacy_scan: Dict[str, Any] = {"state": "idle", "pct": 0, "error": ""}
+        # 2.3 — 비속어 삐 자리 선택 · 추가 단어 · 사람이 고친 번역
+        self.bleep_skip: List[str] = []
+        self.bleep_words: List[str] = []
+        self.trans_edits: Dict[str, Dict[str, str]] = {}
+        self.translate_state: Dict[str, Any] = {"state": "idle", "pct": 0, "error": "", "langs": []}
 
     def extras(self) -> Dict[str, Any]:
-        return {"cards_titles": self.cards_titles, "cards_skip": self.cards_skip, "privacy_skip": self.privacy_skip}
+        return {"cards_titles": self.cards_titles, "cards_skip": self.cards_skip, "privacy_skip": self.privacy_skip,
+                "bleep_skip": self.bleep_skip, "bleep_words": self.bleep_words, "trans_edits": self.trans_edits}
 
     def public(self) -> Dict[str, Any]:
         return {
@@ -440,6 +465,8 @@ class JobLog(logging.Handler):
     ]
     RENDER = [
         (r"가리기 스캔|가리기 적용|가리기: 가릴 대상 없음", "privacy", 1),
+        (r"비속어", "bleep", 2),
+        (r"번역 자막|번역 모델|번역 .* \d+줄", "trans", 3),
         (r"자막 번인|인포카드|카드만 굽기", "burn", 5),
         (r"효과음", "sfx", 35),
         (r"숏츠", "shorts", 40),
@@ -597,6 +624,10 @@ def _run_render(job: Job, opts: Dict[str, Any]):
             cfg.privacy.skip = list(job.privacy_skip)
             cfg.infocards.skip = list(job.cards_skip)
             cfg.infocards.titles = dict(job.cards_titles)
+            cfg.bleep.skip = list(job.bleep_skip)
+            cfg.bleep.words = list(job.bleep_words)
+            cfg.translate.store = str(job.out_dir)
+            cfg.translate.edits = {k: dict(v) for k, v in job.trans_edits.items()}
             caps = captions_from_json(job.captions)
             res = render_final(
                 job.clean_video, caps, job.out_dir, cfg,
@@ -619,6 +650,8 @@ def _run_render(job: Job, opts: Dict[str, Any]):
                 "broll": res.broll,
                 "privacy": res.privacy,
                 "cards": res.cards,
+                "bleep": res.bleep,
+                "translations": res.translations,
             }
             meta = job.out_dir / f"{job.name}_업로드정보.txt"
             if meta.exists():
@@ -651,6 +684,41 @@ def _run_privacy_scan(job: Job, faces: bool, plates: bool):
         except Exception as exc:  # noqa: BLE001
             job.privacy_scan = {"state": "error", "pct": 0, "error": f"{exc}"}
             job.log.append(traceback.format_exc())
+
+
+def _run_translate(job: Job, langs: List[str]):
+    """편집실 '번역' — 캐시에 없는 줄만 번역해 프로젝트 폴더 _translations.json 에 둔다 (렌더와 같은 WORK_LOCK)."""
+    from ..transcribe import captions_from_json
+    from ..translate import LANGS, Translations
+
+    with _working(job):
+        langs = [l for l in langs if l in LANGS]
+        job.translate_state = {"state": "running", "pct": 0, "error": "", "langs": langs}
+        try:
+            cfg = build_config(load_settings())
+            trs = Translations(job.out_dir, cfg.smart_edit, job.trans_edits)
+            texts = [c.text for c in captions_from_json(job.captions)]
+            for i, lang in enumerate(langs):
+                job.translate_state["pct"] = int(100 * i / max(1, len(langs)))
+                trs.ensure(texts, lang)
+            job.translate_state = {"state": "done", "pct": 100, "error": "", "langs": langs, "engine": trs.engine.kind}
+        except Exception as exc:  # noqa: BLE001
+            job.translate_state = {"state": "error", "pct": 0, "error": f"{exc}", "langs": langs}
+            job.log.append(traceback.format_exc())
+
+
+def translate_lines(job: Job, captions_json: List[Dict[str, Any]], langs: List[str]) -> Dict[str, Any]:
+    """캐시에 있는 번역만 돌려준다 (번역은 안 함) — 미리보기·목록용. 없는 줄은 null."""
+    from ..transcribe import captions_from_json
+    from ..translate import DOWNLOAD, LANGS, Translations, model_ready, pick_engine
+
+    cfg = build_config(load_settings())
+    trs = Translations(job.out_dir, cfg.smart_edit, job.trans_edits)
+    caps = captions_from_json(captions_json)
+    out = {lang: trs.lines(caps, lang) for lang in langs if lang in LANGS}
+    eng = pick_engine(cfg.smart_edit)
+    return {"lines": out, "engine": eng.kind, "engine_label": eng.label, "model_ready": model_ready() or eng.kind == "claude",
+            "download": dict(DOWNLOAD), **job.translate_state}
 
 
 def privacy_state(job: Job, opts: Dict[str, Any]) -> Dict[str, Any]:
@@ -739,7 +807,8 @@ def _deliver(job: Job) -> None:
     extras = OUT_ROOT / f"{job.name}{EXTRAS_SUFFIX}"
     shorts: List[str] = []
     thumbs: List[str] = []
-    if r.get("shorts") or r.get("thumbnails"):
+    trans = {k: v for k, v in (r.get("translations") or {}).items() if k != "engine" and v and Path(str(v)).exists()}
+    if r.get("shorts") or r.get("thumbnails") or trans:
         if extras.exists():
             shutil.rmtree(extras, ignore_errors=True)
         extras.mkdir(parents=True, exist_ok=True)
@@ -756,6 +825,18 @@ def _deliver(job: Job) -> None:
         meta = job.out_dir / f"{job.name}_업로드정보.txt"
         if meta.exists():
             shutil.copy2(meta, extras / "업로드정보(제목·설명·태그).txt")
+        if trans:
+            from ..translate import LANGS as _LANGS
+
+            ko = job.out_dir / f"{job.name}.srt"
+            if ko.exists():
+                shutil.copy2(ko, extras / f"{job.name}_자막_한국어.srt")
+            moved = {}
+            for lang, sp in trans.items():
+                d = extras / f"{job.name}_자막_{_LANGS.get(lang, (lang,))[0]}.srt"
+                shutil.copy2(sp, d)
+                moved[lang] = str(d)
+            r["translations"] = {**r.get("translations", {}), **moved}
         r["shorts"], r["thumbnails"] = shorts, thumbs
         if thumbs:
             r["thumbnail"] = thumbs[0]
@@ -870,6 +951,9 @@ def open_project(dir_path: Path) -> Job:
     job.cards_titles = dict(info.get("cards_titles") or {})
     job.cards_skip = list(info.get("cards_skip") or [])
     job.privacy_skip = list(info.get("privacy_skip") or [])
+    job.bleep_skip = list(info.get("bleep_skip") or [])
+    job.bleep_words = [str(x) for x in (info.get("bleep_words") or [])]
+    job.trans_edits = {str(k): dict(v) for k, v in (info.get("trans_edits") or {}).items() if isinstance(v, dict)}
     cj = dir_path / f"{name}_자막.json"
     job.captions = json.loads(cj.read_text(encoding="utf-8")) if cj.exists() else []
     job.duration = ff.probe_duration(clean) if clean.exists() else 0

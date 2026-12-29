@@ -76,7 +76,7 @@ export interface Job {
   elapsed: number
   clean_video: string | null
   out_dir: string
-  result: { final?: string | null; shorts?: string[]; shorts_info?: ShortInfo[]; thumbnail?: string | null; thumbnails?: string[]; srt?: string | null; meta?: string; steps?: string[]; audio?: AudioReport; upload?: UploadInfo; channel?: string; broll?: unknown[]; deliver_dir?: string; extras_dir?: string; privacy?: PrivacySummary; cards?: InfoCard[] }
+  result: { final?: string | null; shorts?: string[]; shorts_info?: ShortInfo[]; thumbnail?: string | null; thumbnails?: string[]; srt?: string | null; meta?: string; steps?: string[]; audio?: AudioReport; upload?: UploadInfo; channel?: string; broll?: unknown[]; deliver_dir?: string; extras_dir?: string; privacy?: PrivacySummary; cards?: InfoCard[]; bleep?: { count: number; mode: string; hits: BleepHit[] }; translations?: Record<string, string> }
   duration: number
   poster: string | null
   n_captions: number
@@ -100,6 +100,7 @@ export interface ProjectCard { dir: string; name: string; saved: string; done: b
 export interface InitData {
   settings: Record<string, unknown>
   api_key: boolean
+  langs?: { code: string; name: string }[]
   styles: StyleInfo[]
   anims: Record<AnimKind, string>
   fonts: { file: string; url: string }[]
@@ -148,9 +149,20 @@ export interface StyleSettings {
   // ── 2.2 · 숫자 인포카드 · 챕터 소제목 카드 ──
   cards_numbers: boolean
   cards_chapters: boolean
+  // ── 2.3 · 비속어 삐 · 다국어 자막 ──
+  bleep_on: boolean
+  bleep_level: 'strong' | 'all'   // 강한 욕만 / 가벼운 비속어까지
+  bleep_mode: 'beep' | 'mute'
+  translate_langs: string[]       // en/ja/zh/vi/es/id/th
+  translate_bilingual: string     // 화면에 같이 굽는 언어 ('' = SRT 만)
 }
 /** 이 영상에만 해당하는 선택 — 프로젝트 파일에 저장 (설정이 아님) */
-export interface JobExtras { cards_titles: Record<string, string>; cards_skip: string[]; privacy_skip: string[] }
+export interface JobExtras { cards_titles: Record<string, string>; cards_skip: string[]; privacy_skip: string[]; bleep_skip: string[]; bleep_words: string[]; trans_edits: Record<string, Record<string, string>> }
+/** 비속어 삐 자리 하나 */
+export interface BleepHit { id: string; cap: number; word: string; masked: string; start: number; end: number; level: 'strong' | 'mild' }
+export interface BleepPlan { hits: BleepHit[]; masked: string[]; level: string }
+/** 번역 상태 + 지금 자막에 맞는 번역 줄(캐시) */
+export interface TransState { lines: Record<string, (string | null)[]>; engine: 'claude' | 'offline'; engine_label: string; model_ready: boolean; download: { state: string; pct: number; error: string }; state: 'idle' | 'running' | 'done' | 'error'; pct: number; error: string; langs: string[] }
 /** 인포카드 한 장 — 숫자(number) 또는 챕터(chapter) */
 export interface InfoCard { id: string; kind: 'number' | 'chapter'; at: number; dur: number; title: string; sub: string; text: string; unit: string }
 /** 가리기 스캔이 찾은 한 개체(사람 얼굴 / 번호판) */

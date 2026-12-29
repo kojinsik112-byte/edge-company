@@ -1,6 +1,7 @@
 import { api, pickDirectory } from '../api'
 import { useEffect, useState } from 'react'
-import { go, loadBgmTracks, restoreCards, scanBroll, setChapterTitle, setStyle, setTime, startPrivacyScan, toggleBrollCue, toggleCard, togglePrivacyTrack, updateSentence, useStore } from '../store'
+import { captionsFromSentences } from '../timemap'
+import { currentKeep, go, loadBgmTracks, restoreBleep, restoreCards, scanBroll, setBleepWords, setChapterTitle, setStyle, setTime, setTransEdit, startPrivacyScan, startTranslate, toggleBleepHit, toggleBrollCue, toggleCard, togglePrivacyTrack, updateSentence, useStore } from '../store'
 import type { AnimKind, EmphKind } from '../types'
 import Icon from '../ui/Icon'
 
@@ -24,6 +25,25 @@ export default function StylePanel() {
   const cards = useStore((x) => x.cards)
   const extras = useStore((x) => x.extras)
   const privacy = useStore((x) => x.privacy)
+  const bleep = useStore((x) => x.bleep)
+  const trans = useStore((x) => x.trans)
+  const [newWord, setNewWord] = useState('')
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const addWord = () => { const w = newWord.trim(); if (!w) return; if (!extras.bleep_words.includes(w)) setBleepWords([...extras.bleep_words, w]); setNewWord('') }
+  const langName = (c: string) => init?.langs?.find((l) => l.code === c)?.name || c
+  const activeLang = style.translate_bilingual || style.translate_langs[0] || ''
+  const caps = job ? captionsFromSentences(sents, currentKeep(job)) : []
+  const toggleLang = (c: string) => {
+    const langs = style.translate_langs.includes(c) ? style.translate_langs.filter((x) => x !== c) : [...style.translate_langs, c]
+    setStyle({ translate_langs: langs, translate_bilingual: langs.includes(style.translate_bilingual) ? style.translate_bilingual : '' })
+  }
+  const commitEdit = (i: number, src: string) => {
+    const k = `${activeLang}:${i}`
+    if (!(k in draft)) return
+    const v = draft[k]
+    setDraft((d) => { const n = { ...d }; delete n[k]; return n })
+    if (v !== (trans?.lines[activeLang]?.[i] || '')) void setTransEdit(activeLang, src, v)
+  }
   useEffect(() => { void loadBgmTracks() }, [])
   useEffect(() => { void scanBroll(style.broll_dir) }, [style.broll_dir])
   const pickBroll = async () => {
@@ -76,6 +96,49 @@ export default function StylePanel() {
             ))}
           </div>
           <div className="muted small">로고와 포인트색, 오프닝·엔딩은 브랜드 키트에서 한 번만 정하면 돼요</div>
+        </div>
+        <div className="section sound trans">
+          <h4>번역 자막</h4>
+          <div className="opt">
+            <span>언어 <span className="hint">고른 언어마다 자막 파일(SRT)이 추가자료 폴더에 들어가요 — 유튜브 자막 업로드용</span></span>
+            <div className="langs">
+              {(init?.langs || []).map((l) => <button key={l.code} className={style.translate_langs.includes(l.code) ? 'on' : ''} onClick={() => toggleLang(l.code)}>{l.name}</button>)}
+            </div>
+          </div>
+          {style.translate_langs.length > 0 && <>
+          <div className="opt">
+            <span>화면에 같이 표시 <span className="hint">한글 자막 아래 한 줄 더 (글자 55% 크기) · 숏츠에는 안 들어가요</span></span>
+            <div className="seg wrap">
+              <button className={!style.translate_bilingual ? 'on' : ''} onClick={() => setStyle({ translate_bilingual: '' })}>안 함</button>
+              {style.translate_langs.map((c) => <button key={c} className={style.translate_bilingual === c ? 'on' : ''} onClick={() => setStyle({ translate_bilingual: c })}>{langName(c)}</button>)}
+            </div>
+          </div>
+          {job && (
+            <div className="opt">
+              <div className="row">
+                {trans?.state === 'running' && <span className="chip accent">{trans.download.state === 'running' ? `번역 모델 받는 중 ${Math.round(trans.download.pct)}% (처음 한 번, 467MB)` : `번역 중 ${trans.pct}%`}</span>}
+                {trans && trans.state !== 'running' && <span className={`chip ${trans.engine === 'claude' ? 'ok' : 'warn'}`}>{trans.engine_label}</span>}
+                {trans?.state === 'error' && <span className="chip warn">번역 실패: {trans.error}</span>}
+                {trans && trans.state !== 'running' && <button className="btn sm ghost" onClick={() => void startTranslate()}>다시 번역</button>}
+              </div>
+              {trans && activeLang && caps.length > 0 && (
+                <ul className="cuelist">
+                  {caps.map((c, i) => (
+                    <li key={`${activeLang}:${i}`}>
+                      <button className="when" onClick={() => setTime(c.start)} title="이 자리로 이동">{fmt(c.start)}</button>
+                      <span className="what">
+                        <span className="src">{c.text.replace('\n', ' ')}</span>
+                        <input className="title" value={draft[`${activeLang}:${i}`] ?? (trans.lines[activeLang]?.[i] || '')} placeholder={trans.state === 'running' ? '번역 중…' : '번역 없음'}
+                          onChange={(e) => setDraft((d) => ({ ...d, [`${activeLang}:${i}`]: e.target.value }))} onBlur={() => commitEdit(i, c.text)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="muted small">간이 번역은 고유명사·존댓말이 어색할 수 있어요 · 줄을 눌러 고치면 완성본에 그대로 들어가요 · AI 번역(API 키)이 있으면 자동으로 그걸 써요</div>
+            </div>
+          )}
+          </>}
         </div>
         </>}
         {tab === 'line' && <>
@@ -137,6 +200,44 @@ export default function StylePanel() {
               <div className="seg">{([[-4, '조용히'], [0, '보통'], [3, '크게']] as const).map(([v, l]) => <button key={v} className={style.bgm_level === v ? 'on' : ''} onClick={() => setStyle({ bgm_level: v })}>{l}</button>)}</div>
             )}
           </div>
+        </div>
+        <div className="section sound bleep">
+          <h4>비속어 삐</h4>
+          <div className="opt">
+            <span>욕설 가리기 <span className="hint">그 단어 소리를 삐(1kHz)로 바꾸고 자막은 'ㅆ*'처럼 가려요 · 원문은 그대로, 자리마다 되돌릴 수 있어요</span></span>
+            <div className="seg"><button className={style.bleep_on ? 'on' : ''} onClick={() => setStyle({ bleep_on: true })}>켜기</button><button className={!style.bleep_on ? 'on' : ''} onClick={() => setStyle({ bleep_on: false })}>끄기</button></div>
+          </div>
+          {style.bleep_on && <>
+          <div className="opt">
+            <span>범위와 소리</span>
+            <div className="row">
+              <div className="seg"><button className={style.bleep_level === 'strong' ? 'on' : ''} onClick={() => setStyle({ bleep_level: 'strong' })}>강한 욕만</button><button className={style.bleep_level === 'all' ? 'on' : ''} onClick={() => setStyle({ bleep_level: 'all' })}>비속어까지</button></div>
+              <div className="seg"><button className={style.bleep_mode === 'beep' ? 'on' : ''} onClick={() => setStyle({ bleep_mode: 'beep' })}>삐 소리</button><button className={style.bleep_mode === 'mute' ? 'on' : ''} onClick={() => setStyle({ bleep_mode: 'mute' })}>묵음</button></div>
+            </div>
+          </div>
+          {job && (
+            <div className="opt">
+              <span>{bleep?.hits.length ? `이번 영상에 ${bleep.hits.length}곳` : '이번 영상에는 가릴 말이 없어요'}{extras.bleep_skip.length > 0 ? ` · 그냥 둔 곳 ${extras.bleep_skip.length}` : ''}</span>
+              {!!bleep?.hits.length && (
+                <ul className="cuelist">
+                  {bleep.hits.map((h) => (
+                    <li key={h.id}>
+                      <button className="when" onClick={() => setTime(Math.max(0, h.start - 0.3))} title="이 자리로 이동">{fmt(h.start)}</button>
+                      <span className="what"><b>{h.word}</b> → <span className="masked">{h.masked}</span>{h.level === 'mild' && <em className="tag">비속어</em>}</span>
+                      <button className="btn sm ghost" onClick={() => toggleBleepHit(h.id)}>그냥 두기</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {extras.bleep_skip.length > 0 && <button className="btn sm ghost" onClick={() => restoreBleep()}>그냥 둔 곳 모두 되돌리기</button>}
+              {extras.bleep_words.length > 0 && (
+                <div className="words">{extras.bleep_words.map((w) => <span key={w} className="chip">{w}<button onClick={() => setBleepWords(extras.bleep_words.filter((x) => x !== w))} aria-label="빼기">×</button></span>)}</div>
+              )}
+              <div className="addword"><input value={newWord} placeholder="가릴 말 직접 추가 (예: 상호명·이름)" onChange={(e) => setNewWord(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addWord() }} /><button className="btn sm" onClick={addWord}>추가</button></div>
+              <div className="muted small">미리보기에서는 자막 글자만 가려져요 (삐 소리는 완성본에서) · 숏츠에도 같이 적용돼요</div>
+            </div>
+          )}
+          </>}
         </div>
         </>}
         {tab === 'broll' && <>

@@ -193,6 +193,27 @@ class InfoCardsConfig:
 
 
 @dataclass
+class BleepConfig:
+    """비속어 삐 (bleep.py). 욕설 구간의 소리를 삐/묵음으로, 자막 글자는 'ㅅ*' 로. 원문은 보존, 자리별로 되돌릴 수 있다."""
+
+    enabled: bool = False
+    level: str = "strong"        # strong(강한 욕만) / all(가벼운 비속어까지)
+    mode: str = "beep"           # beep(삐) / mute(묵음)
+    words: List[str] = field(default_factory=list)  # 사람이 추가한 단어
+    skip: List[str] = field(default_factory=list)   # '그냥 두기'로 바꾼 자리 id
+
+
+@dataclass
+class TranslateConfig:
+    """다국어 자막 (translate.py). 언어별 SRT 를 추가자료에, bilingual 언어는 한글 자막 아래 한 줄 더 굽는다."""
+
+    langs: List[str] = field(default_factory=list)  # en/ja/zh/vi/es/id/th
+    bilingual: str = ""          # 화면에 같이 굽는 언어 코드 ("" = SRT 만)
+    store: str = ""              # 번역 캐시(_translations.json) 폴더 = 프로젝트 폴더
+    edits: Dict[str, Dict[str, str]] = field(default_factory=dict)  # 사람이 고친 번역 {lang: {원문해시: 번역}}
+
+
+@dataclass
 class WatermarkConfig:
     """회사 로고 워터마크 — 영상 내내 한쪽 구석에."""
 
@@ -268,6 +289,8 @@ class Config:
     broll: BrollConfig = field(default_factory=BrollConfig)
     privacy: PrivacyConfig = field(default_factory=PrivacyConfig)
     infocards: InfoCardsConfig = field(default_factory=InfoCardsConfig)
+    bleep: BleepConfig = field(default_factory=BleepConfig)
+    translate: TranslateConfig = field(default_factory=TranslateConfig)
     subtitle: SubtitleConfig = field(default_factory=SubtitleConfig)
     shorts: ShortsConfig = field(default_factory=ShortsConfig)
     branding: BrandingConfig = field(default_factory=BrandingConfig)
@@ -296,6 +319,8 @@ class Config:
             ("broll", BrollConfig),
             ("privacy", PrivacyConfig),
             ("infocards", InfoCardsConfig),
+            ("bleep", BleepConfig),
+            ("translate", TranslateConfig),
             ("subtitle", SubtitleConfig),
             ("shorts", ShortsConfig),
             ("branding", BrandingConfig),

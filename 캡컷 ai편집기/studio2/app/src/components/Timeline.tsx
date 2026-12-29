@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { currentKeep, refreshBroll, refreshCards, refreshSound, select, setTime, useStore } from '../store'
+import { currentKeep, refreshBroll, refreshCards, refreshBleep, refreshTrans, refreshSound, select, setTime, useStore } from '../store'
 import { editDuration, toEdit } from '../timemap'
 import Icon from '../ui/Icon'
 
@@ -23,7 +23,8 @@ export default function Timeline() {
 
   // 문장·켬/끔·효과음 선택·자동 효과음 설정이 바뀌면 사운드 계획을 다시 받는다
   const sentKey = sents.map((s) => `${s.id}:${s.off ? 0 : 1}:${s.sfx || ''}:${s.zoom ?? ''}`).join('|')
-  useEffect(() => { refreshSound(); refreshBroll(); refreshCards() }, [sentKey, keep, style.auto_sfx])
+  useEffect(() => { refreshSound(); refreshBroll(); refreshCards(); refreshBleep(); refreshTrans() }, [sentKey, keep, style.auto_sfx])
+  const bleep = useStore((s) => s.bleep)
 
   const subs = sents.map((s) => {
     const a = toEdit(s.srcStart + 0.01, keep); const b = toEdit(s.srcEnd - 0.01, keep)
@@ -84,6 +85,10 @@ export default function Timeline() {
             {!cards.length && <div className="blk none" style={{ left: X(0) }}>{style.cards_numbers || style.cards_chapters ? '카드 자리 없음 (숫자를 말하거나 60초 넘는 영상이면 자동)' : '카드 꺼짐'}</div>}
           </div>
           <div className="track"><div className="lbl">효과음{sound ? <em>{sound.count}</em> : null}</div>
+            {(bleep?.hits || []).map((h) => (
+              <div key={h.id} className="blk bleep" style={{ left: X(h.start), width: Math.max(10, (h.end - h.start) * pps) }} title={`비속어 삐 · ${h.word} → ${h.masked} · ${h.start.toFixed(1)}초`}
+                onClick={(e) => { e.stopPropagation(); setTime(Math.max(0, h.start - 0.3)) }}>삐 {h.masked}</div>
+            ))}
             {(sound?.cues || []).map((c, i) => (
               <div key={i} className={`blk sfx ${c.source}`} style={{ left: X(c.at) }} title={`${c.label} · ${c.why} · ${c.at.toFixed(1)}초`}
                 onClick={(e) => { e.stopPropagation(); setTime(Math.max(0, c.at - 0.3)); void new Audio(api.sfxUrl(c.name)).play().catch(() => {}) }}>

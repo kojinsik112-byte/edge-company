@@ -8,3 +8,6 @@ bgm/*.m4a
 # 얼굴 모델 (첫 실행 때 자동 내려받음)
 models/*.tflite
 models/*.task
+
+# 오프라인 번역 모델 (M2M100-418M int8, 467MB) — 첫 사용 때 자동 내려받음 (MIT)
+models/m2m100-418M-int8/

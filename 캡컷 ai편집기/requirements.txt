@@ -10,3 +10,4 @@ opencv-python-headless  # 숏츠 얼굴 따라가기
 pillow                  # 오프닝·엔딩 카드
 qrcode                  # 엔딩 카드 QR
 onnxruntime             # 번호판 자동 가리기 (YOLOv9 ONNX)
+sentencepiece           # 다국어 자막 — 오프라인 번역 토크나이저 (M2M100, ctranslate2 는 faster-whisper 가 이미 설치)

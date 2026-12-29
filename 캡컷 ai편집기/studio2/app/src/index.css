@@ -519,3 +519,24 @@ pre.report { margin: 0; padding: 20px 22px; border-radius: 16px; background: var
 /* 탭 6개(자막·이 문장·소리·B롤·카드·가리기)가 좁은 패널에 다 보이게 — 아이콘은 넓을 때만 */
 .style .tabs button svg { display: none; }
 @media (min-width: 1700px) { .style .tabs button svg { display: inline; } }
+
+/* 2.3 — 비속어 삐 · 번역 자막 */
+.tl .blk.bleep { background: #fde2e2; color: #8a1c1c; box-shadow: inset 3px 0 0 #d93025; border-radius: 2px 6px 6px 2px; font-weight: 700; z-index: 2; }
+.bleep .cuelist, .trans .cuelist { display: flex; flex-direction: column; max-height: 300px; overflow: auto; }
+.bleep .cuelist li, .trans .cuelist li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; border-top: 1px solid var(--line); }
+.bleep .cuelist .when, .trans .cuelist .when { font-variant-numeric: tabular-nums; color: var(--blue); font-weight: 700; flex: none; }
+.bleep .cuelist .what, .trans .cuelist .what { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bleep .cuelist li.off .what { color: var(--ink-3); text-decoration: line-through; }
+.bleep .cuelist .masked { font-weight: 700; color: #8a1c1c; }
+.bleep .words { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bleep .words .chip button { margin-left: 4px; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.bleep .addword { display: flex; gap: 6px; }
+.bleep .addword input, .trans .cuelist input.title { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); font: inherit; font-size: 13px; }
+.bleep .addword input:focus, .trans .cuelist input.title:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+.trans .cuelist .src { display: block; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trans .cuelist .what { flex-direction: column; align-items: stretch; gap: 2px; }
+.trans .langs { display: flex; flex-wrap: wrap; gap: 6px; }
+.trans .langs button { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.trans .langs button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chip.warn { background: #fff4e0; color: #8a4b00; }
+.bleep .cuelist .tag { font-style: normal; font-size: 11px; font-weight: 700; color: #8a4b00; background: #fff4e0; border-radius: 5px; padding: 1px 6px; }

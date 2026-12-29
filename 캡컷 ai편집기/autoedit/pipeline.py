@@ -75,7 +75,9 @@ class PipelineResult:
     shorts_info: List[dict] = field(default_factory=list)  # 숏츠별 구간·훅·이유
     meta: dict = field(default_factory=dict)    # 제목 5안·설명·태그·챕터
     broll: List[dict] = field(default_factory=list)  # 깔린 B롤 cue 목록
-    privacy: dict = field(default_factory=dict)      # 가리기 결과 {faces, plates, found_faces, found_plates, main_kept, note}
+    privacy: dict = field(default_factory=dict)
+    bleep: dict = field(default_factory=dict)        # 비속어 삐 {count, mode, hits}
+    translations: dict = field(default_factory=dict) # 번역 자막 {lang: srt 경로, engine}      # 가리기 결과 {faces, plates, found_faces, found_plates, main_kept, note}
     cards: List[dict] = field(default_factory=list)  # 얹은 인포카드·챕터 카드
 
 
@@ -271,6 +273,26 @@ def _finish(
         if blurred:
             clean = blurred
             result.steps.append(f"가리기 얼굴 {result.privacy['faces']}·번호판 {result.privacy['plates']}")
+    # 비속어 삐 — 소리는 clean 에서 바로(숏츠도 삐 처리), 자막 글자는 가린 복사본으로 (원문 보존)
+    bl = config.bleep
+    orig_captions = captions          # 번역 캐시·사람이 고친 번역은 원문 기준이라 원문을 따로 들고 간다
+    bleep_hits = []
+    if bl.enabled and captions:
+        from .bleep import apply_bleep, mask_captions, plan_bleep
+        from .bleep import summary as bleep_summary
+
+        hits = plan_bleep(captions, level=bl.level, extra=bl.words, skip=bl.skip)
+        result.bleep = bleep_summary(hits, mode=bl.mode, level=bl.level)
+        if hits:
+            bleep_hits = hits
+            captions = mask_captions(captions, hits, level=bl.level, extra=bl.words)
+            write_srt(captions, output_dir / f"{stem}.srt", config.subtitle.max_line_chars)   # 한국어 SRT 도 가린 글자로
+            beeped = apply_bleep(clean, hits, work_dir / "bleep.mp4", config.output, mode=bl.mode)
+            if beeped:
+                clean = beeped
+            result.steps.append(f"비속어 {len(hits)}곳 " + ("삐" if bl.mode != "mute" else "묵음"))
+        else:
+            logger.info("비속어 삐: 가릴 말 없음")
     # 숫자 인포카드·챕터 카드 — 자막과 같은 ASS 문서에 끼워 한 번에 굽는다 (숏츠에는 안 얹음)
     ic = config.infocards
     cards_ass = None
@@ -284,6 +306,41 @@ def _finish(
             result.cards = [c.public() for c in cards]
             nn, nc = sum(1 for c in cards if c.kind == "number"), sum(1 for c in cards if c.kind == "chapter")
             logger.info("인포카드 %d개 (숫자 %d · 챕터 %d)", len(cards), nn, nc)
+    # 다국어 자막 — 언어별 SRT 저장, 고른 언어 하나는 한글 자막 아래 한 줄 더 (같은 libass 패스)
+    tc = config.translate
+    trans_ass = None
+    if captions and tc.langs:
+        from .translate import LANGS, Translations, trans_ass_parts
+        from .translate import write_srt as write_trans_srt
+
+        trs = Translations(Path(tc.store) if tc.store else work_dir, config.smart_edit, tc.edits)
+        done_langs = []
+        for lang in tc.langs:
+            if lang not in LANGS:
+                continue
+            logger.info("번역 자막 %s", LANGS[lang][0])
+            trs.ensure([c.text for c in orig_captions], lang)
+            lines = trs.lines(orig_captions, lang)
+            if bleep_hits:
+                from .bleep import mask_text
+
+                lines = [mask_text(l, level=bl.level, extra=bl.words) if l else l for l in lines]
+            p = write_trans_srt(captions, lines, output_dir / f"{stem}_자막_{lang}.srt")
+            result.translations[lang] = str(p)
+            done_langs.append(lang)
+            if lang == tc.bilingual:
+                dims = probe_dimensions(clean) or (config.output.width, config.output.height)
+                sc = config.subtitle
+                trans_ass = trans_ass_parts(captions, lines, dims[0], dims[1], lang, style_key=sc.style,
+                                            pos=sc.pos, align=sc.align, scale=sc.scale, offset=sc.offset)
+        if done_langs:
+            result.translations["engine"] = trs.engine.kind
+            result.steps.append("번역 자막 " + "·".join(LANGS[l][0] for l in done_langs) + f" ({trs.engine.label.split(' — ')[0]})")
+    # 카드 + 이중 자막 = 자막과 같은 ASS 문서
+    extra_ass = None
+    if cards_ass or trans_ass:
+        extra_ass = ((cards_ass[0] if cards_ass else []) + (trans_ass[0] if trans_ass else []),
+                     (cards_ass[1] if cards_ass else []) + (trans_ass[1] if trans_ass else []))
     # B롤 컷어웨이 (자막보다 먼저 — 자막이 B롤 위에 얹히도록). 숏츠는 B롤 없는 clean 에서 만든다.
     main = clean
     if config.broll.enabled and captions:
@@ -308,11 +365,11 @@ def _finish(
             width=config.output.width,
             height=config.output.height,
             keywords=keywords,
-            extra_ass=cards_ass,
+            extra_ass=extra_ass,
         )
         main = burned
-        result.steps.append("자막 번인" + (f" + 카드 {len(result.cards)}개" if cards_ass else ""))
-    elif cards_ass:
+        result.steps.append("자막 번인" + (f" + 카드 {len(result.cards)}개" if cards_ass else "") + (" + 이중 자막" if trans_ass else ""))
+    elif extra_ass:
         from .infocards import cards_ass_document
         from .subtitles import burn_ass_document
 
@@ -321,9 +378,9 @@ def _finish(
         doc = cards_ass_document([], dims[0], dims[1])  # 머리글
         doc = doc.split("[Events]")[0] + "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
         from .infocards import merge_ass
-        doc = merge_ass(doc, cards_ass[0], cards_ass[1])
+        doc = merge_ass(doc, extra_ass[0], extra_ass[1])
         main = burn_ass_document(clean_for_subs, doc, work_dir / "cards.mp4", config.output, work_dir)
-        result.steps.append(f"카드 {len(result.cards)}개")
+        result.steps.append((f"카드 {len(result.cards)}개" if cards_ass else "") + (" 이중 자막" if trans_ass else ""))
 
     # 효과음 (자막마다 고른 소리 / 강조 단어 자동)
     # 로고·스티커 (+ 회사 로고 워터마크: 처음부터 끝까지)

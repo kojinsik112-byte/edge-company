@@ -87,10 +87,20 @@ export default function Preview() {
   const cards = useStore((s) => s.cards)
   const channels = useStore((s) => s.channels)
   const accent = channels.find((c) => c.key === style.channel)?.accent || '#F28C28'
-  const assKey = useMemo(() => JSON.stringify({
-    caps: captionsFromSentences(sents, keep), style: style.style, pos: style.pos, align: style.align,
-    scale: style.scale, offset: style.offset, anim: style.anim, w: dims.w, h: dims.h, cards, accent,
-  }), [sents, keep, style, dims, cards, accent])
+  const bleep = useStore((s) => s.bleep)
+  const trans = useStore((s) => s.trans)
+  const assKey = useMemo(() => {
+    const raw = captionsFromSentences(sents, keep)
+    // 미리보기 = 결과물: 비속어는 가린 글자로, 이중 자막은 번역 줄을 같이
+    const caps = bleep && bleep.masked.length === raw.length ? raw.map((c, i) => ({ ...c, text: bleep.masked[i] })) : raw
+    const bl = style.translate_bilingual
+    const lines = bl && trans?.lines[bl] && trans.lines[bl].length === raw.length ? trans.lines[bl] : null
+    const tr = lines ? { lang: bl, lines: raw.map((c, i) => ({ start: c.start, end: c.end, text: lines[i] || '' })).filter((x) => x.text) } : null
+    return JSON.stringify({
+      caps, style: style.style, pos: style.pos, align: style.align,
+      scale: style.scale, offset: style.offset, anim: style.anim, w: dims.w, h: dims.h, cards, accent, trans: tr,
+    })
+  }, [sents, keep, style, dims, cards, accent, bleep, trans])
   useEffect(() => {
     if (!subsReady || !dims.w) return
     const inst = subs.current
@@ -100,7 +110,7 @@ export default function Preview() {
         const body = JSON.parse(assKey)
         const text = await api.ass({
           captions: body.caps, style: body.style, pos: body.pos, align: body.align, scale: body.scale,
-          offset: body.offset, anim: body.anim, width: body.w, height: body.h, cards: body.cards, accent: body.accent,
+          offset: body.offset, anim: body.anim, width: body.w, height: body.h, cards: body.cards, accent: body.accent, trans: body.trans,
         })
         if (subs.current !== inst) return
         await inst.renderer.setTrack(text)

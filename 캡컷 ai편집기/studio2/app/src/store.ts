@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { api, checkUpdate, engineState } from './api'
 import { captionsFromSentences, normalizeKeep, sentencesFromCaptions, subtract } from './timemap'
-import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo } from './types'
+import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo, BleepPlan, TransState } from './types'
 
 export type Screen = 'setup' | 'home' | 'working' | 'room' | 'export' | 'batch' | 'brand'
 
@@ -35,8 +35,10 @@ export interface State {
   cards: InfoCard[]               // 지금 자막·설정으로 얹힐 숫자·챕터 카드 (서버 계산, 완성본과 같은 규칙)
   extras: JobExtras               // 이 영상에만 해당하는 선택 (챕터 제목·뺀 카드·안 가릴 사람) — 프로젝트에 저장
   privacy: PrivacyState | null    // 얼굴·번호판 스캔 상태·트랙 목록
+  bleep: BleepPlan | null         // 비속어 삐 자리 (서버 계산, 완성본과 같은 규칙)
+  trans: TransState | null        // 번역 상태 + 줄
 }
-const EMPTY_EXTRAS: JobExtras = { cards_titles: {}, cards_skip: [], privacy_skip: [] }
+const EMPTY_EXTRAS: JobExtras = { cards_titles: {}, cards_skip: [], privacy_skip: [], bleep_skip: [], bleep_words: [], trans_edits: {} }
 
 const DEFAULT_STYLE: StyleSettings = {
   style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, anim: 'auto', punch_zoom: true,
@@ -45,12 +47,13 @@ const DEFAULT_STYLE: StyleSettings = {
   broll_on: false, broll_dir: '', broll_density: 'normal', broll_skip: [],
   privacy_faces: false, privacy_plates: false, privacy_keep_main: true, privacy_mode: 'blur',
   cards_numbers: true, cards_chapters: true,
+  bleep_on: false, bleep_level: 'strong', bleep_mode: 'beep', translate_langs: [], translate_bilingual: '',
 }
 
 let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
-  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [], cards: [], extras: EMPTY_EXTRAS, privacy: null,
+  style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [], cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null,
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -112,7 +115,7 @@ export async function boot() {
     set({
       init, setup, offline: false, offlineSince: 0,
       screen: setup && !setup.onboarded ? 'setup' : state.screen === 'setup' ? 'home' : state.screen,
-      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level', 'broll_on', 'broll_dir', 'broll_density', 'broll_skip', 'privacy_faces', 'privacy_plates', 'privacy_keep_main', 'privacy_mode', 'cards_numbers', 'cards_chapters']) },
+      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level', 'broll_on', 'broll_dir', 'broll_density', 'broll_skip', 'privacy_faces', 'privacy_plates', 'privacy_keep_main', 'privacy_mode', 'cards_numbers', 'cards_chapters', 'bleep_on', 'bleep_level', 'bleep_mode', 'translate_langs', 'translate_bilingual']) },
       analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
     // 일괄 편집이 돌고 있으면 그 화면으로. 아니면 돌고 있는 개별 작업(앱 재시작 전 작업 등)에 붙는다
@@ -215,9 +218,11 @@ export async function openProject(dir: string) {
 }
 
 async function enterRoom(j: Job) {
-  const { captions, cards_titles, cards_skip, privacy_skip } = await api.captions(j.id)
-  set({ extras: { cards_titles: cards_titles || {}, cards_skip: cards_skip || [], privacy_skip: privacy_skip || [] }, cards: [], privacy: null })
+  const { captions, cards_titles, cards_skip, privacy_skip, bleep_skip, bleep_words, trans_edits } = await api.captions(j.id)
+  set({ extras: { cards_titles: cards_titles || {}, cards_skip: cards_skip || [], privacy_skip: privacy_skip || [], bleep_skip: bleep_skip || [], bleep_words: bleep_words || [], trans_edits: trans_edits || {} }, cards: [], privacy: null, bleep: null, trans: null })
   void refreshPrivacy()
+  refreshBleep()
+  refreshTrans()
   const keep = currentKeep(j)
   // 엔진이 분석 때 잘라낸 문장(반복·추임새·잡담)도 회색으로 보여 준다 — 체크 한 번이면 글자 그대로 돌아온다
   const live = sentencesFromCaptions(captions, keep)
@@ -382,6 +387,68 @@ export function togglePrivacyTrack(id: string) {
   setExtras({ privacy_skip: skip })
   void refreshPrivacy()
 }
+let bleepTimer = 0
+/** 비속어 삐 자리 — 자막·설정이 바뀌면 서버가 완성본과 같은 규칙으로 다시 찾는다 */
+export function refreshBleep() {
+  window.clearTimeout(bleepTimer)
+  bleepTimer = window.setTimeout(async () => {
+    const j = state.job
+    const st = state.style
+    if (!j || !st.bleep_on) { set({ bleep: null }); return }
+    const caps = captionsFromSentences(state.sentences, currentKeep(j))
+    try {
+      const r = await api.bleepPlan(caps, { bleep_level: st.bleep_level }, state.extras.bleep_skip, state.extras.bleep_words)
+      set({ bleep: r })
+    } catch { /* 다음 변경 때 */ }
+  }, 200)
+}
+/** 이 자리는 그냥 두기 / 다시 가리기 */
+export function toggleBleepHit(id: string) {
+  const skip = state.extras.bleep_skip.includes(id) ? state.extras.bleep_skip.filter((x) => x !== id) : [...state.extras.bleep_skip, id]
+  setExtras({ bleep_skip: skip })
+  refreshBleep()
+}
+export function restoreBleep() { setExtras({ bleep_skip: [] }); refreshBleep() }
+/** 가릴 말 직접 추가/빼기 (이 영상에만) */
+export function setBleepWords(words: string[]) { setExtras({ bleep_words: words }); refreshBleep() }
+let transTimer = 0
+let transPoll = 0
+/** 지금 자막에 맞는 번역(캐시)과 번역 상태 — 번역 중이면 1.5초마다 */
+export function refreshTrans() {
+  window.clearTimeout(transTimer)
+  transTimer = window.setTimeout(async () => {
+    window.clearTimeout(transPoll)
+    const j = state.job
+    const st = state.style
+    if (!j || !st.translate_langs.length) { set({ trans: null }); return }
+    const caps = captionsFromSentences(state.sentences, currentKeep(j))
+    try {
+      const r = await api.translateLines(j.id, caps, st.translate_langs)
+      if (state.job?.id !== j.id) return
+      set({ trans: r })
+      const missing = st.translate_langs.some((l) => (r.lines[l] || []).some((x, i) => !x && caps[i]?.text.trim()))
+      if (r.state === 'running' || r.download.state === 'running') transPoll = window.setTimeout(() => refreshTrans(), 1500)
+      else if (missing && r.state !== 'error') void startTranslate()
+    } catch { /* 엔진이 잠깐 없음 */ }
+  }, 250)
+}
+/** 번역 시작 — 캐시에 없는 줄만 (첫 사용 땐 모델 467MB 내려받기) */
+export async function startTranslate() {
+  const j = state.job
+  if (!j || !state.style.translate_langs.length) return
+  try {
+    const r = await api.translateStart(j.id, state.style.translate_langs)
+    if (!r.ok && r.error) toast(r.error)
+    transPoll = window.setTimeout(() => refreshTrans(), 1500)
+  } catch (e) { toast((e as Error).message) }
+}
+/** 번역 한 줄 고치기 (빈 값 = 자동 번역으로) */
+export async function setTransEdit(lang: string, src: string, text: string) {
+  const j = state.job
+  if (!j) return
+  try { await api.translateEdit(j.id, lang, src, text) } catch { /* 다음에 */ }
+  refreshTrans()
+}
 /** B롤 폴더 읽기 (키워드 = 하위 폴더 이름) */
 export async function scanBroll(dir: string) {
   if (!dir) { set({ brollLib: null }); return }
@@ -406,6 +473,8 @@ export function setStyle(patch: Partial<StyleSettings>) {
   if ('broll_on' in patch || 'broll_dir' in patch || 'broll_density' in patch || 'broll_skip' in patch) refreshBroll()
   if ('cards_numbers' in patch || 'cards_chapters' in patch || 'channel' in patch) refreshCards()
   if ('privacy_faces' in patch || 'privacy_plates' in patch || 'privacy_keep_main' in patch) void refreshPrivacy()
+  if ('bleep_on' in patch || 'bleep_level' in patch) refreshBleep()
+  if ('translate_langs' in patch || 'translate_bilingual' in patch) refreshTrans()
 }
 export function setAnalyze(patch: Partial<AnalyzeOptions>) {
   set((s) => ({ analyze: { ...s.analyze, ...patch } }))
@@ -472,7 +541,7 @@ export async function clearBatch() { try { set({ batch: await api.batchClear() }
 
 export function reset() {
   unfollow?.(); unfollow = null
-  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false, cards: [], extras: EMPTY_EXTRAS, privacy: null })
+  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false, cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null })
   void api.projects().then((projects) => set((s) => (s.init ? { init: { ...s.init, projects } } : {}))).catch(() => {})
 }
 

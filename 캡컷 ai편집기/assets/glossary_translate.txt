@@ -1,0 +1,54 @@
+# 번역 용어집 — 한 줄에 `한글=번역`. 오프라인 간이 번역은 고유명사를 자주 틀려서, 번역 전에 이 표대로 바꿔 넣는다.
+# 라틴 문자 값(브랜드·지명·제품명)은 모든 언어에, 영어 보통명사는 영어 번역에만 쓴다.
+[names]
+# 회사·브랜드
+엣지컴퍼니=Edge Company
+엣지 컴퍼니=Edge Company
+엣지리브커튼=Edge Live Curtain
+엣지스튜디오=Edge Studio
+아크로=ACRO
+고진식=Ko Jin-sik
+# 단지·지명
+성동자이=Seongdong Xi
+자이=Xi
+킨텍스=KINTEX
+일산=Ilsan
+래미안=Raemian
+힐스테이트=Hillstate
+푸르지오=Prugio
+아이파크=IPARK
+롯데캐슬=Lotte Castle
+더샵=The Sharp
+
+[en]
+# 입주·박람회
+입주박람회=move-in fair
+입주 박람회=move-in fair
+입주예정자협의회=residents' council
+입예협=residents' council
+입주민=residents
+입주=move-in
+주관사=organizer
+사전점검=pre-move-in inspection
+# 제품·시공
+실링팬=ceiling fan
+슬림팬=slim fan
+전동커튼=motorized curtain
+전동 커튼=motorized curtain
+블라인드=blinds
+줄눈=tile grout
+탄성코트=elastic coating
+나노코팅=nano coating
+방충망=insect screen
+시스템에어컨=ducted air conditioner
+간접조명=indirect lighting
+우물천장=coffered ceiling
+방등=ceiling light
+터치스위치=touch switch
+스마트스위치=smart switch
+풍량=airflow
+색온도=color temperature
+디밍=dimming
+리모컨=remote control
+스토어팜=Smart Store
+스마트스토어=Smart Store

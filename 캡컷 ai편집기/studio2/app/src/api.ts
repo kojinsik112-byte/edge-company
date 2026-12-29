@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo } from './types'
+import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo, BleepPlan, TransState } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -97,6 +97,14 @@ export const api = {
   /** 인포카드·챕터 카드 자리 — 완성본과 같은 규칙(infocards.plan_cards) */
   cardsPlan: (captions: Caption[], total: number, options: Record<string, unknown>, titles: Record<string, string>, skip: string[]) =>
     req<{ cards: InfoCard[] }>('/api/cards-plan', { method: 'POST', body: JSON.stringify({ captions, total, options, titles, skip }) }),
+  /** 비속어 삐 자리 — 완성본과 같은 규칙(bleep.plan_bleep) */
+  bleepPlan: (captions: Caption[], options: Record<string, unknown>, skip: string[], words: string[]) =>
+    req<BleepPlan>('/api/bleep-plan', { method: 'POST', body: JSON.stringify({ captions, options, skip, words }) }),
+  translateStart: (id: string, langs: string[]) => req<{ ok: boolean; error?: string }>(`/api/jobs/${id}/translate`, { method: 'POST', body: JSON.stringify({ langs }) }),
+  translateLines: (id: string, captions: Caption[], langs: string[]) =>
+    req<TransState>(`/api/jobs/${id}/translate-lines`, { method: 'POST', body: JSON.stringify({ captions, langs }) }),
+  translateEdit: (id: string, lang: string, src: string, text: string) =>
+    req<{ ok: boolean }>(`/api/jobs/${id}/translate-edit`, { method: 'POST', body: JSON.stringify({ lang, src, text }) }),
   privacyScan: (id: string, faces: boolean, plates: boolean) =>
     req<PrivacyState>(`/api/jobs/${id}/privacy-scan`, { method: 'POST', body: JSON.stringify({ faces, plates }) }),
   privacyGet: (id: string, faces: boolean, plates: boolean, keepMain: boolean) =>
