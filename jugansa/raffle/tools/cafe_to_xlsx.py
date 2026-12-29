@@ -34,9 +34,9 @@ def split_unit(author):
     s = re.sub(r'\s+', ' ', author).strip()
     s = re.sub(r'^조합원\s*', '', s)
     pats = [
-        r'^(\d{3})\s*동\s*(\d{2,4})\s*(호?)\s*(.*)$',   # 110동 1201호 닉 / 109동903닉
-        r'^(\d{3})\s+(\d{3,4})(?!\d)()\s*(.*)$',        # 105 2002 닉
-        r'^(\d{3})(\d{3,4})(?!\d)()\s*(.*)$',           # 1051404닉 / 101101 닉
+        r'^(\d{3})\s*[동호]\s*(\d{2,4})\s*([호동]?)\s*(.*)$',  # 110동 1201호 닉 / 109동903닉 / 오타 104호2001호 · 107동 3102동
+        r'^(\d{3})\s+(\d{3,4})(?!\d)\s*(호?)\s*(.*)$',  # 105 2002 닉 / 105 2002호 닉
+        r'^(\d{3})(\d{3,4})(?!\d)\s*(호?)\s*(.*)$',     # 1051404닉 / 2071501호 닉
     ]
     for i, p in enumerate(pats):
         m = re.match(p, s)
@@ -46,6 +46,9 @@ def split_unit(author):
                 continue  # '109동109'처럼 호 표시 없이 숫자 3자리만 있으면 닉네임으로 본다
             if 101 <= ho <= 4999 and 1 <= ho % 100 <= 12:
                 return f'{int(m.group(1))}동 {ho}호', nick
+    m = re.search(r'(\d{3})\s*동\s*(\d{3,4})\s*호', s)  # 앞에 말머리가 붙은 경우: '그린 101동3204호'
+    if m and 1 <= int(m.group(2)) % 100 <= 12:
+        return f'{int(m.group(1))}동 {int(m.group(2))}호', (s[:m.start()] + ' ' + s[m.end():]).strip()
     m = re.match(r'^(1\d{2})\s*동\s*(.*)$', s) or re.match(r'^(1\d{2})(?:\s+|(?=[^\d\s]))(\D.*)$', s)
     if m:
         return f'{int(m.group(1))}동', m.group(2).strip()
@@ -90,6 +93,8 @@ def parse_cafe(text):
                 author = line.strip()
         else:
             buf.append(line)
+    if author and any(l.strip() for l in buf):  # 마지막 댓글이 작성일시 줄 없이 끝난 경우
+        out.append({'author': author, 'when': '', 'comment': buf, 'reply': ''})
     return out
 
 

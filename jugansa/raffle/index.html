@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..700&family=Cinzel:wght@500..800&family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=Noto+Serif+KR:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..700&family=Cinzel:wght@500..800&family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=Noto+Serif+KR:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* Layout: 준비 콘솔(3단계, 2열) → 무대(전면 아레나 + 우측 레일) → 결과 원장. 엣지 메인 = 블랙 + 샴페인 골드. */
 :root{
@@ -124,7 +124,7 @@ details[open] summary{margin-bottom:10px}
 .prize .ops .btn{min-height:40px;min-width:36px;padding:0 8px}
 .prize-head{display:grid;grid-template-columns:100px minmax(0,1fr) 72px auto;gap:8px;font-size:12px;color:var(--muted)}
 .prize-head span:last-child{width:120px}
-.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:3px;overflow:hidden}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line-2);border-radius:3px;overflow:hidden}
 .seg label{position:relative;cursor:pointer}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg span{display:block;padding:8px 14px;font-size:13.5px;color:var(--muted)}
@@ -192,8 +192,8 @@ details[open] summary{margin-bottom:10px}
 .now .prz{margin-top:6px;font:700 21px/1.4 var(--f-display);text-wrap:balance}
 .now .left{margin-top:10px;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
 .now .left b{color:var(--ivory)}
-.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line-2);border-radius:4px;overflow:hidden}
-.tabs button{min-height:44px;border:0;border-right:1px solid var(--line);background:transparent;cursor:pointer;font:500 14px/1.2 var(--f-body);color:var(--ivory);padding:0 2px;white-space:nowrap;letter-spacing:-.01em}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line-2);border-radius:4px;overflow:hidden}
+.tabs button{min-height:44px;border:0;border-right:1px solid var(--line);background:transparent;cursor:pointer;font:500 13px/1.2 var(--f-body);color:var(--ivory);padding:0 2px;white-space:nowrap;letter-spacing:-.01em}
 .tabs button:last-child{border-right:0}
 .tabs button[aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:700}
 .tabs button:disabled{cursor:not-allowed;opacity:.5}
@@ -305,6 +305,41 @@ details[open] summary{margin-bottom:10px}
 .rv-grid .fl{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:5px;font-size:12.5px;color:var(--muted)}
 .rv-grid .fl i{width:14px;height:14px}
 .rv-grid .fl em{display:inline;margin:0;font:italic 700 13px/1 var(--f-latin);color:var(--gold)}
+/* ---------- 크리스마스 스킨: 미드나잇 에버그린 · 샴페인 골드 · 크림슨 ---------- */
+:root[data-skin="xmas"]{
+  --ink:#04100b; --navy:#0a1b14; --navy-2:#10261c; --navy-3:#1b3629;
+  --gold:#e0c27e; --gold-hi:#f8e7b9; --gold-deep:#a37a33;
+  --ivory:#fbf6ea; --muted:#c6cfc2;
+  --line:rgba(224,194,126,.22); --line-2:rgba(224,194,126,.5);
+  --veil:rgba(2,10,7,.84); --glow:rgba(224,194,126,.10);
+  --ruby:#e8606b; --jade:#7fd1a4;
+}
+:root[data-skin="xmas"] body{background:radial-gradient(1100px 520px at 50% -8%,rgba(224,194,126,.13),transparent 62%),radial-gradient(900px 520px at 105% 108%,rgba(198,47,59,.16),transparent 60%),radial-gradient(800px 480px at -5% 105%,rgba(47,155,98,.12),transparent 60%),var(--ink);background-attachment:fixed}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#setup,#results{position:relative;z-index:1}
+/* 전구 가랜드 (상단) */
+:root[data-skin="xmas"] .awning{display:block;height:30px;filter:none;background:linear-gradient(#2a3d31,#2a3d31) 0 8px/100% 2px no-repeat}
+:root[data-skin="xmas"] .awning::before,:root[data-skin="xmas"] .awning::after{content:"";position:absolute;inset:0;filter:drop-shadow(0 0 5px rgba(255,220,150,.75));animation:bulb 1.4s ease-in-out infinite alternate}
+:root[data-skin="xmas"] .awning::before{background:radial-gradient(circle at 12px 17px,#ff5f6b 0 5px,transparent 6px) 0 0/96px 30px repeat-x,radial-gradient(circle at 60px 17px,#5fe0a0 0 5px,transparent 6px) 0 0/96px 30px repeat-x}
+:root[data-skin="xmas"] .awning::after{background:radial-gradient(circle at 36px 19px,#ffd36b 0 5px,transparent 6px) 0 0/96px 30px repeat-x,radial-gradient(circle at 84px 19px,#8fc4ff 0 5px,transparent 6px) 0 0/96px 30px repeat-x;animation-delay:-.7s}
+@keyframes bulb{from{opacity:.4}to{opacity:1}}
+:root[data-skin="xmas"] #stage{padding-top:calc(env(safe-area-inset-top,0px) + 40px)}
+:root[data-skin="xmas"] #stage.full{padding-top:calc(env(safe-area-inset-top,0px) + 30px)}
+:root[data-skin="xmas"] #setup,:root[data-skin="xmas"] #results{padding-top:60px}
+/* 당첨 카드: 산타 모자 · 홀리 · 선물 포장 */
+:root[data-skin="xmas"] .card{background:radial-gradient(120% 80% at 50% 0%,#1d3a2c,#0c1f16 60%,#04100b);box-shadow:0 0 0 7px var(--ink),0 0 0 8px var(--line-2),0 40px 120px -20px rgba(198,47,59,.55)}
+:root[data-skin="xmas"] .card .orn i{width:30px;height:16px;transform:none;background:radial-gradient(circle at 42% 34%,#ff5a66 0 2.6px,transparent 3.2px),radial-gradient(circle at 58% 34%,#e8414e 0 2.6px,transparent 3.2px),radial-gradient(circle at 50% 62%,#c62f3b 0 2.6px,transparent 3.2px),radial-gradient(ellipse 30% 26% at 24% 58%,#2f9b62 0 92%,transparent 100%),radial-gradient(ellipse 30% 26% at 76% 58%,#23804f 0 92%,transparent 100%)}
+.xhat{position:absolute;left:-14px;top:-46px;width:118px;transform:rotate(-17deg);z-index:7;pointer-events:none;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.gwrap{position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:4px;overflow:hidden}
+.gwrap>i{position:absolute;top:0;bottom:0;width:50.4%}
+.gwrap .gl{left:0;background:linear-gradient(90deg,transparent calc(100% - 18px),#f3d38a calc(100% - 18px),#d9b25c),linear-gradient(180deg,transparent calc(50% - 18px),#f3d38a calc(50% - 18px),#c99a3e calc(50% + 18px),transparent calc(50% + 18px)),radial-gradient(circle,rgba(248,231,185,.45) 0 2px,transparent 2.6px) 0 0/26px 26px,repeating-linear-gradient(135deg,#b81f2c 0 16px,#a01a26 16px 32px);animation:gopenL .95s cubic-bezier(.65,0,.35,1) .5s forwards}
+.gwrap .gr{right:0;background:linear-gradient(270deg,transparent calc(100% - 18px),#f3d38a calc(100% - 18px),#d9b25c),linear-gradient(180deg,transparent calc(50% - 18px),#f3d38a calc(50% - 18px),#c99a3e calc(50% + 18px),transparent calc(50% + 18px)),radial-gradient(circle,rgba(248,231,185,.45) 0 2px,transparent 2.6px) 13px 13px/26px 26px,repeating-linear-gradient(225deg,#b81f2c 0 16px,#a01a26 16px 32px);animation:gopenR .95s cubic-bezier(.65,0,.35,1) .5s forwards}
+.gwrap .gbow{position:absolute;left:50%;top:50%;width:150px;transform:translate(-50%,-58%);z-index:2;animation:gbow .85s ease-in .3s forwards}
+.gwrap .gbow svg{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.4))}
+@keyframes gopenL{to{transform:translateX(-102%) rotate(-3deg);opacity:.3}}
+@keyframes gopenR{to{transform:translateX(102%) rotate(3deg);opacity:.3}}
+@keyframes gbow{30%{transform:translate(-50%,-68%) scale(1.12)}100%{transform:translate(-50%,-250%) scale(.5) rotate(-25deg);opacity:0}}
+:root[data-skin="xmas"] .amsg .fin b{font:400 clamp(64px,11vw,150px)/1.05 "Great Vibes","Bodoni Moda",serif;color:var(--gold-hi);text-shadow:0 0 30px rgba(224,194,126,.7),0 0 2px var(--gold)}
 @media (max-width:980px){
   .grid{grid-template-columns:minmax(0,1fr)}
 }
@@ -340,6 +375,7 @@ details[open] summary{margin-bottom:10px}
 </style>
 </head>
 <body>
+<canvas id="snow" aria-hidden="true"></canvas>
 <!-- ================= 준비 콘솔 ================= -->
 <section id="setup">
  <div class="awning" aria-hidden="true"></div>
@@ -433,6 +469,7 @@ details[open] summary{margin-bottom:10px}
       <div class="seg" role="radiogroup" aria-label="무대 테마">
        <label><input type="radio" name="skin" value="gold"><span>블랙 골드 (엣지 메인)</span></label>
        <label><input type="radio" name="skin" value="sweet"><span>스윗 아이스크림</span></label>
+       <label><input type="radio" name="skin" value="xmas"><span>크리스마스</span></label>
       </div>
      </div>
      <div class="modes" id="modes"></div>
@@ -799,7 +836,8 @@ const disp = p => ({ name: maskName(p.name), unit: maskUnit(p.unit), sub: maskUn
 const shortComment = (c, n = 70) => { c = String(c ?? '').replace(/\s+/g, ' ').trim(); return c.length > n ? c.slice(0, n - 1) + '…' : c; };
 
 /* ---------- 상태 ---------- */
-const STORE_KEY = 'edge-grand-draw-v3';
+const PRESET = null; // @PRESET — 단지별 이벤트 파일은 tools/make_event.py가 이 줄을 채웁니다
+const STORE_KEY = PRESET?.key || 'edge-grand-draw-v3';
 const S = {
   src: null,          // { rows, cols, map, body, unit2, fileName, sample }
   persons: [],        // 최종 추첨 대상
@@ -812,6 +850,11 @@ const S = {
   // 무대 상태
   won: [], wonIds: new Set(), left: [], order: [], startedAt: null,
 };
+if (PRESET) {
+  for (const k of ['site', 'title', 'skin', 'mode']) if (typeof PRESET[k] === 'string') S[k] = PRESET[k];
+  if (Array.isArray(PRESET.tiers) && PRESET.tiers.length) S.tiers = PRESET.tiers.map(t => ({ ...t }));
+  if (PRESET.docTitle) document.title = PRESET.docTitle;
+}
 function saveSettings() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify({ tiers: S.tiers, opts: { ...S.opts, exclude: '' }, mode: S.mode, skin: S.skin, site: S.site, title: S.title })); } catch (e) { /* 저장 불가 환경 */ }
 }
@@ -822,7 +865,7 @@ function loadSettings() {
     if (Array.isArray(d.tiers) && d.tiers.length) S.tiers = d.tiers.map(t => ({ label: String(t.label ?? ''), name: String(t.name ?? ''), qty: clamp(+t.qty || 1, 1, 999) }));
     Object.assign(S.opts, d.opts || {}, { exclude: '' });
     if (d.mode) S.mode = d.mode;
-    if (d.skin === 'sweet' || d.skin === 'gold') S.skin = d.skin;
+    if (['gold', 'sweet', 'xmas'].includes(d.skin)) S.skin = d.skin;
     if (typeof d.site === 'string') S.site = d.site;
     if (typeof d.title === 'string') S.title = d.title;
   } catch (e) { /* 무시 */ }
@@ -913,6 +956,8 @@ const KW = [
    준비 콘솔
    ===================================================================== */
 const MODES = [
+  { id: 'santa', name: '산타의 선물', tab: '산타', badge: '크리스마스', desc: '참여자 전원이 스노우볼 속 오너먼트가 됩니다. 산타 썰매가 날아와 한 알을 꺼내 트리에 걸고, 트리가 다 차면 별이 켜지는 피날레.',
+    icon: '<svg viewBox="0 0 52 52" fill="none"><path d="M9 37C11 22 21 11 34 11c6 0 10 4 11 10-4-3-9-2-10 3l2 13z" fill="#c62f3b"/><path d="M15 30c4-9 11-14 19-15" stroke="#ff8a92" stroke-width="1.4" opacity=".6" stroke-linecap="round"/><rect x="6" y="35" width="34" height="9" rx="4.5" fill="#fbf6ea"/><circle cx="45" cy="24" r="5.5" fill="#fbf6ea"/><path d="M41 4l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4z" fill="#f4e2b4"/></svg>' },
   { id: 'scoop', name: '스윗 스쿱', tab: '스쿱', badge: '케이크 이벤트', desc: '참여자 전원이 아이스크림 구슬로 쇼케이스에 들어갑니다. 스쿱이 한 명씩 퍼 올려 축하 케이크에 올리고 초에 불을 붙입니다. 마지막 스쿱에서 피날레.',
     icon: '<svg viewBox="0 0 52 52" fill="none"><path d="M17 27l9 21 9-21" fill="#e3a25a" stroke="#9c5e1f" stroke-width="1.2" stroke-linejoin="round"/><path d="M19 31l12 6M20 36l9 5M33 31l-12 6" stroke="#9c5e1f" stroke-width=".9"/><circle cx="26" cy="20" r="10" fill="#ff8fb8"/><circle cx="22" cy="16" r="3" fill="#fff" opacity=".55"/><path d="M16 23q2.5 3 5 0t5 0 5 0 5 0" fill="#ff8fb8" stroke="#d4497f" stroke-width="1"/><rect x="25" y="2" width="2.4" height="8" rx="1" fill="#fff5ec"/><path d="M26.2 0q2 2.4 0 3.6-2-1.2 0-3.6z" fill="#ffd36b"/></svg>' },
   { id: 'drum', name: '골든볼', tab: '골든볼', badge: '대표 추첨', desc: '유리 드럼 속 황금 구슬이 돌다 한 알이 튜브를 타고 나옵니다. 참여자가 많아도 전원이 구슬로 들어갑니다.',
@@ -931,7 +976,7 @@ const UI = {
     $('#opt-dup').value = S.opts.dup; $('#opt-mask').checked = S.opts.mask; $('#opt-comment').checked = S.opts.comment;
     $('#opt-ladder').value = S.opts.ladder;
     $$('input[name=order]').forEach(r => { r.checked = r.value === S.opts.order; });
-    $$('input[name=skin]').forEach(r => { r.checked = r.value === S.skin; r.addEventListener('change', () => { if (r.checked) { S.skin = r.value; applySkin(); saveSettings(); } }); });
+    $$('input[name=skin]').forEach(r => { r.checked = r.value === S.skin; r.addEventListener('change', () => { if (r.checked) { S.skin = r.value; if (S.skin === 'xmas' && S.mode === 'scoop') S.mode = 'santa'; applySkin(); this.renderModes(); saveSettings(); } }); });
 
     const file = $('#file'), drop = $('#drop');
     file.addEventListener('change', () => { if (file.files[0]) this.loadFile(file.files[0]); file.value = ''; });
@@ -1145,6 +1190,24 @@ const Snd = {
     o.connect(a).connect(this.master); o.start(t); o.stop(t + .28);
   },
   ting() { this.tone(2093, 0, .55, 'sine', .07); this.tone(3136, .05, .45, 'sine', .035); },
+  bell(t0 = 0, f = 2400, g = .05) { if (!this.ok()) return; [1, 1.51, 2.74].forEach((m, i) => this.tone(f * m, t0, .22 - i * .05, 'sine', g / (i + 1))); this.noise(t0, .05, g * 1.3, 6000); }, // 썰매 방울
+  jingle(sec) { if (!this.ok()) return; let t = 0; while (t < sec) { this.bell(t, 2200 + Math.random() * 900, .03 + .03 * (t / sec)); t += .05 + Math.random() * .07; } this.bell(sec, 2600, .09); this.tone(98, sec, .7, 'triangle', .16); },
+  magic() {
+    if (!this.ok()) return;
+    const c = this.ctx, o = c.createOscillator(), a = c.createGain(), t = c.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(2100, t + .7);
+    a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(.07, t + .05); a.gain.exponentialRampToValueAtTime(.0001, t + .8);
+    o.connect(a).connect(this.master); o.start(t); o.stop(t + .85);
+    [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, .1 + i * .09, .4, 'sine', .03));
+  },
+  rip() { for (let i = 0; i < 5; i++) this.noise(i * .045, .08, .12, 2200 + i * 300); }, // 포장지 뜯는 소리
+  jingleBells() { // 'Jingle Bells' 후렴 첫 소절 (1857년 곡, 퍼블릭 도메인) · 오르골 음색
+    if (!this.ok()) return;
+    const E = 659.25, G = 783.99, C = 523.25, D = 587.33, q = .2;
+    let t = 0;
+    for (const [f, d] of [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, .5], [E, 4]]) { this.tone(f, t, d * q + .35, 'triangle', .1); this.tone(f * 2, t, .35, 'sine', .035); t += d * q; }
+    [[261.63, 0], [392, .8], [261.63, 1.6], [392, 2.4]].forEach(([f, tt]) => this.tone(f, tt, .7, 'sine', .05));
+  },
 };
 
 /* =====================================================================
@@ -1156,15 +1219,15 @@ const FX = {
   resize() { const d = Math.min(2, devicePixelRatio || 1); this.w = innerWidth; this.h = innerHeight; this.cv.width = this.w * d; this.cv.height = this.h * d; this.c.setTransform(d, 0, 0, d, 0, 0); },
   burst(power = 1) {
     if (REDUCED) return;
-    const sweet = S.skin === 'sweet';
-    const cols = sweet ? ['#ff8fb8', '#8fe6cf', '#ffe07a', '#9ab8ff', '#fff5ec', '#7a4a35', '#ff5f7e', '#c6a6f0'] : ['#f4e2b4', '#d8ba7a', '#9a7434', '#f4eee1', '#e8c9b0', '#c9a24f'];
+    const sweet = S.skin === 'sweet', xmas = S.skin === 'xmas';
+    const cols = sweet ? ['#ff8fb8', '#8fe6cf', '#ffe07a', '#9ab8ff', '#fff5ec', '#7a4a35', '#ff5f7e', '#c6a6f0'] : xmas ? ['#f8e7b9', '#e0c27e', '#d8343f', '#2f9b62', '#ffffff', '#a37a33', '#ff6b74'] : ['#f4e2b4', '#d8ba7a', '#9a7434', '#f4eee1', '#e8c9b0', '#c9a24f'];
     const n = Math.round(170 * power);
     for (let i = 0; i < n; i++) {
       const side = i % 3, x = side === 0 ? this.w * .5 : side === 1 ? -10 : this.w + 10, y = side === 0 ? this.h * .38 : this.h * .72;
       const ang = side === 0 ? Math.random() * Math.PI * 2 : side === 1 ? -Math.PI / 2 + .25 + Math.random() * .6 : -Math.PI / 2 - .25 - Math.random() * .6;
       const sp = (side === 0 ? 300 + Math.random() * 520 : 700 + Math.random() * 700) * Math.min(1.4, this.h / 800 + .4);
       this.ps.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, w: sweet ? 7 + Math.random() * 6 : 6 + Math.random() * 8, h: sweet ? 2.6 + Math.random() * 1.4 : 3 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - .5) * 14,
-        ph: Math.random() * 6, vp: 6 + Math.random() * 10, col: cols[i % cols.length], life: 0, max: 2.6 + Math.random() * 2.2, star: Math.random() < .12 });
+        ph: Math.random() * 6, vp: 6 + Math.random() * 10, col: cols[i % cols.length], life: 0, max: 2.6 + Math.random() * 2.2, star: Math.random() < (xmas ? .18 : .12), flake: xmas && Math.random() < .2 });
     }
   },
   frame(dt) {
@@ -1179,7 +1242,10 @@ const FX = {
       if (p.life > p.max || p.y > this.h + 30) { this.ps.splice(i, 1); continue; }
       const a = Math.min(1, (p.max - p.life) * 1.5);
       c.save(); c.globalAlpha = a; c.translate(p.x, p.y); c.rotate(p.r);
-      if (p.star) {
+      if (p.flake) {
+        c.strokeStyle = '#ffffff'; c.lineWidth = 1.3; const s = 4 + 2 * Math.abs(Math.sin(p.ph));
+        c.beginPath(); for (let k = 0; k < 3; k++) { const an = k * Math.PI / 3; c.moveTo(-Math.cos(an) * s, -Math.sin(an) * s); c.lineTo(Math.cos(an) * s, Math.sin(an) * s); } c.stroke();
+      } else if (p.star) {
         c.fillStyle = '#fff8e6'; const s = 3 + 2 * Math.abs(Math.sin(p.ph));
         c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? s * .35 : s * 1.6, an = k * Math.PI / 4; c.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } c.fill();
       } else {
@@ -1194,29 +1260,33 @@ const FX = {
 /* =====================================================================
    당첨 공개 카드
    ===================================================================== */
+const XHAT = '<svg class="xhat" viewBox="0 0 120 100" aria-hidden="true"><path d="M14 74C20 34 52 10 84 18c14 4 22 16 24 30-8-8-18-8-22 2l4 24z" fill="#c62f3b"/><path d="M30 60c10-24 32-36 54-36" stroke="#e8616b" stroke-width="3" fill="none" opacity=".55" stroke-linecap="round"/><rect x="6" y="68" width="92" height="20" rx="10" fill="#fbf6ea"/><circle cx="104" cy="52" r="11" fill="#fbf6ea"/></svg>';
+const GWRAP = '<div class="gwrap" aria-hidden="true"><i class="gl"></i><i class="gr"></i><b class="gbow"><svg viewBox="0 0 160 110"><path d="M80 52C50 10 8 14 14 46c6 28 44 20 66 6z" fill="#f3d38a" stroke="#a37a33" stroke-width="3"/><path d="M80 52c30-42 72-38 66-6-6 28-44 20-66 6z" fill="#f3d38a" stroke="#a37a33" stroke-width="3"/><path d="M72 58l-20 46 14-6 8 10 6-46zM88 58l20 46-14-6-8 10-6-46z" fill="#d9b25c" stroke="#a37a33" stroke-width="2"/><circle cx="80" cy="54" r="12" fill="#e9c46f" stroke="#a37a33" stroke-width="3"/></svg></b></div>';
 const Reveal = {
   open: false, resolve: null, seq: null,
-  show({ tier, persons, method, ranked = false, flavors = null, board = false }) {
+  show({ tier, persons, method, ranked = false, flavors = null, board = false, tag = null, chips = null }) {
+    const xmas = S.skin === 'xmas';
     const t = S.tiers[tier], card = $('#card');
     const one = persons.length === 1, p = persons[0], d = one ? disp(p) : null;
     const orn = '<div class="orn"><i></i></div>';
     const chip = fi => `<i style="background:radial-gradient(circle at 35% 30%,${FLAVORS[fi % FLAVORS.length].c[0]},${FLAVORS[fi % FLAVORS.length].c[1]} 55%,${FLAVORS[fi % FLAVORS.length].c[2]})"></i>`;
-    const head = `${orn}<div class="rv-tier">${esc(t.label)}</div><div class="rv-prize">${esc(t.name)}</div>${one && flavors ? `<div class="rv-flavor">${chip(flavors[0])}${esc(FLAVORS[flavors[0] % FLAVORS.length].n)} 스쿱의 주인공</div>` : ''}`;
+    const head = `${xmas ? XHAT : ''}${orn}<div class="rv-tier">${esc(t.label)}</div><div class="rv-prize">${esc(t.name)}</div>${one && flavors ? `<div class="rv-flavor">${chip(flavors[0])}${esc(FLAVORS[flavors[0] % FLAVORS.length].n)} 스쿱의 주인공</div>` : ''}${one && tag ? tag : ''}`;
     let body;
     const staged = one && !REDUCED;
     if (one) {
       const chars = [...d.name];
-      body = `${staged ? '<div class="rv-wait" id="rv-wait">THE WINNER IS</div>' : ''}
+      body = `${staged ? `<div class="rv-wait" id="rv-wait">${xmas ? "SANTA'S GIFT FOR" : 'THE WINNER IS'}</div>` : ''}
         <div class="rv-name" id="rv-name">${chars.map(ch => `<span class="ch ${staged ? 'q' : ''}">${staged ? '?' : esc(ch)}</span>`).join('')} <small>님</small></div>
         <div class="rv-unit" id="rv-unit">${staged ? '&nbsp;' : esc(this.unitLine(p, d))}</div>
         ${S.opts.comment && p.comment ? `<p class="rv-comment" id="rv-cm" ${staged ? 'hidden' : ''}>${esc(shortComment(p.comment, 90))}</p>` : ''}
-        <div class="rv-congrats" id="rv-cg" ${staged ? 'hidden' : ''}>CONGRATULATIONS · 축하드립니다</div>`;
+        <div class="rv-congrats" id="rv-cg" ${staged ? 'hidden' : ''}>${xmas ? 'MERRY CHRISTMAS' : 'CONGRATULATIONS'} · 축하드립니다</div>`;
     } else {
       body = `<div class="rv-name" id="rv-name" style="font-size:clamp(32px,5.4vw,52px)">${board ? `${persons.length}분의 주인공` : `${persons.length}분 당첨`}</div>
-        <div class="rv-grid">${persons.map((q, i) => { const e = disp(q); const fl = flavors ? `<span class="fl">${board ? `<em>${i + 1}</em>` : ''}${chip(flavors[i])}${esc(FLAVORS[flavors[i] % FLAVORS.length].n)}</span>` : (ranked ? `<em>${i + 1}${['st', 'nd', 'rd'][i] || 'th'}</em>` : ''); return `<div style="animation-delay:${Math.min(i * 90, 2400)}ms">${fl}<b>${esc(e.name)}</b><small>${esc(e.sub)}</small></div>`; }).join('')}</div>`;
+        <div class="rv-grid">${persons.map((q, i) => { const e = disp(q); const fl = chips ? `<span class="fl">${chips[i]}</span>` : flavors ? `<span class="fl">${board ? `<em>${i + 1}</em>` : ''}${chip(flavors[i])}${esc(FLAVORS[flavors[i] % FLAVORS.length].n)}</span>` : (ranked ? `<em>${i + 1}${['st', 'nd', 'rd'][i] || 'th'}</em>` : ''); return `<div style="animation-delay:${Math.min(i * 90, 2400)}ms">${fl}<b>${esc(e.name)}</b><small>${esc(e.sub)}</small></div>`; }).join('')}</div>`;
     }
     card.classList.toggle('wide', board);
-    card.innerHTML = head + body + `<div class="rv-cta"><button type="button" class="btn gold big" id="rv-next">${staged ? '바로 공개' : '계속'}</button></div>`;
+    card.innerHTML = head + body + `<div class="rv-cta"><button type="button" class="btn gold big" id="rv-next">${staged ? '바로 공개' : '계속'}</button></div>` + (staged && xmas ? GWRAP : '');
+    if (staged && xmas) { const gw = $('#card .gwrap'); setTimeout(() => Snd.rip(), 480); setTimeout(() => gw?.remove(), 1700); }
     $('#reveal').hidden = false; this.open = true;
     $('#rv-next').onclick = () => this.advance();
     setTimeout(() => $('#rv-next')?.focus(), 60);
@@ -1231,7 +1301,7 @@ const Reveal = {
     const step = ms => seq.skip ? Promise.resolve() : wait(ms);
     Snd.heartOn();
     const unit = $('#rv-unit'), full = this.unitLine(p, d), m = d.unit.match(/^(.*?동)\s*(.+)$/);
-    await step(1100); if (seq.skip) return;
+    await step(S.skin === 'xmas' ? 1500 : 1100); if (seq.skip) return;
     if (m) { unit.innerHTML = `<span class="pop">${esc(m[1])}</span> <span class="hide">${'·'.repeat(Math.max(3, m[2].length))}</span>`; Snd.tick(1200); await step(1100); if (seq.skip) return; }
     if (full) { unit.innerHTML = `<span class="pop">${esc(full)}</span>`; Snd.tick(1500); await step(1000); if (seq.skip) return; }
     const chs = $$('#rv-name .ch'), chars = [...d.name];
@@ -1246,6 +1316,7 @@ const Reveal = {
   finale(one) {
     const seq = this.seq;
     if (seq) {
+      $('#card .gwrap')?.remove();
       const chs = $$('#rv-name .ch'), chars = [...seq.d.name];
       chs.forEach((c, i) => { if (c.classList.contains('q')) { c.textContent = chars[i]; c.classList.remove('q'); c.classList.add('on'); } });
       $('#rv-unit').innerHTML = esc(this.unitLine(seq.p, seq.d));
@@ -1332,7 +1403,7 @@ const Stage = {
     if (this.busy || (!force && this.mode?.id === id)) return;
     this.mode?.leave?.();
     S.mode = id; saveSettings();
-    this.mode = { scoop: Scoop, drum: Drum, race: Race, ladder: Ladder, slot: Slot }[id] || Scoop;
+    this.mode = { santa: Santa, scoop: Scoop, drum: Drum, race: Race, ladder: Ladder, slot: Slot }[id] || Scoop;
     $('#slot').hidden = true; $('#flap').hidden = true; $('#leader').hidden = true; this.msg(''); this.tense(false);
     this.mode.enter();
     this.renderTabs(); this.renderControls();
@@ -1402,7 +1473,7 @@ function loop(now) {
     c.clearRect(0, 0, A.w, A.h);
     Stage.mode.frame(dt, now);
   }
-  FX.frame(dt);
+  FX.frame(dt); Snow.frame(dt, now / 1000);
   requestAnimationFrame(loop);
 }
 
@@ -1423,13 +1494,18 @@ const FLAVORS = [
   { n: '라즈베리', c: ['#ffd6e8', '#e8558f', '#9c1f52'] }, { n: '소다', c: ['#e3f7ff', '#7fd4ff', '#2b8fc4'] },
 ];
 const FLAVOR_PAL = FLAVORS.map(f => f.c);
-const palette = () => S.skin === 'sweet' ? FLAVOR_PAL : JEWELS;
+/* 크리스마스 오너먼트 */
+const ORN = [
+  ['#ffd0d4', '#d8343f', '#7d0f19'], ['#fff4cf', '#e2bd62', '#8c6522'], ['#d6f5e2', '#2f9b62', '#0f4a2c'], ['#ffffff', '#cfd6e2', '#7d8799'],
+  ['#ffe0c7', '#a32a36', '#4f0c14'], ['#dfe9ff', '#3f6fd1', '#18306e'], ['#fffaf0', '#f1e4c8', '#b9a47a'],
+];
+const palette = () => S.skin === 'sweet' ? FLAVOR_PAL : S.skin === 'xmas' ? ORN : JEWELS;
 const spriteCache = new Map();
 function ballSprite(ci, r, dpr, pal = palette()) {
-  const key = `${pal === JEWELS ? 'j' : 'f'}|${ci}|${Math.round(r * 4)}|${dpr}`;
+  const orn = pal === ORN, key = `${pal === JEWELS ? 'j' : orn ? 'o' : 'f'}|${ci}|${Math.round(r * 4)}|${dpr}`;
   let s = spriteCache.get(key);
   if (s) return s;
-  const size = Math.ceil((r * 2 + 4) * dpr), cv = document.createElement('canvas');
+  const size = Math.ceil((r * (orn ? 2.7 : 2) + 4) * dpr), cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const c = cv.getContext('2d'), m = size / 2, rr = r * dpr, [hi, mid, lo] = pal[ci % pal.length];
   const g = c.createRadialGradient(m - rr * .35, m - rr * .4, rr * .08, m, m, rr);
@@ -1437,6 +1513,13 @@ function ballSprite(ci, r, dpr, pal = palette()) {
   c.fillStyle = g; c.beginPath(); c.arc(m, m, rr, 0, Math.PI * 2); c.fill();
   c.strokeStyle = pal === JEWELS ? 'rgba(244,226,180,.55)' : 'rgba(255,255,255,.4)'; c.lineWidth = Math.max(1, rr * .06); c.stroke();
   c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(m - rr * .3, m - rr * .42, rr * .32, rr * .18, -.5, 0, Math.PI * 2); c.fill();
+  if (orn) { // 오너먼트: 금색 띠 + 캡 + 고리
+    if (rr > 7) { c.save(); c.beginPath(); c.arc(m, m, rr, 0, Math.PI * 2); c.clip(); c.strokeStyle = 'rgba(255,236,180,.55)'; c.lineWidth = Math.max(1, rr * .09); c.beginPath(); c.ellipse(m, m + rr * .08, rr * 1.02, rr * .32, 0, 0, Math.PI); c.stroke(); c.restore(); }
+    const cw = rr * .46, ch = rr * .3, cg = c.createLinearGradient(m - cw / 2, 0, m + cw / 2, 0);
+    cg.addColorStop(0, '#8c6522'); cg.addColorStop(.5, '#fff0c2'); cg.addColorStop(1, '#8c6522');
+    c.fillStyle = cg; c.fillRect(m - cw / 2, m - rr - ch * .55, cw, ch);
+    if (rr > 5) { c.strokeStyle = '#d9b25c'; c.lineWidth = Math.max(1, rr * .07); c.beginPath(); c.arc(m, m - rr - ch * .62, rr * .13, Math.PI, 0); c.stroke(); }
+  }
   spriteCache.set(key, cv);
   if (spriteCache.size > 400) spriteCache.delete(spriteCache.keys().next().value);
   return cv;
@@ -2266,7 +2349,7 @@ const Slot = {
    ===================================================================== */
 function applySkin() {
   document.documentElement.dataset.skin = S.skin;
-  const wm = $('#wordmark'); if (wm) wm.innerHTML = S.skin === 'sweet' ? 'EDGE <i>Sweet Scoop</i>' : 'EDGE <i>Grand Draw</i>';
+  const wm = $('#wordmark'); if (wm) wm.innerHTML = S.skin === 'sweet' ? 'EDGE <i>Sweet Scoop</i>' : S.skin === 'xmas' ? 'EDGE <i>Christmas Draw</i>' : 'EDGE <i>Grand Draw</i>';
   spriteCache.clear();
   if (Stage.active && Stage.mode) Stage.mode.resize?.();
 }
@@ -2669,6 +2752,718 @@ const Scoop = {
 };
 
 /* =====================================================================
+   모드 6 · 산타의 선물 — 크리스마스 스노우볼 추첨
+   스노우볼 속 오너먼트 = 응모권(Web Crypto로 선택), 트리 자리 = 상품 인원.
+   산타 썰매가 날아와 마법 빛으로 한 알을 꺼내 트리에 겁니다. 마지막 자리는 별 바로 아래.
+   ===================================================================== */
+function drawStar5(c, x, y, R, r) { c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? r : R, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); }
+function twinkle(c, x, y, z) { c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? z * .32 : z * 1.7, an = k * Math.PI / 4; c.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr); } c.fill(); }
+const ornCss = ci => { const [a, b, d] = ORN[ci % ORN.length]; return `background:radial-gradient(circle at 35% 30%,#fff 0 8%,${a} 24%,${b} 60%,${d})`; };
+const XMAS_LIGHTS = ['#ff5f6b', '#ffd36b', '#5fe0a0', '#8fc4ff', '#fff3d6'];
+
+const Santa = {
+  id: 'santa', balls: [], gsnow: [], snow: [], slots: [], sparks: [], dust: [], carry: [], acc: 0, shaking: 0, beam: null, bubble: null, finaleT: 0, filled: 0, N: 0,
+  label() { const ti = Stage.tier(); return ti != null && S.left[ti] === 1 ? '마지막 선물 배달' : '산타 부르기'; },
+  batchLabel() { const ti = Stage.tier(); return `선물 ${Math.min(5, S.left[ti] || 0)}개 연속 배달`; },
+  enter() {
+    this.sparks = []; this.dust = []; this.carry = []; this.beam = null; this.finaleT = 0; this.shaking = 0;
+    this.layout(); this.fill(); this.buildTree();
+    const u = this.u, x = A.w + u * 7, y = this.skyY;
+    this.sleigh = { x, y, px: x, py: y, a: 0, face: -1, fs: -1, ctrl: false };
+    this.say('Ho Ho Ho! 메리 크리스마스!', 2800, 700);
+  },
+  leave() { this.shaking = 0; this.beam = null; this.bubble = null; },
+
+  /* ---------- 배치 ---------- */
+  layout() {
+    const W = A.w, H = A.h;
+    this.u = clamp(Math.min(W, H) * .06, 20, 56);
+    this.land = W > H * 1.08; this.compact = this.land && H < 380; // 휴대폰처럼 납작한 무대
+    if (this.land) {
+      const R = Math.min(W * .16, H * .3);
+      this.groundY = H * .86;
+      this.gl = { cx: W * .2, R, cy: H * .9 - R * 1.24 };
+      this.T = { cx: W * (this.compact ? .64 : .72), base: H * .9, h: Math.min(H * .74, W * .5) };
+      this.moon = { x: W * .55, y: H * .16, r: this.u * 1.15 };
+      this.skyY = H * .12;
+    } else {
+      const R = Math.min(W * .3, H * .15);
+      this.groundY = H * .9;
+      this.gl = { cx: W * .4, R, cy: H * .07 + R };
+      this.T = { cx: W * .5, base: H * .965, h: Math.min(H * .52, W * 1.05) };
+      this.moon = { x: W * .86, y: H * .31, r: this.u * .9 };
+      this.skyY = H * .06;
+    }
+    const G = this.gl; G.Rin = G.R * .9; G.floor = G.cy + G.R * .56; G.baseT = G.cy + G.R * .8; G.baseB = G.cy + G.R * 1.24;
+    const T = this.T; T.w = T.h * .64; T.top = T.base - T.h;
+    this.buildSky();
+  },
+  buildSky() {
+    const W = A.w, H = A.h, u = this.u, rnd = seeded(1225);
+    this.stars = Array.from({ length: Math.round(clamp(W * H / 5200, 60, 260)) }, () => ({ x: rnd() * W, y: rnd() * this.groundY * .78, z: rnd() < .14 ? 2 : 1.1, f: .5 + rnd() * 2.4, p: rnd() * 6, b: .45 + rnd() * .55 }));
+    const towers = []; let x = -u * .4;
+    while (x < W + u) { // 아파트 단지 실루엣 (창문 불빛)
+      const w = u * (1.2 + rnd() * .9), h = H * (.15 + rnd() * .19), cols = Math.max(2, Math.round(w / (u * .36))), floors = Math.max(3, Math.floor(h / (u * .3)));
+      towers.push({ x, w, h, cols, floors, lit: Array.from({ length: cols * floors }, () => rnd()) });
+      x += w + u * (.2 + rnd() * .7);
+    }
+    this.towers = towers;
+    this.pines = Array.from({ length: Math.max(4, Math.round(W / (u * 2.6))) }, () => ({ x: rnd() * W, s: u * (.45 + rnd() * .55), d: rnd() * u * .3 }));
+    const n = Math.round(clamp(W * H / 4200, 70, 300));
+    this.snow = Array.from({ length: n }, (_, i) => { const front = i % 5 === 0; return { x: rnd() * W, y: rnd() * H, r: front ? 1.8 + rnd() * 1.8 : .7 + rnd() * 1.4, v: (front ? 40 : 16) + rnd() * 26, ph: rnd() * 6, a: front ? .85 : .35 + rnd() * .4, front }; });
+  },
+  fill() {
+    const G = this.gl, tk = Stage.tickets(), N = tk.length;
+    this.r = clamp(Math.sqrt(.36 * Math.PI * G.Rin * G.Rin * .78 / (Math.PI * Math.max(1, N))), 2.4, 14);
+    this.balls = tk.map(p => { const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * (G.Rin - this.r - 2); return { x: G.cx + Math.cos(a) * d, y: Math.min(G.floor - this.r, G.cy + Math.sin(a) * d), vx: 0, vy: 0, p, ci: p.id % ORN.length, glow: 0 }; });
+    this.grid();
+    this.gsnow = Array.from({ length: 70 }, () => { const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * G.Rin * .9; return { x: G.cx + Math.cos(a) * d, y: Math.min(G.floor, G.cy + Math.sin(a) * d), vx: 0, vy: 0, s: .8 + Math.random() * 1.5 }; });
+  },
+  grid() {
+    const G = this.gl;
+    this.cs = 2 * this.r; this.gw = this.gh = Math.ceil(2 * G.Rin / this.cs) + 3;
+    this.head = new Int32Array(this.gw * this.gh); this.next = new Int32Array(Math.max(1, this.balls.length));
+  },
+  resize() {
+    const o = this.gl; this.layout(); const G = this.gl;
+    if (o) {
+      const k = G.Rin / o.Rin, mv = q => { q.x = G.cx + (q.x - o.cx) * k; q.y = G.cy + (q.y - o.cy) * k; };
+      this.balls.forEach(mv); this.gsnow.forEach(mv); this.r = clamp(this.r * k, 2.4, 14);
+    }
+    this.grid(); this.buildTree();
+    if (this.sleigh && !Stage.busy) this.sleigh.ctrl = false;
+  },
+  buildTree() {
+    const ti = Stage.tier() ?? this.lastTier ?? S.order[S.order.length - 1] ?? 0;
+    this.ti = ti;
+    const won = S.won.filter(w => w.tier === ti), N = Math.max(1, (S.left[ti] || 0) + won.length), T = this.T;
+    T.trunkH = T.h * .075; T.fb = T.base - T.trunkH; T.ft = T.top + T.h * .07; T.fh = T.fb - T.ft;
+    T.layers = [];
+    for (let i = 0; i < 5; i++) T.layers.push({ yt: i === 0 ? T.ft : T.ft + T.fh * (i / 5) - T.fh * .13, yb: T.ft + T.fh * (i + 1) / 5, wb: T.w * (.36 + .64 * (i + 1) / 5), sc: 4 + i });
+    const hw = y => clamp((y - T.ft) / T.fh, 0, 1) * T.w / 2;
+    T.garl = [.3, .52, .74, .93].map((f, gi) => {
+      let ya = T.ft + T.fh * f, yb = ya + T.fh * .09, xa = T.cx - hw(ya) * .95, xb = T.cx + hw(yb) * .95;
+      if (gi % 2) { const y2 = yb; yb = ya; ya = y2; xa = T.cx - hw(ya) * .95; xb = T.cx + hw(yb) * .95; }
+      return Array.from({ length: 25 }, (_, k) => { const q = k / 24; return { x: lerp(xa, xb, q), y: lerp(ya, yb, q) + Math.sin(q * Math.PI) * T.fh * .05 }; });
+    });
+    // 오너먼트 자리: 위에서부터 1·2·3…개 줄 → 남는 자리는 아래 줄에서 덜어냄
+    let r = 1; while (r * (r + 1) / 2 < N) r++;
+    const cnt = Array.from({ length: r }, (_, i) => i + 1);
+    for (let i = r - 1, ex = r * (r + 1) / 2 - N; ex > 0 && i > 0; i--, ex--) cnt[i]--;
+    const y0 = T.ft + T.fh * (r === 1 ? .42 : .16), y1 = T.fb - T.fh * .13, gap = r === 1 ? T.fh : (y1 - y0) / (r - 1);
+    let minH = Infinity;
+    const rows = cnt.map((c, i) => {
+      const y = r === 1 ? y0 : lerp(y0, y1, i / (r - 1)), w = hw(y) * .8;
+      if (c > 1) minH = Math.min(minH, 2 * w / (c - 1));
+      return c === 1 ? [{ x: T.cx, y }] : Array.from({ length: c }, (_, j) => ({ x: T.cx - w + 2 * w * j / (c - 1), y }));
+    });
+    const sr = clamp(Math.min(gap * .36, minH * .42), 5, this.u * .55);
+    const slots = []; // 채우는 순서: 맨 아래 줄 → 위로. 마지막 주인공은 별 바로 아래
+    for (let i = r - 1; i >= 0; i--) for (const p of rows[i]) slots.push({ ...p, r: sr });
+    slots.forEach((sl, i) => { sl.n = i + 1; sl.ci = (i * 3 + 1) % ORN.length; sl.ph = (i * 1.7) % 6; sl.sw = 0; const w = won[i]; if (w) Object.assign(sl, { p: w.p, sq: 1 }); });
+    this.slots = slots; this.N = N; this.filled = won.length;
+  },
+
+  /* ---------- 물리·움직임 ---------- */
+  step(h) {
+    const G = this.gl, r = this.r, bs = this.balls, n = bs.length, Rin = G.Rin, sh = this.shaking;
+    const g = Rin * 3, damp = 1 - .9 * h, vmax = Rin * 3.2;
+    this.st = (this.st || 0) + h;
+    const sx = Math.sin(this.st * 21) * Rin * 26 * sh, sy = Math.cos(this.st * 16) * Rin * 16 * sh - g * 1.06 * sh;
+    for (const b of bs) {
+      b.vy += g * h;
+      if (sh > 0) { // 스노우볼 흔들기: 좌우로 출렁 + 약한 소용돌이 + 띄우기
+        const dx = b.x - G.cx, dy = b.y - G.cy, d = Math.hypot(dx, dy) || 1, sw = Rin * 2.5 * sh, jit = Rin * 14 * sh;
+        b.vx += (sx + -dy / d * sw + (Math.random() - .5) * jit) * h;
+        b.vy += (sy + dx / d * sw + (Math.random() - .5) * jit) * h;
+      }
+      b.vx *= damp; b.vy *= damp;
+      const v = Math.hypot(b.vx, b.vy); if (v > vmax) { b.vx *= vmax / v; b.vy *= vmax / v; }
+      b.x += b.vx * h; b.y += b.vy * h;
+    }
+    const cs = this.cs, gw = this.gw, gh = this.gh, x0 = G.cx - Rin - cs, y0 = G.cy - Rin - cs, head = this.head, next = this.next, d2 = 4 * r * r;
+    head.fill(-1);
+    for (let i = 0; i < n; i++) {
+      const b = bs[i], gx = clamp(((b.x - x0) / cs) | 0, 0, gw - 1), gy = clamp(((b.y - y0) / cs) | 0, 0, gh - 1), c = gy * gw + gx;
+      b.gx = gx; b.gy = gy; next[i] = head[c]; head[c] = i;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = bs[i];
+      for (let oy = -1; oy <= 1; oy++) {
+        const yy = a.gy + oy; if (yy < 0 || yy >= gh) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          const xx = a.gx + ox; if (xx < 0 || xx >= gw) continue;
+          for (let j = head[yy * gw + xx]; j !== -1; j = next[j]) {
+            if (j <= i) continue;
+            const b = bs[j], dx = b.x - a.x, dy = b.y - a.y, dd = dx * dx + dy * dy;
+            if (dd >= d2 || dd === 0) continue;
+            const d = Math.sqrt(dd), nx = dx / d, ny = dy / d, ov = (2 * r - d) * .5;
+            a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+            const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            if (rv < 0) { const im = -.8 * rv; a.vx -= im * nx; a.vy -= im * ny; b.vx += im * nx; b.vy += im * ny; }
+          }
+        }
+      }
+    }
+    const lim = Rin - r - 1, fy = G.floor - r;
+    for (const b of bs) {
+      if (b.y > fy) { b.y = fy; b.vy = -Math.abs(b.vy) * .3; }
+      const dx = b.x - G.cx, dy = b.y - G.cy, d = Math.hypot(dx, dy);
+      if (d > lim) { const nx = dx / d, ny = dy / d; b.x = G.cx + nx * lim; b.y = G.cy + ny * lim; const vn = b.vx * nx + b.vy * ny; if (vn > 0) { b.vx -= 1.4 * vn * nx; b.vy -= 1.4 * vn * ny; } }
+    }
+  },
+  idlePt(t) {
+    const W = A.w, u = this.u;
+    return this.land ? { x: W * (.44 + .25 * Math.sin(t * .23)), y: this.skyY + Math.sin(t * .51) * u * .7 } : { x: W * (.55 + .28 * Math.sin(t * .23)), y: this.skyY + u * 1.2 + Math.sin(t * .51) * u * .5 };
+  },
+  steer(dt, t) {
+    const s = this.sleigh, u = this.u;
+    if (!s.ctrl) { const p = this.idlePt(t), k = Math.min(1, dt * 1.6); s.x += (p.x - s.x) * k; s.y += (p.y - s.y) * k; }
+    const vx = (s.x - s.px) / Math.max(dt, 1e-3), vy = (s.y - s.py) / Math.max(dt, 1e-3);
+    if (Math.abs(vx) > u * .8) s.face = vx > 0 ? 1 : -1;
+    s.fs += (s.face - s.fs) * Math.min(1, dt * 7);
+    const ta = clamp(Math.atan2(vy, Math.abs(vx) + u * 3), -.38, .38);
+    s.a += (ta - s.a) * Math.min(1, dt * 5);
+    const sp = Math.hypot(vx, vy);
+    if (!REDUCED && sp > u * .6) { // 썰매 뒤 마법 가루
+      const nn = Math.min(4, sp * dt / (u * .1));
+      for (let i = 0; i < nn; i++) this.dust.push({ x: s.x - s.face * u * 1.25 + (Math.random() - .5) * u * .4, y: s.y + u * .45 + (Math.random() - .5) * u * .3, vx: (Math.random() - .5) * 20, vy: 8 + Math.random() * 22, life: 0, max: .7 + Math.random() * .9, s: 1 + Math.random() * 2.2 });
+    }
+    s.px = s.x; s.py = s.y;
+  },
+  particles(dt, t) {
+    for (const arr of [this.dust, this.sparks]) for (let i = arr.length - 1; i >= 0; i--) { const s = arr[i]; s.life += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += (arr === this.sparks ? 160 : 6) * dt; if (s.life > s.max) arr.splice(i, 1); }
+    if (this.dust.length > 420) this.dust.splice(0, this.dust.length - 420);
+    const G = this.gl, sh = this.shaking, dmp = Math.pow(.2, dt);
+    for (const f of this.gsnow) { // 스노우볼 속 눈
+      if (sh > 0) { const dx = f.x - G.cx, dy = f.y - G.cy, d = Math.hypot(dx, dy) || 1; f.vx += (-dy / d * G.Rin * 4 + (Math.random() - .5) * G.Rin * 10) * sh * dt; f.vy += (dx / d * G.Rin * 4 - G.Rin * 1.3 + (Math.random() - .5) * G.Rin * 10) * sh * dt; }
+      f.vy += G.Rin * .12 * dt; f.vx *= dmp; f.vy *= dmp; f.x += f.vx * dt; f.y += f.vy * dt;
+      const dx = f.x - G.cx, dy = f.y - G.cy, d = Math.hypot(dx, dy), lim = G.Rin - 2;
+      if (d > lim) { f.x = G.cx + dx / d * lim; f.y = G.cy + dy / d * lim; f.vx *= -.3; f.vy *= -.3; }
+      if (f.y > G.floor) { f.y = G.floor; f.vy = 0; f.vx *= .5; }
+    }
+    const fall = this.finaleT ? 1.5 : 1;
+    for (const f of this.snow) {
+      f.y += f.v * dt * fall; f.x += Math.sin(t * .9 + f.ph) * f.v * .3 * dt;
+      if (f.y > A.h + 5) { f.y = -5; f.x = Math.random() * A.w; }
+      if (f.x < -5) f.x = A.w + 5; else if (f.x > A.w + 5) f.x = -5;
+    }
+  },
+  frame(dt, now) {
+    const t = now / 1000, h = 1 / 120;
+    this.acc += dt; let k = 0;
+    while (this.acc >= h && k++ < 4) { this.step(h); this.acc -= h; }
+    if (k >= 4) this.acc = 0;
+    this.steer(dt, t); this.particles(dt, t);
+    this.draw(t);
+  },
+  sackPt() { const s = this.sleigh, u = this.u, lx = -.86 * u, ly = -1.36 * u, ca = Math.cos(s.a), sa = Math.sin(s.a); return { x: s.x + s.fs * (lx * ca - ly * sa), y: s.y + lx * sa + ly * ca }; },
+  hoverPt() { const G = this.gl, u = this.u; return { x: clamp(G.cx + G.R * .2, u * 3, A.w - u * 3), y: Math.max(u * 1.7, G.cy - G.R - u * 1.9) }; },
+  say(text, ms = 1800, delay = 0) { this.bubble = { text, t0: performance.now() + delay, ms }; },
+  spark(x, y, n = 18) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 130; this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0, max: .5 + Math.random() * .6, s: 1.5 + Math.random() * 2.5 }); } },
+
+  /* ---------- 그리기 ---------- */
+  draw(t) {
+    const c = A.c, fin = this.finaleT ? clamp((performance.now() - this.finaleT) / 1800, 0, 1) : 0;
+    this.drawSky(c, t);
+    this.drawSkyline(c, t, fin);
+    this.drawGround(c, t);
+    this.drawSnow(c, false);
+    this.drawTree(c, t, fin);
+    this.drawGlobe(c, t);
+    this.drawBeam(c, t);
+    for (const cb of this.carry) {
+      if (cb.att) { const sp = this.sackPt(); cb.x = sp.x; cb.y = sp.y; }
+      const g = c.createRadialGradient(cb.x, cb.y, cb.r * .3, cb.x, cb.y, cb.r * 3.2); g.addColorStop(0, 'rgba(255,240,200,.6)'); g.addColorStop(1, 'rgba(255,240,200,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(cb.x, cb.y, cb.r * 3.2, 0, Math.PI * 2); c.fill();
+      drawBall(c, cb.x, cb.y, cb.r, cb.ci, ORN);
+    }
+    this.drawSleigh(c, t);
+    c.fillStyle = '#ffe9b0';
+    for (const s of this.dust) { const a = 1 - s.life / s.max; c.globalAlpha = a * .9; twinkle(c, s.x, s.y, s.s * (.4 + a)); }
+    c.fillStyle = '#fff3c4';
+    for (const s of this.sparks) { const a = 1 - s.life / s.max; c.globalAlpha = a; twinkle(c, s.x, s.y, s.s * (.5 + a)); }
+    c.globalAlpha = 1;
+    this.drawSnow(c, true);
+    this.drawBubble(c);
+    this.drawCounter(c);
+  },
+  drawSky(c, t) {
+    const W = A.w, H = A.h, m = this.moon;
+    let g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#020711'); g.addColorStop(.45, '#061a2a'); g.addColorStop(.8, '#0c2c36'); g.addColorStop(1, '#14403f');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#fff8e8';
+    for (const s of this.stars) { c.globalAlpha = s.b * (.3 + .7 * Math.pow(Math.max(0, Math.sin(t * s.f + s.p)), 3)); c.fillRect(s.x, s.y, s.z, s.z); }
+    c.globalAlpha = 1;
+    g = c.createRadialGradient(m.x, m.y, m.r * .6, m.x, m.y, m.r * 3.4); g.addColorStop(0, 'rgba(255,240,200,.26)'); g.addColorStop(1, 'rgba(255,240,200,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(m.x, m.y, m.r * 3.4, 0, Math.PI * 2); c.fill();
+    g = c.createRadialGradient(m.x - m.r * .3, m.y - m.r * .3, m.r * .1, m.x, m.y, m.r); g.addColorStop(0, '#fffaf0'); g.addColorStop(.7, '#f6e7c4'); g.addColorStop(1, '#e2cd9c');
+    c.fillStyle = g; c.beginPath(); c.arc(m.x, m.y, m.r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(170,140,90,.16)';
+    for (const [dx, dy, rr] of [[-.3, -.1, .18], [.25, .22, .13], [.05, -.42, .1], [.38, -.22, .08], [-.12, .38, .09]]) { c.beginPath(); c.arc(m.x + dx * m.r, m.y + dy * m.r, rr * m.r, 0, Math.PI * 2); c.fill(); }
+  },
+  drawSkyline(c, t, fin) {
+    const gy = this.groundY, u = this.u;
+    for (const tw of this.towers) {
+      const top = gy - tw.h, g = c.createLinearGradient(0, top, 0, gy);
+      g.addColorStop(0, '#0e2331'); g.addColorStop(1, '#081520');
+      c.fillStyle = g; c.fillRect(tw.x, top, tw.w, tw.h + u);
+      c.fillStyle = 'rgba(235,244,252,.7)'; c.fillRect(tw.x - 1, top - 2, tw.w + 2, 3);
+      const ww = tw.w / tw.cols, wh = u * .3, pw = ww * .42, ph = wh * .42;
+      for (let f = 1; f < tw.floors; f++) for (let k = 0; k < tw.cols; k++) {
+        const v = tw.lit[f * tw.cols + k];
+        if (!(v < .3 + fin * .7 || (v > .985 && Math.sin(t * .7 + v * 99) > 0))) continue;
+        c.fillStyle = v < .12 ? 'rgba(255,214,150,.88)' : 'rgba(255,228,170,.58)';
+        c.fillRect(tw.x + k * ww + (ww - pw) / 2, top + f * wh, pw, ph);
+      }
+    }
+  },
+  pine(c, x, y, s) {
+    c.fillStyle = '#123a2b';
+    for (let k = 0; k < 3; k++) { const w = s * (.55 - k * .13), yy = y - s * (.35 + k * .32); c.beginPath(); c.moveTo(x, yy - s * .45); c.lineTo(x + w, yy + s * .05); c.lineTo(x - w, yy + s * .05); c.closePath(); c.fill(); }
+    c.fillStyle = 'rgba(240,247,252,.8)'; c.beginPath(); c.moveTo(x, y - s * 1.44); c.lineTo(x + s * .12, y - s * 1.25); c.lineTo(x - s * .12, y - s * 1.25); c.fill();
+  },
+  drawGround(c, t) {
+    const W = A.w, H = A.h, gy = this.groundY, u = this.u;
+    c.fillStyle = '#9db4c7';
+    c.beginPath(); c.moveTo(0, H); c.lineTo(0, gy - u * .2); c.bezierCurveTo(W * .2, gy - u * 1.1, W * .4, gy + u * .3, W * .62, gy - u * .5); c.bezierCurveTo(W * .8, gy - u * 1.0, W * .92, gy - u * .1, W, gy - u * .4); c.lineTo(W, H); c.fill();
+    for (const p of this.pines) this.pine(c, p.x, gy + p.d - u * .1, p.s);
+    const g = c.createLinearGradient(0, gy, 0, H); g.addColorStop(0, '#f3f7fb'); g.addColorStop(.5, '#d6e2ed'); g.addColorStop(1, '#a8bccd');
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(0, H); c.lineTo(0, gy + u * .35); c.quadraticCurveTo(W * .3, gy - u * .25, W * .55, gy + u * .3); c.quadraticCurveTo(W * .8, gy + u * .7, W, gy + u * .15); c.lineTo(W, H); c.fill();
+    c.fillStyle = '#ffffff';
+    for (let i = 0; i < 28; i++) {
+      const a = Math.pow(Math.max(0, Math.sin(t * 1.3 + i * 2.1)), 12); if (a < .05) continue;
+      c.globalAlpha = a; twinkle(c, (i * .618034 % 1) * W, gy + u * .7 + (i * .381966 % 1) * Math.max(4, H - gy - u * .8), .6 + 1.6 * a);
+    }
+    c.globalAlpha = 1;
+  },
+  drawSnow(c, front) {
+    c.fillStyle = '#ffffff';
+    for (const f of this.snow) { if (f.front !== front) continue; c.globalAlpha = f.a; c.beginPath(); c.arc(f.x, f.y, f.r, 0, Math.PI * 2); c.fill(); }
+    c.globalAlpha = 1;
+  },
+  layer(c, L) {
+    const cx = this.T.cx, hb = L.wb / 2, n = L.sc, dh = L.yb - L.yt;
+    const edge = () => { for (let k = 0; k < n; k++) { const xa = cx + hb - 2 * hb * k / n, xb = cx + hb - 2 * hb * (k + 1) / n; c.quadraticCurveTo((xa + xb) / 2, L.yb + dh * .14, xb, L.yb); } };
+    c.beginPath(); c.moveTo(cx, L.yt); c.quadraticCurveTo(cx + hb * .35, L.yt + dh * .55, cx + hb, L.yb); edge(); c.quadraticCurveTo(cx - hb * .35, L.yt + dh * .55, cx, L.yt); c.closePath();
+    let g = c.createLinearGradient(cx - hb, 0, cx + hb, 0);
+    g.addColorStop(0, '#07261a'); g.addColorStop(.35, '#155d38'); g.addColorStop(.55, '#1d7244'); g.addColorStop(1, '#092c1c');
+    c.fillStyle = g; c.fill();
+    g = c.createLinearGradient(0, L.yt, 0, L.yb + dh * .14); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,18,10,.45)');
+    c.fillStyle = g; c.fill();
+    c.strokeStyle = 'rgba(240,248,255,.78)'; c.lineWidth = Math.max(2, dh * .055); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(cx + hb, L.yb); edge(); c.stroke(); c.lineCap = 'butt';
+  },
+  gifts(c) {
+    const T = this.T, W = T.w, by = T.base + this.u * .06;
+    for (const [ox, w, h, col, rib] of [[-.42, .17, .1, '#b81f2c', '#f3d38a'], [-.24, .13, .15, '#d9b25c', '#a3242f'], [.22, .18, .09, '#1f7a4a', '#f3d38a'], [.42, .12, .13, '#2f58b0', '#fbf6ea'], [0, .13, .08, '#f4efe4', '#c62f3b']]) {
+      const bw = W * w, bh = W * h, x = T.cx + W * ox - bw / 2, y = by - bh;
+      c.fillStyle = col; c.fillRect(x, y, bw, bh);
+      const g = c.createLinearGradient(x, 0, x + bw, 0); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(0,0,0,.28)');
+      c.fillStyle = g; c.fillRect(x, y, bw, bh);
+      c.fillStyle = col; c.fillRect(x - bw * .04, y - bh * .02, bw * 1.08, bh * .2);
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(x - bw * .04, y - bh * .02, bw * 1.08, bh * .2);
+      c.fillStyle = rib; c.fillRect(x + bw * .43, y - bh * .02, bw * .14, bh * 1.02);
+      const bx = x + bw / 2, yy = y - bh * .02, lr = Math.min(bw, bh) * .22;
+      c.beginPath(); c.ellipse(bx - lr * .8, yy - lr * .45, lr, lr * .55, .5, 0, Math.PI * 2); c.ellipse(bx + lr * .8, yy - lr * .45, lr, lr * .55, -.5, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(bx, yy - lr * .2, lr * .32, 0, Math.PI * 2); c.fill();
+    }
+  },
+  drawSlot(c, sl, t, fin) {
+    if (!sl.p) {
+      c.save(); c.setLineDash([2.5, 3]); c.strokeStyle = 'rgba(248,231,185,.4)'; c.lineWidth = 1.1;
+      c.beginPath(); c.arc(sl.x, sl.y, sl.r * .82, 0, Math.PI * 2); c.stroke(); c.restore();
+      if (sl.r >= 8) { c.fillStyle = 'rgba(248,231,185,.5)'; c.font = `600 ${Math.max(9, sl.r * .72)}px ${FONT_F}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sl.n, sl.x, sl.y + sl.r * .04); }
+      return;
+    }
+    const sw = Math.sin(t * 1.8 + sl.ph) * .06 + (sl.sw || 0), len = sl.r * .8, px = sl.x, py = sl.y - sl.r - len;
+    const ox = px + Math.sin(sw) * (len + sl.r), oy = py + Math.cos(sw) * (len + sl.r);
+    c.strokeStyle = 'rgba(243,214,140,.85)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py); c.lineTo(ox - Math.sin(sw) * sl.r * 1.2, oy - Math.cos(sw) * sl.r * 1.2); c.stroke();
+    const tw = fin ? Math.max(0, Math.sin(t * 5 + sl.ph * 2)) : 0;
+    if (sl.hl || tw > .2) {
+      const a = sl.hl ? .65 : tw * .5, g = c.createRadialGradient(ox, oy, sl.r * .4, ox, oy, sl.r * 2.8);
+      g.addColorStop(0, `rgba(255,240,200,${a})`); g.addColorStop(1, 'rgba(255,240,200,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(ox, oy, sl.r * 2.8, 0, Math.PI * 2); c.fill();
+    }
+    drawBall(c, ox, oy, sl.r * (sl.sq ?? 1), sl.ci, ORN);
+  },
+  star(c, t, fin) {
+    const T = this.T, u = this.u, x = T.cx, y = T.ft - u * .12, R = clamp(T.w * .085, 12, u * .95);
+    if (fin) {
+      c.save(); c.translate(x, y); c.rotate(t * .25); c.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < 12; k++) {
+        c.rotate(Math.PI / 6);
+        const L = R * 7 * (k % 2 ? .65 : 1), g = c.createLinearGradient(0, 0, 0, -L); g.addColorStop(0, `rgba(255,230,160,${.3 * fin})`); g.addColorStop(1, 'rgba(255,230,160,0)');
+        c.fillStyle = g; c.beginPath(); c.moveTo(-R * .2, 0); c.lineTo(0, -L); c.lineTo(R * .2, 0); c.fill();
+      }
+      c.restore();
+    }
+    const glow = .32 + .14 * Math.sin(t * 2.4) + fin * .6, gr = R * (2.4 + fin * 2.2);
+    let g = c.createRadialGradient(x, y, 0, x, y, gr); g.addColorStop(0, `rgba(255,236,170,${glow})`); g.addColorStop(1, 'rgba(255,236,170,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, gr, 0, Math.PI * 2); c.fill();
+    drawStar5(c, x, y, R, R * .45);
+    g = c.createLinearGradient(x - R, y - R, x + R, y + R); g.addColorStop(0, '#fff6d6'); g.addColorStop(.5, '#f0cf78'); g.addColorStop(1, '#b8862f');
+    c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(255,250,230,.85)'; c.lineWidth = 1.2; c.stroke();
+  },
+  drawTree(c, t, fin) {
+    const T = this.T, u = this.u, my = T.ft + T.fh * .55;
+    let g = c.createRadialGradient(T.cx, my, 0, T.cx, my, T.h * .75);
+    g.addColorStop(0, `rgba(255,214,140,${.1 + fin * .14})`); g.addColorStop(1, 'rgba(255,214,140,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(T.cx, my, T.h * .75, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(40,70,90,.3)'; c.beginPath(); c.ellipse(T.cx, T.base, T.w * .6, T.w * .08, 0, 0, Math.PI * 2); c.fill();
+    g = c.createLinearGradient(T.cx - T.w * .07, 0, T.cx + T.w * .07, 0); g.addColorStop(0, '#2e1b0e'); g.addColorStop(.5, '#6b4423'); g.addColorStop(1, '#2a180c');
+    c.fillStyle = g; c.fillRect(T.cx - T.w * .06, T.fb - T.fh * .05, T.w * .12, T.base - T.fb + T.fh * .05);
+    for (let i = T.layers.length - 1; i >= 0; i--) this.layer(c, T.layers[i]);
+    const br = Math.max(2, u * .075);
+    T.garl.forEach((pts, gi) => {
+      c.strokeStyle = 'rgba(243,214,140,.75)'; c.lineWidth = Math.max(1.2, u * .045); c.setLineDash([u * .05, u * .09]); c.lineCap = 'round';
+      c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.stroke(); c.setLineDash([]); c.lineCap = 'butt';
+      for (let i = 1; i < pts.length - 1; i += 2) {
+        const p = pts[i], k = gi * 7 + i, on = .35 + .65 * Math.max(0, Math.sin(t * (fin ? 7 : 3) - k * .7)), col = XMAS_LIGHTS[k % XMAS_LIGHTS.length];
+        c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = on * .5;
+        const gl = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, br * 4); gl.addColorStop(0, col); gl.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = gl; c.beginPath(); c.arc(p.x, p.y, br * 4, 0, Math.PI * 2); c.fill(); c.restore();
+        c.globalAlpha = .5 + on * .5; c.fillStyle = col; c.beginPath(); c.arc(p.x, p.y + br * .4, br, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
+      }
+    });
+    this.gifts(c);
+    for (const sl of this.slots) this.drawSlot(c, sl, t, fin);
+    this.star(c, t, fin);
+  },
+  drawGlobe(c, t) {
+    const G = this.gl, R = G.R, sh = this.shaking;
+    const wob = sh ? (Math.sin(t * 28) * .05 + Math.sin(t * 17) * .02) * sh : 0;
+    c.save(); c.translate(G.cx, G.baseB); c.rotate(wob); c.translate(-G.cx, -G.baseB);
+    let g = c.createRadialGradient(G.cx, G.cy, R * .2, G.cx, G.cy, R * 1.5); g.addColorStop(0, 'rgba(224,194,126,.16)'); g.addColorStop(1, 'rgba(224,194,126,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(G.cx, G.cy, R * 1.5, 0, Math.PI * 2); c.fill();
+    c.save(); c.beginPath(); c.arc(G.cx, G.cy, R, 0, Math.PI * 2); c.clip();
+    g = c.createRadialGradient(G.cx, G.cy - R * .3, R * .1, G.cx, G.cy, R); g.addColorStop(0, 'rgba(46,92,100,.6)'); g.addColorStop(1, 'rgba(6,22,30,.85)');
+    c.fillStyle = g; c.fillRect(G.cx - R, G.cy - R, 2 * R, 2 * R);
+    g = c.createLinearGradient(0, G.floor - R * .05, 0, G.cy + R); g.addColorStop(0, '#f4f8fb'); g.addColorStop(1, '#b9cad8');
+    c.fillStyle = g; c.beginPath(); c.moveTo(G.cx - R, G.cy + R); c.lineTo(G.cx - R, G.floor + R * .03); c.quadraticCurveTo(G.cx, G.floor - R * .08, G.cx + R, G.floor + R * .03); c.lineTo(G.cx + R, G.cy + R); c.fill();
+    const r = this.r;
+    for (const b of this.balls) {
+      if (b.glow) { const gg = c.createRadialGradient(b.x, b.y, r * .5, b.x, b.y, r * 4.5); gg.addColorStop(0, 'rgba(255,240,200,.85)'); gg.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = gg; c.beginPath(); c.arc(b.x, b.y, r * 4.5, 0, Math.PI * 2); c.fill(); }
+      drawBall(c, b.x, b.y, r, b.ci, ORN);
+    }
+    c.fillStyle = 'rgba(255,255,255,.88)';
+    for (const f of this.gsnow) { c.beginPath(); c.arc(f.x, f.y, f.s, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+    c.lineWidth = Math.max(2, R * .018); c.strokeStyle = 'rgba(230,240,255,.55)'; c.beginPath(); c.arc(G.cx, G.cy, R, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.32)'; c.lineCap = 'round';
+    c.lineWidth = R * .05; c.beginPath(); c.arc(G.cx, G.cy, R * .86, Math.PI * 1.08, Math.PI * 1.38); c.stroke();
+    c.lineWidth = R * .025; c.beginPath(); c.arc(G.cx, G.cy, R * .86, Math.PI * 1.45, Math.PI * 1.52); c.stroke();
+    c.lineCap = 'butt';
+    g = c.createRadialGradient(G.cx + R * .35, G.cy - R * .45, 0, G.cx + R * .35, G.cy - R * .45, R * .35); g.addColorStop(0, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(G.cx + R * .35, G.cy - R * .45, R * .35, 0, Math.PI * 2); c.fill();
+    this.drawBase(c);
+    c.restore();
+  },
+  drawBase(c) {
+    const G = this.gl, R = G.R, cx = G.cx, yt = G.baseT, yb = G.baseB, wt = R * 1.42, wb = R * 1.78, h = yb - yt;
+    let g = c.createLinearGradient(cx - wb / 2, 0, cx + wb / 2, 0);
+    g.addColorStop(0, '#2a070c'); g.addColorStop(.3, '#7d1a26'); g.addColorStop(.5, '#a3242f'); g.addColorStop(.7, '#6e1520'); g.addColorStop(1, '#25060a');
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(cx - wt / 2, yt); c.lineTo(cx + wt / 2, yt); c.quadraticCurveTo(cx + wb * .52, yt + h * .55, cx + wb / 2, yb); c.lineTo(cx - wb / 2, yb); c.quadraticCurveTo(cx - wb * .52, yt + h * .55, cx - wt / 2, yt); c.closePath(); c.fill();
+    g = c.createLinearGradient(cx - wb / 2, 0, cx + wb / 2, 0); g.addColorStop(0, '#8c6522'); g.addColorStop(.45, '#fff0c2'); g.addColorStop(.55, '#e2bd62'); g.addColorStop(1, '#8c6522');
+    c.fillStyle = g;
+    c.beginPath(); c.ellipse(cx, yt, wt / 2, h * .09, 0, 0, Math.PI * 2); c.fill();
+    roundRect(c, cx - wb / 2 - 3, yb - h * .12, wb + 6, h * .16, h * .08); c.fill();
+    const pw = wt * .86, ph = h * .5, px = cx - pw / 2, py = yt + h * .2;
+    roundRect(c, px, py, pw, ph, ph * .18); c.fill();
+    c.strokeStyle = 'rgba(70,45,10,.55)'; c.lineWidth = 1; roundRect(c, px + 3, py + 3, pw - 6, ph - 6, ph * .14); c.stroke();
+    c.fillStyle = '#3a2508'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const one = ph < 30; // 작은 화면은 단지명 한 줄만
+    c.font = `700 ${one ? clamp(ph * .5, 7, 12) : clamp(ph * .34, 10, 22)}px ${FONT_D}`;
+    c.fillText(fitText(c, S.site || 'MERRY CHRISTMAS', pw * .9), cx, py + ph * (one ? .52 : .37));
+    if (!one) { c.font = `500 ${clamp(ph * .22, 9, 14)}px ${FONT_B}`; c.fillText(fitText(c, `스노우볼 속 ${this.balls.length.toLocaleString()}명`, pw * .9), cx, py + ph * .75); }
+  },
+  drawBeam(c, t) {
+    const b = this.beam; if (!b || b.a <= 0) return;
+    const s = this.sackPt(), a = b.a, ang = Math.atan2(b.y - s.y, b.x - s.x), nx = -Math.sin(ang), ny = Math.cos(ang);
+    const w0 = this.u * .15, w1 = this.r * 2.4 + this.u * .2;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    let g = c.createLinearGradient(s.x, s.y, b.x, b.y); g.addColorStop(0, `rgba(255,236,180,${.5 * a})`); g.addColorStop(1, `rgba(255,236,180,${.16 * a})`);
+    c.fillStyle = g; c.beginPath(); c.moveTo(s.x + nx * w0, s.y + ny * w0); c.lineTo(b.x + nx * w1, b.y + ny * w1); c.lineTo(b.x - nx * w1, b.y - ny * w1); c.lineTo(s.x - nx * w0, s.y - ny * w0); c.closePath(); c.fill();
+    g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, w1 * 1.7); g.addColorStop(0, `rgba(255,240,200,${.55 * a})`); g.addColorStop(1, 'rgba(255,240,200,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(b.x, b.y, w1 * 1.7, 0, Math.PI * 2); c.fill();
+    c.fillStyle = `rgba(255,250,230,${.9 * a})`;
+    for (let i = 0; i < 12; i++) { const q = (t * .9 + i / 12) % 1, o = Math.sin(t * 9 + i * 2) * w1 * q * .6; twinkle(c, lerp(s.x, b.x, q) + nx * o, lerp(s.y, b.y, q) + ny * o, 1.4 + 1.4 * Math.abs(Math.sin(t * 12 + i))); }
+    c.restore();
+  },
+  drawSleigh(c, t) {
+    const s = this.sleigh, u = this.u, bob = s.ctrl ? Math.sin(t * 3) * u * .06 : 0, run = t * 9;
+    const waving = this.bubble && performance.now() >= this.bubble.t0;
+    c.save(); c.translate(s.x, s.y + bob); c.scale(s.fs, 1); c.rotate(s.a); c.lineCap = 'round'; c.lineJoin = 'round';
+    const g = c.createRadialGradient(u, -u * .4, 0, u, -u * .4, u * 3.6); g.addColorStop(0, 'rgba(255,225,160,.16)'); g.addColorStop(1, 'rgba(255,225,160,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(u, -u * .4, u * 3.6, 0, Math.PI * 2); c.fill();
+    const deer = [{ x: 2.3 * u, y: -.15 * u + Math.sin(run) * u * .07, ph: run }, { x: 3.85 * u, y: -.15 * u + Math.sin(run + 1.3) * u * .07, ph: run + 1.9 }];
+    c.strokeStyle = '#a3242f'; c.lineWidth = u * .06; // 끄는 줄
+    c.beginPath(); c.moveTo(1.3 * u, .05 * u); c.lineTo(deer[0].x - .45 * u, deer[0].y + .05 * u); c.moveTo(deer[0].x + .45 * u, deer[0].y + .05 * u); c.lineTo(deer[1].x - .45 * u, deer[1].y + .05 * u); c.stroke();
+    for (let i = deer.length - 1; i >= 0; i--) this.deer(c, deer[i].x, deer[i].y, u, deer[i].ph);
+    this.sack(c, u);
+    const hand = this.santa(c, u, t, waving);
+    this.sleighBody(c, u);
+    const from = waving ? { x: 1.1 * u, y: -.3 * u } : hand; // 고삐
+    c.strokeStyle = '#f3d68c'; c.lineWidth = Math.max(1, u * .035);
+    for (const d of deer) { const tx = d.x + .55 * u, ty = d.y - .36 * u; c.beginPath(); c.moveTo(from.x, from.y); c.quadraticCurveTo((from.x + tx) / 2, Math.max(from.y, ty) + u * .25, tx, ty); c.stroke(); }
+    if (!waving) { c.fillStyle = '#2b1d16'; c.beginPath(); c.arc(hand.x, hand.y, u * .09, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+  },
+  deer(c, x, y, u, ph) {
+    c.save(); c.translate(x, y);
+    const leg = (hx, hy, f, bend, far) => {
+      const l1 = .3 * u, l2 = .28 * u, kx = hx + Math.sin(f) * l1, ky = hy + Math.cos(f) * l1, f2 = f + bend, fx = kx + Math.sin(f2) * l2, fy = ky + Math.cos(f2) * l2;
+      c.strokeStyle = far ? '#3a2210' : '#5a3519'; c.lineWidth = u * .085;
+      c.beginPath(); c.moveTo(hx, hy); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+      c.fillStyle = '#1e120a'; c.beginPath(); c.arc(fx, fy, u * .05, 0, Math.PI * 2); c.fill();
+    };
+    const s1 = Math.sin(ph), s2 = Math.sin(ph + 1.2);
+    leg(.32 * u, .05 * u, .95 + s1 * .35, -1.5, true);
+    leg(-.36 * u, .05 * u, -.85 + s2 * .35, 1.2, true);
+    c.fillStyle = '#f4ead8'; c.beginPath(); c.ellipse(-.56 * u, -.14 * u, .1 * u, .06 * u, -.5, 0, Math.PI * 2); c.fill();
+    const g = c.createLinearGradient(0, -.3 * u, 0, .25 * u); g.addColorStop(0, '#a86d3c'); g.addColorStop(1, '#5e381b');
+    c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, .56 * u, .25 * u, -.06, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(244,226,196,.5)'; c.beginPath(); c.ellipse(.05 * u, .13 * u, .36 * u, .09 * u, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#8d5a30'; c.beginPath(); c.moveTo(.28 * u, -.18 * u); c.quadraticCurveTo(.5 * u, -.35 * u, .62 * u, -.62 * u); c.lineTo(.8 * u, -.52 * u); c.quadraticCurveTo(.62 * u, -.2 * u, .5 * u, .05 * u); c.closePath(); c.fill();
+    c.strokeStyle = '#e3cfa4'; c.lineWidth = u * .055;
+    c.beginPath();
+    c.moveTo(.68 * u, -.72 * u); c.quadraticCurveTo(.6 * u, -.98 * u, .46 * u, -1.12 * u); c.moveTo(.62 * u, -.9 * u); c.lineTo(.74 * u, -1.04 * u); c.moveTo(.55 * u, -1.02 * u); c.lineTo(.6 * u, -1.18 * u);
+    c.moveTo(.76 * u, -.72 * u); c.quadraticCurveTo(.82 * u, -.95 * u, .76 * u, -1.1 * u); c.moveTo(.8 * u, -.9 * u); c.lineTo(.92 * u, -.98 * u);
+    c.stroke();
+    c.fillStyle = '#9b6435'; c.beginPath(); c.ellipse(.8 * u, -.62 * u, .2 * u, .14 * u, .35, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(.98 * u, -.53 * u, .11 * u, .08 * u, .3, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#2a1608'; c.beginPath(); c.arc(1.06 * u, -.52 * u, .045 * u, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(.84 * u, -.67 * u, .03 * u, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#7a4a26'; c.beginPath(); c.ellipse(.66 * u, -.72 * u, .1 * u, .045 * u, -.6, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#c62f3b'; c.lineWidth = u * .07; c.beginPath(); c.moveTo(.5 * u, -.42 * u); c.quadraticCurveTo(.62 * u, -.28 * u, .72 * u, -.42 * u); c.stroke();
+    c.fillStyle = '#f3d68c'; for (const [bx, by] of [[.55, -.35], [.64, -.31]]) { c.beginPath(); c.arc(bx * u, by * u, .045 * u, 0, Math.PI * 2); c.fill(); }
+    c.strokeStyle = '#e8c87a'; c.lineWidth = u * .05; c.beginPath(); c.moveTo(.2 * u, -.22 * u); c.lineTo(.26 * u, .22 * u); c.stroke();
+    leg(.38 * u, .08 * u, .8 + s2 * .35, -1.4, false);
+    leg(-.3 * u, .08 * u, -1.0 + s1 * .35, 1.25, false);
+    c.restore();
+  },
+  sack(c, u) {
+    const x = -.86 * u, y = -1.05 * u;
+    const gift = (gx, gy, w, h, a, col, rib) => { c.save(); c.translate(gx, gy); c.rotate(a); c.fillStyle = col; c.fillRect(-w / 2, -h / 2, w, h); c.fillStyle = rib; c.fillRect(-w * .1, -h / 2, w * .2, h); c.restore(); };
+    gift(x - .18 * u, y - .36 * u, .3 * u, .26 * u, -.3, '#2f9b62', '#f3d38a');
+    gift(x + .14 * u, y - .4 * u, .26 * u, .3 * u, .25, '#3f6fd1', '#fbf6ea');
+    const g = c.createRadialGradient(x - .15 * u, y - .15 * u, .05 * u, x, y, .5 * u); g.addColorStop(0, '#d9a85e'); g.addColorStop(1, '#7a4f22');
+    c.fillStyle = g; c.beginPath(); c.ellipse(x, y, .45 * u, .38 * u, -.2, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(60,35,10,.5)'; c.lineWidth = u * .03; c.beginPath(); c.moveTo(x - .2 * u, y - .25 * u); c.quadraticCurveTo(x - .05 * u, y, x - .25 * u, y + .25 * u); c.stroke();
+  },
+  santa(c, u, t, waving) {
+    let g = c.createRadialGradient(-.3 * u, -.8 * u, .05 * u, -.15 * u, -.55 * u, .62 * u); g.addColorStop(0, '#ef5a63'); g.addColorStop(1, '#a5161f');
+    c.fillStyle = g; c.beginPath(); c.ellipse(-.15 * u, -.5 * u, .5 * u, .55 * u, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fbf6ea'; roundRect(c, .1 * u, -.86 * u, .14 * u, .6 * u, .07 * u); c.fill();
+    const hx = .02 * u, hy = -1.18 * u, flap = Math.sin(t * 6) * u * .03;
+    c.fillStyle = '#f6c9a8'; c.beginPath(); c.arc(hx, hy, .27 * u, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fdfbf6'; c.beginPath();
+    c.arc(hx + .05 * u, hy + .22 * u, .26 * u, 0, Math.PI * 2); c.arc(hx - .12 * u, hy + .13 * u, .18 * u, 0, Math.PI * 2); c.arc(hx + .2 * u, hy + .12 * u, .16 * u, 0, Math.PI * 2); c.arc(hx + .04 * u, hy + .4 * u, .16 * u, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#2a1a14'; c.beginPath(); c.arc(hx + .13 * u, hy - .04 * u, .035 * u, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(230,90,90,.5)'; c.beginPath(); c.arc(hx + .16 * u, hy + .05 * u, .06 * u, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#e89a86'; c.beginPath(); c.arc(hx + .25 * u, hy + .01 * u, .06 * u, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(hx + .13 * u, hy + .1 * u, .1 * u, .05 * u, -.25, 0, Math.PI * 2); c.ellipse(hx + .3 * u, hy + .1 * u, .1 * u, .05 * u, .25, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#c62f3b';
+    c.beginPath(); c.moveTo(hx - .28 * u, hy - .06 * u); c.bezierCurveTo(hx - .2 * u, hy - .5 * u, hx + .15 * u, hy - .55 * u, hx + .27 * u, hy - .08 * u); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(hx - .05 * u, hy - .42 * u); c.quadraticCurveTo(hx - .45 * u, hy - .62 * u + flap, hx - .6 * u, hy - .28 * u + flap); c.lineTo(hx - .5 * u, hy - .24 * u + flap); c.quadraticCurveTo(hx - .38 * u, hy - .45 * u, hx - .15 * u, hy - .3 * u); c.closePath(); c.fill();
+    c.fillStyle = '#fbf6ea'; roundRect(c, hx - .32 * u, hy - .16 * u, .62 * u, .14 * u, .07 * u); c.fill();
+    c.beginPath(); c.arc(hx - .6 * u, hy - .26 * u + flap, .1 * u, 0, Math.PI * 2); c.fill();
+    const sx = .1 * u, sy = -.74 * u, hand = waving ? { x: .4 * u + Math.sin(t * 14) * u * .06, y: -1.42 * u } : { x: .52 * u, y: -.44 * u };
+    c.strokeStyle = '#b81f2c'; c.lineWidth = u * .17; c.beginPath(); c.moveTo(sx, sy); c.lineTo(hand.x, hand.y); c.stroke();
+    c.strokeStyle = '#fbf6ea'; c.lineWidth = u * .05; c.beginPath(); const cx2 = lerp(sx, hand.x, .78), cy2 = lerp(sy, hand.y, .78); c.moveTo(cx2 - u * .06, cy2 + u * .04); c.lineTo(cx2 + u * .06, cy2 - u * .04); c.stroke();
+    if (waving) { c.fillStyle = '#2b1d16'; c.beginPath(); c.arc(hand.x, hand.y, u * .1, 0, Math.PI * 2); c.fill(); }
+    return hand;
+  },
+  sleighBody(c, u) {
+    c.strokeStyle = '#e8c87a'; c.lineWidth = u * .1;
+    c.beginPath(); c.moveTo(-1.15 * u, .62 * u); c.lineTo(1.0 * u, .62 * u); c.quadraticCurveTo(1.55 * u, .62 * u, 1.5 * u, .2 * u); c.quadraticCurveTo(1.46 * u, -.02 * u, 1.28 * u, .08 * u); c.stroke();
+    c.lineWidth = u * .07; c.beginPath(); c.moveTo(-.7 * u, .38 * u); c.lineTo(-.75 * u, .62 * u); c.moveTo(.55 * u, .38 * u); c.lineTo(.6 * u, .62 * u); c.stroke();
+    const g = c.createLinearGradient(0, -1 * u, 0, .45 * u); g.addColorStop(0, '#e0434f'); g.addColorStop(.55, '#b11f2c'); g.addColorStop(1, '#6e0d16');
+    c.fillStyle = g; c.beginPath();
+    c.moveTo(-1.2 * u, -1.0 * u); c.quadraticCurveTo(-1.35 * u, .25 * u, -.75 * u, .42 * u); c.lineTo(.7 * u, .42 * u);
+    c.quadraticCurveTo(1.25 * u, .38 * u, 1.2 * u, -.12 * u); c.quadraticCurveTo(1.18 * u, -.42 * u, .92 * u, -.36 * u);
+    c.quadraticCurveTo(.4 * u, -.18 * u, -.45 * u, -.25 * u); c.quadraticCurveTo(-.82 * u, -.3 * u, -.88 * u, -.98 * u); c.closePath(); c.fill();
+    c.strokeStyle = '#f3d68c'; c.lineWidth = u * .07;
+    c.beginPath(); c.moveTo(-1.2 * u, -1.0 * u); c.quadraticCurveTo(-1.04 * u, -1.08 * u, -.88 * u, -.98 * u); c.quadraticCurveTo(-.82 * u, -.3 * u, -.45 * u, -.25 * u); c.quadraticCurveTo(.4 * u, -.18 * u, .92 * u, -.36 * u); c.quadraticCurveTo(1.18 * u, -.42 * u, 1.2 * u, -.12 * u); c.stroke();
+    c.lineWidth = u * .045; c.beginPath(); c.moveTo(-.95 * u, .15 * u); c.bezierCurveTo(-.5 * u, -.15 * u, .2 * u, .25 * u, .55 * u, 0); c.stroke();
+    c.beginPath(); c.arc(.55 * u, -.08 * u, .09 * u, Math.PI * .5, Math.PI * 2.2); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.ellipse(-.2 * u, .05 * u, .8 * u, .1 * u, -.05, 0, Math.PI * 2); c.fill();
+  },
+  drawBubble(c) {
+    const b = this.bubble; if (!b) return;
+    const now = performance.now(); if (now < b.t0) return;
+    const e = (now - b.t0) / b.ms; if (e > 1) { this.bubble = null; return; }
+    const s = this.sleigh, u = this.u, fz = clamp(u * .46, 14, 24);
+    c.font = `italic 700 ${fz}px ${FONT_F}`;
+    const tw = c.measureText(b.text).width, pw = tw + fz * 1.4, ph = fz * 1.9, hx = s.x + s.fs * .05 * u, hy = s.y - 1.2 * u;
+    let x = clamp(hx - pw / 2, 8, A.w - pw - 8), y = hy - u * .75 - ph, below = false;
+    if (y < 8) { y = s.y + u * .95; below = true; }
+    c.globalAlpha = Math.min(1, e * 6, (1 - e) * 5);
+    c.fillStyle = '#fffaf0'; roundRect(c, x, y, pw, ph, ph / 2); c.fill();
+    const tx = clamp(hx, x + ph * .6, x + pw - ph * .6);
+    c.beginPath(); if (below) { c.moveTo(tx - fz * .4, y + 1); c.lineTo(tx, y - fz * .55); c.lineTo(tx + fz * .4, y + 1); } else { c.moveTo(tx - fz * .4, y + ph - 1); c.lineTo(tx, y + ph + fz * .55); c.lineTo(tx + fz * .4, y + ph - 1); } c.fill();
+    c.strokeStyle = 'rgba(198,47,59,.5)'; c.lineWidth = 1.5; roundRect(c, x + 3, y + 3, pw - 6, ph - 6, ph / 2 - 3); c.stroke();
+    c.fillStyle = '#a3202c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.text, x + pw / 2, y + ph / 2 + 1);
+    c.globalAlpha = 1;
+  },
+  drawCounter(c) {
+    const W = A.w, k = this.compact, big = k ? clamp(A.h * .1, 18, 30) : clamp(W * .036, 26, 54), x = W - (k ? 14 : 24), y0 = k ? 12 : 22;
+    c.textAlign = 'right'; c.textBaseline = 'top';
+    c.fillStyle = 'rgba(248,231,185,.78)'; c.font = `600 ${k ? 9 : clamp(W * .012, 11, 14)}px ${FONT_F}`; c.fillText('GIFTS ON THE TREE', x, y0);
+    c.fillStyle = '#f8e7b9'; c.font = `italic 700 ${big}px ${FONT_F}`; c.fillText(`${this.filled} / ${this.N}`, x, y0 + (k ? 12 : 18));
+    const tier = S.tiers[this.ti];
+    if (tier && !k) { c.font = `500 ${clamp(W * .012, 12, 15)}px ${FONT_B}`; c.fillStyle = 'rgba(251,246,234,.82)'; c.fillText(fitText(c, [tier.label, tier.name].filter(Boolean).join(' · '), W * .3), W - 24, 48 + big); }
+  },
+
+  /* ---------- 연출 ---------- */
+  async fly(tx, ty, ms, lift = .2) {
+    const s = this.sleigh; s.ctrl = true;
+    const fx = s.x, fy = s.y, mx = (fx + tx) / 2, my = Math.max(this.u * 1.6, Math.min(fy, ty) - A.h * lift);
+    await Tw.add(ms, e => { const q = 1 - e; s.x = q * q * fx + 2 * q * e * mx + e * e * tx; s.y = q * q * fy + 2 * q * e * my + e * e * ty; }, Ease.inOutCubic);
+  },
+  async shake(ms) {
+    Snd.jingle(ms / 1000);
+    await Tw.add(ms, (_, e) => { this.shaking = e < .15 ? e / .15 : e > .8 ? (1 - e) / .2 : 1; }, x => x);
+    this.shaking = 0;
+  },
+  async decoy(avoid) {
+    const others = this.balls.filter(b => b.p.id !== avoid.p.id); if (!others.length) return;
+    const d = others[Math.floor(Math.random() * others.length)], bm = this.beam = { x: d.x, y: d.y, a: 0 };
+    await Tw.add(300, e => { bm.a = e; bm.x = d.x; bm.y = d.y; });
+    d.glow = 1; this.say('음… 이 선물일까?', 1300);
+    await Tw.add(1250, () => { bm.x = d.x; bm.y = d.y; }, x => x);
+    d.glow = 0; Snd.whoosh(); this.say('아니, 이쪽이야!', 1000);
+    const bx = bm.x, by = bm.y;
+    await Tw.add(520, e => { bm.x = lerp(bx, avoid.x, e); bm.y = lerp(by, avoid.y, e); });
+  },
+  async lift(b, fast, slot) {
+    const k = fast ? .55 : 1;
+    if (!this.beam) { const bm = this.beam = { x: b.x, y: b.y, a: 0 }; await Tw.add(280 * k, e => { bm.a = e; bm.x = b.x; bm.y = b.y; }); }
+    const bm = this.beam;
+    b.glow = 1; Snd.magic();
+    await Tw.add(fast ? 160 : 520, () => { bm.x = b.x; bm.y = b.y; }, x => x);
+    const i = this.balls.indexOf(b); if (i >= 0) this.balls.splice(i, 1);
+    const cb = { x: b.x, y: b.y, r: this.r, ci: slot.ci, att: false }; this.carry.push(cb);
+    const sx = b.x, sy = b.y;
+    await Tw.add(950 * k, e => { const sp = this.sackPt(); cb.x = lerp(sx, sp.x, e) + Math.sin(e * Math.PI * 4) * this.r * .8 * (1 - e); cb.y = lerp(sy, sp.y, e); cb.r = lerp(this.r, slot.r, e); bm.x = cb.x; bm.y = cb.y; }, Ease.inOutCubic);
+    cb.att = true; Snd.ting();
+    Tw.add(260, e => { bm.a = 1 - e; }).then(() => { if (this.beam === bm) this.beam = null; });
+    return cb;
+  },
+  async deliver(cb, slot, p, fast) {
+    const k = fast ? .55 : 1, u = this.u, s = this.sleigh, T = this.T;
+    const tx = clamp(slot.x + (slot.x >= T.cx ? u * .5 : -u * .5), u * 3.5, A.w - u * 3.5), ty = Math.max(u * 1.7, slot.y - u * 2.5);
+    await this.fly(tx, ty, 1350 * k, .14);
+    cb.att = false; Snd.whoosh();
+    const sx = cb.x, sy = cb.y;
+    await Tw.add(560 * k, e => {
+      cb.x = lerp(sx, slot.x, e); cb.y = lerp(sy, slot.y, e) - Math.sin(e * Math.PI) * u * .5;
+      if (Math.random() < .7) this.sparks.push({ x: cb.x, y: cb.y, vx: (Math.random() - .5) * 30, vy: -10 + Math.random() * 20, life: 0, max: .45 + Math.random() * .4, s: 1.3 + Math.random() * 1.6 });
+    }, Ease.inOutCubic);
+    this.carry.splice(this.carry.indexOf(cb), 1);
+    Object.assign(slot, { p, sq: .55, hl: 1, sw: .5 });
+    Snd.plop(); Snd.bell(0, 2600, .07); this.spark(slot.x, slot.y, 22);
+    s.ctrl = false;
+    await Tw.add(420, (e, raw) => { slot.sq = lerp(.55, 1, e); slot.sw = .5 * (1 - raw) * Math.cos(raw * 9); }, Ease.outBack);
+    slot.sw = 0; this.filled++;
+  },
+  dropWinners() { this.balls = this.balls.filter(b => !S.wonIds.has(b.p.id)); },
+  tag(slot) { return `<div class="rv-flavor"><i style="${ornCss(slot.ci)}"></i>산타의 ${slot.n}번째 선물</div>`; },
+  async primary() {
+    const ti = Stage.tier(), slot = this.slots.find(s => !s.p);
+    if (ti == null || !this.balls.length || !slot) return;
+    Stage.setBusy(true);
+    const pick = this.balls[randInt(this.balls.length)]; // 응모권(오너먼트) 단위 균등 추첨
+    const late = S.left[ti] <= 3;
+    this.say(S.left[ti] === 1 ? 'Ho Ho Ho! 마지막 선물은 누구에게?' : 'Ho Ho Ho! 이번 선물은 누구에게?', 2200);
+    const hp = this.hoverPt();
+    await Promise.all([this.shake(REDUCED ? 400 : late ? 2600 : 2000), this.fly(hp.x, hp.y, REDUCED ? 300 : 1600, .1)]);
+    Stage.tense(true);
+    if (!REDUCED && late && this.balls.length > 3) await this.decoy(pick);
+    const cb = await this.lift(pick, REDUCED, slot);
+    this.say('찾았다!', 1100);
+    await this.deliver(cb, slot, pick.p, REDUCED);
+    Stage.tense(false);
+    await wait(350);
+    await Reveal.show({ tier: ti, persons: [pick.p], tag: this.tag(slot) });
+    Stage.commit(ti, [pick.p], '산타의 선물'); this.dropWinners(); slot.hl = 0;
+    if (S.left[ti] === 0) await this.finale(ti);
+    Stage.setBusy(false);
+  },
+  async batch() {
+    const ti = Stage.tier(); if (ti == null) return;
+    const free = this.slots.filter(s => !s.p).slice(0, Math.min(5, S.left[ti]));
+    if (!free.length || !this.balls.length) return;
+    Stage.setBusy(true);
+    const picks = [], avail = [...this.balls];
+    while (picks.length < free.length && avail.length) {
+      const b = avail[randInt(avail.length)]; picks.push(b);
+      for (let i = avail.length - 1; i >= 0; i--) if (avail[i].p.id === b.p.id) avail.splice(i, 1);
+    }
+    this.say(`Ho Ho Ho! 선물 ${picks.length}개 한꺼번에!`, 2000);
+    let hp = this.hoverPt();
+    await Promise.all([this.shake(REDUCED ? 400 : 2000), this.fly(hp.x, hp.y, REDUCED ? 300 : 1500, .1)]);
+    for (let i = 0; i < picks.length; i++) {
+      const cb = await this.lift(picks[i], true, free[i]);
+      await this.deliver(cb, free[i], picks[i].p, true);
+      if (i < picks.length - 1) { hp = this.hoverPt(); await this.fly(hp.x, hp.y, 750, .08); }
+    }
+    await wait(300);
+    const used = free.slice(0, picks.length);
+    await Reveal.show({ tier: ti, persons: picks.map(b => b.p), chips: used.map(s => `<em>${s.n}</em><i style="${ornCss(s.ci)}"></i>`) });
+    Stage.commit(ti, picks.map(b => b.p), '산타의 선물'); this.dropWinners(); used.forEach(s => { s.hl = 0; });
+    if (S.left[ti] === 0) await this.finale(ti);
+    Stage.setBusy(false);
+  },
+  async victory() {
+    const s = this.sleigh, u = this.u, m = this.moon;
+    await this.fly(m.x, m.y + u * .2, 1500, .06);
+    await this.fly(-u * 7, this.skyY, 1500, .08);
+    if (this.sleigh !== s) return;
+    s.x = s.px = A.w + u * 7; s.y = s.py = this.skyY; s.ctrl = false;
+  },
+  async finale(ti) {
+    this.lastTier = ti; this.finaleT = performance.now();
+    this.say('메리 크리스마스!', 3000);
+    Stage.msg(`<div class="fin"><b>Merry Christmas!</b><span>${esc(S.site || '')} ${this.N}분께 산타의 선물이 도착했습니다</span></div>`);
+    Snd.jingleBells(); FX.burst(1.4); setTimeout(() => FX.burst(1.1), 800);
+    if (!REDUCED) this.victory();
+    await wait(REDUCED ? 600 : 4200);
+    Stage.msg('');
+    const ws = S.won.filter(w => w.tier === ti);
+    await Reveal.show({ tier: ti, persons: ws.map(w => w.p), chips: ws.map((w, i) => `<em>${i + 1}</em><i style="${ornCss(this.slots[i] ? this.slots[i].ci : i)}"></i>`), board: true });
+    if (Stage.tier() != null && Stage.mode === this) this.enter();
+  },
+};
+
+/* 준비·결과 화면의 눈 (크리스마스 테마) */
+const Snow = {
+  cv: null, c: null, fl: [], w: 0, h: 0, dirty: false,
+  init() { this.cv = $('#snow'); if (!this.cv) return; this.c = this.cv.getContext('2d'); this.resize(); addEventListener('resize', () => this.resize()); },
+  resize() {
+    const d = Math.min(2, devicePixelRatio || 1); this.w = innerWidth; this.h = innerHeight;
+    this.cv.width = this.w * d; this.cv.height = this.h * d; this.c.setTransform(d, 0, 0, d, 0, 0);
+    this.fl = Array.from({ length: Math.round(clamp(this.w * this.h / 9000, 40, 180)) }, () => this.flake(true));
+  },
+  flake(any) { return { x: Math.random() * this.w, y: any ? Math.random() * this.h : -6, r: .8 + Math.random() * 2.2, v: 14 + Math.random() * 34, ph: Math.random() * 6, a: .25 + Math.random() * .5 }; },
+  frame(dt, t) {
+    if (!this.c) return;
+    if (S.skin !== 'xmas' || Stage.active || REDUCED) { if (this.dirty) { this.c.clearRect(0, 0, this.w, this.h); this.dirty = false; } return; }
+    const c = this.c; this.dirty = true; c.clearRect(0, 0, this.w, this.h); c.fillStyle = '#ffffff';
+    for (const f of this.fl) {
+      f.y += f.v * dt; f.x += Math.sin(t * .8 + f.ph) * 12 * dt;
+      if (f.y > this.h + 6) Object.assign(f, this.flake(false));
+      c.globalAlpha = f.a; c.beginPath(); c.arc(f.x, f.y, f.r, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = 1;
+  },
+};
+
+/* =====================================================================
    결과 원장
    ===================================================================== */
 const fmtTime = d => d ? `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}` : '-';
@@ -2683,7 +3478,7 @@ const Results = {
     const methods = [...new Set(S.won.map(w => w.method))].join(', ') || '-';
     const st = S.stats, last = S.won.length ? S.won[S.won.length - 1].at : null;
     $('#proof').innerHTML = [
-      ['읽은 댓글', `${st.rows.toLocaleString()}건`], ['중복 정리', S.opts.dup === 'unique' ? `${st.dup.toLocaleString()}건 (1인 1회)` : S.opts.dup === 'perComment' ? `댓글 수만큼 응모권` : '정리 안 함'],
+      ['읽은 댓글', `${st.rows.toLocaleString()}건`], ['중복 정리', S.opts.dup === 'unique' ? `${st.dup.toLocaleString()}건 (1인 1회)` : S.opts.dup === 'household' ? `${st.dup.toLocaleString()}건 (세대당 1회)` : S.opts.dup === 'perComment' ? `댓글 수만큼 응모권` : '정리 안 함'],
       ['제외', `${(st.excluded + st.empty).toLocaleString()}건`], ['최종 추첨 대상', `${S.persons.length.toLocaleString()}명`],
       ['추첨 방식', methods], ['난수', 'Web Crypto API (crypto.getRandomValues)'], ['시작', fmtTime(S.startedAt)], ['마지막 당첨', fmtTime(last)],
     ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
@@ -2704,6 +3499,7 @@ const Results = {
         L.push('');
       }
     }
+    if (S.skin === 'xmas') L.push('따뜻하고 행복한 크리스마스 보내세요.');
     L.push('당첨되신 분들께는 개별로 연락드리겠습니다.', '입주박람회 현장에서 반갑게 뵙겠습니다.', '', '입주주관사 (주)엣지컴퍼니 드림');
     copyText(L.join('\n'), `당첨자 ${S.won.length}명 공지문을 복사했습니다. 카페 글쓰기에 붙여넣으세요.`);
   },
@@ -2723,7 +3519,7 @@ const Results = {
 function init() {
   loadSettings();
   A.cv = $('#cv'); A.c = A.cv.getContext('2d');
-  applySkin(); FX.init(); UI.init();
+  applySkin(); FX.init(); Snow.init(); UI.init();
   UI.setSource(sampleRows(), '예시 데이터', true);
 
   $('#btn-go').onclick = () => Stage.go();
