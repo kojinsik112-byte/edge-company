@@ -41,9 +41,10 @@ python tools/cafe_to_xlsx.py 카페댓글복사본.txt 참여자.xlsx
 
 ## 단지별 이벤트 파일 (`tools/make_event.py`)
 ```bash
-python tools/make_event.py hillstate-xmas     # → events/힐스테이트더샵상생공원_크리스마스추첨.html
+python tools/make_event.py hillstate-xmas-1   # → events/힐스테이트더샵상생공원_1단지_크리스마스추첨.html
+python tools/make_event.py hillstate-xmas-2   # → events/힐스테이트더샵상생공원_2단지_크리스마스추첨.html
 ```
-`index.html`을 복사하면서 단지명·제목·테마·추첨 방식·상품을 미리 채웁니다. 저장 키도 단지별로 분리되어, 같은 PC에서 다른 단지 추첨기를 열어도 설정이 섞이지 않습니다. 새 단지는 스크립트의 `PRESETS`에 한 줄 추가하면 됩니다. 명단은 파일에 넣지 않습니다(현장에서 엑셀로 불러오기).
+`index.html`을 복사하면서 단지명·제목·테마·추첨 방식·상품을 미리 채웁니다. 저장 키도 단지별로 분리되어, 같은 PC에서 다른 단지 추첨기를 열어도 설정이 섞이지 않습니다. 중복 규칙 같은 옵션도 미리 정할 수 있습니다(상생공원은 `세대당 1회`). 카페가 단지마다 따로면 단지별 파일로 나눠 추첨합니다. 새 단지는 스크립트의 `PRESETS`에 한 줄 추가하면 됩니다. 명단은 파일에 넣지 않습니다(현장에서 엑셀로 불러오기).
 
 ## 개인정보
 - 참여자 데이터는 브라우저 메모리에만 있고 서버로 전송하지 않습니다. 저장되는 값은 상품, 제목, 옵션뿐입니다.

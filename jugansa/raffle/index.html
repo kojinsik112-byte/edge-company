@@ -853,6 +853,7 @@ const S = {
 if (PRESET) {
   for (const k of ['site', 'title', 'skin', 'mode']) if (typeof PRESET[k] === 'string') S[k] = PRESET[k];
   if (Array.isArray(PRESET.tiers) && PRESET.tiers.length) S.tiers = PRESET.tiers.map(t => ({ ...t }));
+  if (PRESET.opts && typeof PRESET.opts === 'object') Object.assign(S.opts, PRESET.opts);
   if (PRESET.docTitle) document.title = PRESET.docTitle;
 }
 function saveSettings() {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>힐스테이트 더샵 상생공원 · 크리스마스 추첨</title>
+<title>힐스테이트 더샵 상생공원 1단지 · 크리스마스 추첨</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -836,7 +836,7 @@ const disp = p => ({ name: maskName(p.name), unit: maskUnit(p.unit), sub: maskUn
 const shortComment = (c, n = 70) => { c = String(c ?? '').replace(/\s+/g, ' ').trim(); return c.length > n ? c.slice(0, n - 1) + '…' : c; };
 
 /* ---------- 상태 ---------- */
-const PRESET = {"key": "edge-xmas-hillstate-thesharp-sangsaeng-2026", "site": "힐스테이트 더샵 상생공원", "title": "크리스마스 댓글 이벤트", "skin": "xmas", "mode": "santa", "tiers": [{"label": "산타 선물", "name": "크리스마스 선물", "qty": 10}], "docTitle": "힐스테이트 더샵 상생공원 · 크리스마스 추첨"}; // @PRESET — 단지별 이벤트 파일은 tools/make_event.py가 이 줄을 채웁니다
+const PRESET = {"key": "edge-xmas-hillstate-thesharp-sangsaeng-1-2026", "site": "힐스테이트 더샵 상생공원 1단지", "title": "크리스마스 댓글 이벤트", "skin": "xmas", "mode": "santa", "tiers": [{"label": "산타 선물", "name": "크리스마스 선물", "qty": 10}], "opts": {"dup": "household"}, "docTitle": "힐스테이트 더샵 상생공원 1단지 · 크리스마스 추첨"}; // @PRESET — 단지별 이벤트 파일은 tools/make_event.py가 이 줄을 채웁니다
 const STORE_KEY = PRESET?.key || 'edge-grand-draw-v3';
 const S = {
   src: null,          // { rows, cols, map, body, unit2, fileName, sample }
@@ -853,6 +853,7 @@ const S = {
 if (PRESET) {
   for (const k of ['site', 'title', 'skin', 'mode']) if (typeof PRESET[k] === 'string') S[k] = PRESET[k];
   if (Array.isArray(PRESET.tiers) && PRESET.tiers.length) S.tiers = PRESET.tiers.map(t => ({ ...t }));
+  if (PRESET.opts && typeof PRESET.opts === 'object') Object.assign(S.opts, PRESET.opts);
   if (PRESET.docTitle) document.title = PRESET.docTitle;
 }
 function saveSettings() {

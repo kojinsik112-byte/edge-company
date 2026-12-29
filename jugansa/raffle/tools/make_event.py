@@ -4,8 +4,8 @@ index.html(공용 추첨기)을 복사하면서 단지명·제목·테마·추�
 저장 키도 단지별로 분리되어, 같은 PC에서 다른 단지 추첨기를 열어도 설정이 섞이지 않습니다.
 
 사용법:
-    python tools/make_event.py hillstate-xmas            # events/ 아래에 생성
-    python tools/make_event.py hillstate-xmas 출력.html  # 경로 지정
+    python tools/make_event.py hillstate-xmas-1            # events/ 아래에 생성 (1단지)
+    python tools/make_event.py hillstate-xmas-2 출력.html  # 경로 지정 (2단지)
 """
 import json
 import pathlib
@@ -13,19 +13,27 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-PRESETS = {
-    'hillstate-xmas': {
-        'file': '힐스테이트더샵상생공원_크리스마스추첨.html',
+def _sangsaeng(danji):
+    """힐스테이트 더샵 상생공원 크리스마스 댓글 이벤트 — 단지별 추첨(카페가 단지마다 따로)"""
+    site = f'힐스테이트 더샵 상생공원 {danji}단지'
+    return {
+        'file': f'힐스테이트더샵상생공원_{danji}단지_크리스마스추첨.html',
         'preset': {
-            'key': 'edge-xmas-hillstate-thesharp-sangsaeng-2026',
-            'site': '힐스테이트 더샵 상생공원',
+            'key': f'edge-xmas-hillstate-thesharp-sangsaeng-{danji}-2026',
+            'site': site,
             'title': '크리스마스 댓글 이벤트',
             'skin': 'xmas',
             'mode': 'santa',
             'tiers': [{'label': '산타 선물', 'name': '크리스마스 선물', 'qty': 10}],
-            'docTitle': '힐스테이트 더샵 상생공원 · 크리스마스 추첨',
+            'opts': {'dup': 'household'},  # 한 세대 여러 계정 → 세대당 1회
+            'docTitle': f'{site} · 크리스마스 추첨',
         },
-    },
+    }
+
+
+PRESETS = {
+    'hillstate-xmas-1': _sangsaeng(1),
+    'hillstate-xmas-2': _sangsaeng(2),
 }
 
 MARK = 'const PRESET = null; // @PRESET'
