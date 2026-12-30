@@ -167,8 +167,11 @@ def link(frames: Sequence[Tuple[float, List[np.ndarray], List[np.ndarray]]]) -> 
     return [k.finish() for k in tracks if len(k.ts) >= 4]
 
 
-def scan(video: Path, store: Optional[Path] = None) -> List[Track]:
-    """영상 전체에서 얼굴을 찾아 잇는다. 같은 영상이면 저장해 둔 결과를 다시 쓴다."""
+def scan(video: Path, store: Optional[Path] = None, *, light: Optional[Path] = None, partial=None) -> List[Track]:
+    """영상 전체에서 얼굴을 찾아 잇는다. 같은 영상이면 저장해 둔 결과를 다시 쓴다.
+
+    light = 같은 내용의 가벼운 영상(있으면 그쪽을 읽어 몇 배 빠르다), partial(찾은 데까지의 초, frames) = 편집실이 도중에도 쓰게.
+    """
     import cv2  # noqa: F401
 
     from . import ffmpeg as ff
@@ -193,10 +196,12 @@ def scan(video: Path, store: Optional[Path] = None) -> List[Track]:
     w, h = int(W * r) // 2 * 2, int(H * r) // 2 * 2
     det = Detector()
     proc, pipe = _spawn_reader(ff._with_hw_decode(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(video), "-vf", f"fps={SCAN_FPS},scale={w}:{h}:flags=area",
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(light or video), "-vf", f"fps={SCAN_FPS},scale={w}:{h}:flags=area",
          "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]))
     frames = []
-    label, ff.PROGRESS_LABEL = ff.PROGRESS_LABEL, "얼굴 찾기"
+    label = ff.PROGRESS_LABEL
+    if not partial:                  # 편집실 배경 작업은 진행 표시(전역)를 건드리지 않는다
+        ff.PROGRESS_LABEL = "얼굴 찾기"
     try:
         i = 0
         while True:
@@ -207,10 +212,14 @@ def scan(video: Path, store: Optional[Path] = None) -> List[Track]:
             vs = det(f)
             frames.append((i / SCAN_FPS, vs, [skin_stat(f, v) for v in vs]))
             i += 1
-            if ff.PROGRESS_HOOK and i % 10 == 0:
+            if partial:
+                if i % 50 == 0:
+                    partial(i / SCAN_FPS, frames)
+            elif ff.PROGRESS_HOOK and i % 10 == 0:
                 ff.PROGRESS_HOOK(i / SCAN_FPS)
     finally:
-        ff.PROGRESS_LABEL = label
+        if not partial:
+            ff.PROGRESS_LABEL = label
         pipe.close()
         proc.wait()
     tracks = link(frames)
@@ -304,7 +313,7 @@ class Retoucher:
         self.tracks = tracks
         x = np.arange(256) / 255.0
         self.lit = (np.clip(1 - (1 - x) ** 1.75, 0, 1) * 255 + 0.5).astype(np.uint8)     # 빛을 비춘 상태
-        self.dim = (np.clip(x ** 1.25 * 0.62, 0, 1) * 255 + 0.5).astype(np.uint8)        # 배경을 낮춘 상태
+        self.dim = (np.clip(x ** 1.25 * 0.42, 0, 1) * 255 + 0.5).astype(np.uint8)        # 배경을 낮춘 상태
 
     def __call__(self, frame, t: float):
         live = []
@@ -312,7 +321,7 @@ class Retoucher:
             r = tr.at(t)
             if r and r[1] > 0.01:
                 live.append((r[0], r[1], tr.color))
-        if not live:
+        if not live and not self.k["spot"]:
             return frame
         if any(self.k[n] for n in ("smooth", "white", "tone", "eyes")):
             for v, a, color in live:
@@ -382,9 +391,13 @@ class Retoucher:
             cx, cy, fw = (v[0] + v[2] / 2) * W, (v[1] + v[3] * 0.48) * H, max(v[2] * W, v[3] * H * 0.75)
             d2 = ((xx - cx) ** 2 + ((yy - cy) * 0.85) ** 2)
             near = np.maximum(near, a * np.exp(-d2 / (2 * (fw * 1.0) ** 2)))
-            wide = np.maximum(wide, a * np.exp(-d2 / (2 * (fw * 2.1) ** 2)))
+            w2 = (xx - cx) ** 2 + ((yy - cy - v[3] * H * 0.35) * 0.8) ** 2          # 얼굴과 어깨까지만 밝게 남긴다
+            wide = np.maximum(wide, a * np.exp(-w2 / (2 * (fw * 1.35) ** 2)))
             amax = max(amax, a)
-        spot = np.clip((amax - wide) * self.k["spot"], 0, 1).astype(np.float32) if self.k["spot"] else None
+        spot = None
+        if self.k["spot"]:            # 얼굴이 없는 장면은 화면 가운데를 남기고 가장자리를 어둡게
+            c2 = ((xx / W - 0.5) / 0.36) ** 2 + ((yy / H - 0.5) / 0.40) ** 2
+            spot = np.clip((amax - wide + (1 - amax) * (1 - np.exp(-c2 / 2))) * self.k["spot"], 0, 1).astype(np.float32)
         lit = np.clip(near * self.k["face"] * 0.55, 0, 1).astype(np.float32) if self.k["face"] else None
         for a in range(0, H, STRIP):
             b = min(H, a + STRIP)

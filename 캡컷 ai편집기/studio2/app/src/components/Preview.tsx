@@ -9,7 +9,8 @@ import modernWasmUrl from 'jassub/dist/wasm/jassub-worker-modern.wasm?url'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { baseRect, canvasSize, imageState, zoomMatrix, zoomState } from '../fx'
-import { addImageFile, currentKeep, editItems, getState, lookKey, lookOn, pickItem, redo, removeItem, select, setFaces, setPlaying, setSrcDims, setStyle, setTime, undo, updateItem, useStore } from '../store'
+import { addImageFile, currentKeep, editItems, getState, loadFaces, lookOn, pickItem, redo, removeItem, select, setFaces, setPlaying, setSrcDims, setStyle, setTime, undo, updateItem, useStore } from '../store'
+import { LookGL, liveFaces } from '../look'
 import { captionsFromSentences, editDuration, fmt, toEdit } from '../timemap'
 import type { FxItem, Sentence } from '../types'
 import Icon from '../ui/Icon'
@@ -31,7 +32,7 @@ export default function Preview() {
   const items = useStore((s) => s.extras.items)
   const look = useStore((s) => s.extras.look)
   const canvas = useStore((s) => s.extras.canvas)
-  const clip = useStore((s) => s.lookClip)
+  const scan = useStore((s) => s.faceScan)
   const view = useStore((s) => s.view)
   const sel = useStore((s) => s.sel)
   const tab = useStore((s) => s.tab)
@@ -264,27 +265,52 @@ export default function Preview() {
     if (now && now.s.id !== cur && !v.paused) select(now.s.id)
   }
 
-  // ── 보정 미리보기: 멈춘 화면은 완성본과 같은 계산으로 만든 사진을 얹고, 재생은 '보정된 영상으로 보기'로 만든 영상을 튼다
-  const lk = lookKey(look, job?.clean_video, keep.length)
-  const clipReady = lookOn(look) && clip?.state === 'done' && clip.key === lk && !!clip.file
+  const box = { left: bx * fk, top: by * fk, width: (dims.w || cw) * bk * fk, height: (dims.h || ch) * bk * fk }
+
+  // ── 실시간 보정: 재생 중에도 영상 위에 바로 그린다 (look.ts — 엔진 beauty.py 와 같은 식)
+  const active = lookOn(look)
+  const faceOn = ['smooth', 'white', 'tone', 'eyes', 'sparkle', 'face', 'spot'].some((k) => !!look[k as keyof typeof look])
   const [compare, setCompare] = useState(false)
+  const lookCv = useRef<HTMLCanvasElement>(null)
+  const gl = useRef<LookGL | null>(null)
+  const [noGl, setNoGl] = useState(false)
+  useEffect(() => { if (faceOn && !scan) void loadFaces() }, [faceOn, scan, job?.id])
+  useEffect(() => () => { gl.current?.dispose(); gl.current = null }, [])
+  const glKey = useRef('')
+  const drawLook = (v: HTMLVideoElement): boolean => {
+    const c = lookCv.current
+    if (!c || !active || compare || noGl || v.readyState < 2 || !v.videoWidth) return false
+    const r = Math.min(1, (box.width * (window.devicePixelRatio || 1)) / v.videoWidth)
+    const w = Math.max(16, Math.round(v.videoWidth * r)), h = Math.max(16, Math.round(v.videoHeight * r))
+    const key = `${v.currentTime}|${v.currentSrc}|${w}x${h}|${JSON.stringify(look)}|${scan?.upto}`
+    if (key === glKey.current && !v.seeking) return true
+    try {
+      if (gl.current?.lost) { gl.current = null; setNoGl(true); return false }
+      gl.current ||= new LookGL(c)
+      const live = faceOn && scan ? liveFaces(scan.tracks, v.currentTime) : []
+      gl.current.draw(v, v.videoWidth, v.videoHeight, look, live, w, h)
+      glKey.current = key
+      const n = !faceOn || !scan || v.currentTime > scan.upto ? null : live.length
+      if (getState().faces !== n) setFaces(n)
+      return true
+    } catch (e) { console.warn('[look]', e); setNoGl(true); return false }
+  }
+  // 그래픽 가속을 못 쓰는 PC: 멈춘 화면만 엔진이 만든 사진으로 보여 준다
   const [still, setStill] = useState<{ url: string; key: string } | null>(null)
-  const stillKey = `${lk}@${time.toFixed(2)}`
+  const stillKey = `${JSON.stringify(look)}@${time.toFixed(2)}`
   useEffect(() => {
-    if (!job || playing || !lookOn(look)) { setStill(null); if (!lookOn(look)) setFaces(null); return }
+    if (!noGl || !job || playing || !active) { setStill(null); return }
     let dead = false
     const t = window.setTimeout(async () => {
       try {
         const r = await api.lookStill(job.id, vref.current?.currentTime ?? time, look)
         if (dead) { URL.revokeObjectURL(r.url); return }
-        setFaces(r.faces)
         setStill((o) => { if (o) URL.revokeObjectURL(o.url); return { url: r.url, key: stillKey } })
       } catch { /* 다음 변경 때 */ }
     }, 180)
     return () => { dead = true; window.clearTimeout(t) }
-  }, [stillKey, playing, job?.id])  // eslint-disable-line react-hooks/exhaustive-deps
-  const stillAt = still?.key.split('@').pop()
-  const showStill = !!still && !playing && !compare && stillAt === time.toFixed(2)
+  }, [stillKey, playing, job?.id, noGl])  // eslint-disable-line react-hooks/exhaustive-deps
+  const showStill = !!still && !playing && !compare && still.key.split('@').pop() === time.toFixed(2)
 
   // ── 매 프레임: 줌·사진·번쩍·흑백·집중선·흐린 배경을 fx.ts(엔진과 같은 수식)로 그린다
   const under = useRef<HTMLDivElement>(null)
@@ -314,11 +340,13 @@ export default function Preview() {
       el.style.pointerEvents = s ? 'auto' : 'none'
       if (s) el.style.transform = `translate(-50%, -50%) translate(${s.ox * fw}px, ${s.oy * fh}px) scale(${s.s})`
     }
+    const looked = drawLook(v)
+    if (lookCv.current) lookCv.current.style.visibility = looked ? 'visible' : 'hidden'
     const c = bg.current
     if (c && v.videoWidth) {
       const W = c.width = Math.max(8, cw >> 4), H = c.height = Math.max(8, ch >> 4)
       const k = Math.max(W / v.videoWidth, H / v.videoHeight)
-      c.getContext('2d')?.drawImage(v, (W - v.videoWidth * k) / 2, (H - v.videoHeight * k) / 2, v.videoWidth * k, v.videoHeight * k)
+      c.getContext('2d')?.drawImage(looked && gl.current ? gl.current.canvas : v, (W - v.videoWidth * k) / 2, (H - v.videoHeight * k) / 2, v.videoWidth * k, v.videoHeight * k)
     }
     drawSubs(t)
   }
@@ -366,11 +394,10 @@ export default function Preview() {
   const shown = (it: FxItem) => time >= it.at - 0.05 && time < it.at + it.dur + 0.05
   const [over, setOver] = useState(false)
 
-  const src = job?.clean_video ? (clipReady ? api.media(clip!.file!) : view?.state === 'done' && view.file ? api.media(view.file) : api.media(job.clean_video, job.cut ? keep.length : undefined)) : ''
+  const src = job?.clean_video ? (view?.state === 'done' && view.file ? api.media(view.file) : api.media(job.clean_video, job.cut ? keep.length : undefined)) : ''
   const resume = useRef<{ t: number; play: boolean } | null>(null)
   const oldSrc = useRef(src)
   if (oldSrc.current !== src) { resume.current = { t: time, play: playing }; oldSrc.current = src }
-  const box = { left: bx * fk, top: by * fk, width: (dims.w || cw) * bk * fk, height: (dims.h || ch) * bk * fk }
 
   return (
     <div className="pane preview">
@@ -382,11 +409,11 @@ export default function Preview() {
             {canvas.fit === 'blur' && <canvas ref={bg} className="bg" />}
             <div className="mover" ref={mover}>
               <video
-                ref={vref} src={src} preload="auto" style={box}
+                ref={vref} src={src} crossOrigin="anonymous" preload="auto" style={box}
                 onLoadedMetadata={(e) => {
                   const v = e.currentTarget
                   if (view?.w && view.h) { setDims({ w: view.w, h: view.h }); setSrcDims(view.w, view.h) }
-                  else if (!clipReady || !dims.w) { setDims({ w: v.videoWidth, h: v.videoHeight }); setSrcDims(v.videoWidth, v.videoHeight) }
+                  else { setDims({ w: v.videoWidth, h: v.videoHeight }); setSrcDims(v.videoWidth, v.videoHeight) }
                   v.playbackRate = rate
                   if (resume.current) { v.currentTime = resume.current.t; if (resume.current.play) void v.play().catch(() => {}); resume.current = null }
                 }}
@@ -394,6 +421,7 @@ export default function Preview() {
                 onTimeUpdate={onTime} onPlay={() => setPlaying(true)} onPause={() => { if (!resume.current) setPlaying(false) }}
                 onSeeked={() => { paintRef.current(); void scheduleSfx(); const el = bgmEl.current; if (el?.duration && vref.current) el.currentTime = vref.current.currentTime % el.duration }}
               />
+              <canvas ref={lookCv} className="still" style={{ ...box, visibility: 'hidden' }} />
               {showStill && <img className="still" src={still!.url} alt="" style={box} />}
             </div>
             <img ref={linesEl} className="lines" alt="" style={{ opacity: 0 }} />
@@ -420,7 +448,7 @@ export default function Preview() {
             <div className="subline" style={{ bottom: `${Math.min(97, Math.max(1, subBase + style.offset))}%` }} title="자막 높이 — 위아래로 끌기" onPointerDown={dragSub} onClick={(e) => e.stopPropagation()}><b>{(subBase + style.offset).toFixed(1)}%</b></div>
           )}
         </div>
-        {lookOn(look) && <button className="cmp" onPointerDown={() => { setPlaying(false); setCompare(true) }} onPointerUp={() => setCompare(false)} onPointerLeave={() => setCompare(false)}>{playing && !clipReady ? '재생 중에는 보정 전 화면이에요' : compare ? '보정 전' : '누르고 있으면 보정 전'}</button>}
+        {active && <button className="cmp" onPointerDown={() => setCompare(true)} onPointerUp={() => setCompare(false)} onPointerLeave={() => setCompare(false)}>{noGl && playing ? '이 PC에서는 멈춘 화면에서만 보정이 보여요' : compare ? '보정 전' : '누르고 있으면 보정 전'}</button>}
       </div>
       <div className="controls">
         <button className="playbtn" aria-label={playing ? '멈춤' : '재생'} title="스페이스" onClick={() => setPlaying(!playing)}><Icon name={playing ? 'pause' : 'play'} size={18} /></button>

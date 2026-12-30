@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo, BleepPlan, TransState, FxItem, Look, LookClip, HighlightMark, ViewClip } from './types'
+import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo, BleepPlan, TransState, FxItem, Look, FaceScan, HighlightMark, ViewClip } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -131,9 +131,7 @@ export const api = {
     if (!r.ok) throw new Error('보정 미리보기를 만들지 못했어요')
     return { url: URL.createObjectURL(await r.blob()), faces: Number(r.headers.get('X-Faces') || 0) }
   },
-  lookClip: (id: string, look: Look) => req<LookClip>(`/api/jobs/${id}/look-clip`, { method: 'POST', body: JSON.stringify({ look }) }),
-  lookClipCancel: (id: string) => req<LookClip>(`/api/jobs/${id}/look-clip`, { method: 'POST', body: JSON.stringify({ cancel: true }) }),
-  lookClipState: (id: string) => req<LookClip>(`/api/jobs/${id}/look-clip`),
+  faces: (id: string) => req<FaceScan>(`/api/jobs/${id}/faces`),
   linesUrl: (i: number, w: number, h: number) => `${API_BASE}/api/fx-lines/${i}.png?w=${Math.round(w)}&h=${Math.round(h)}`,
   frame: (id: string, t: number) => `${API_BASE}/api/jobs/${id}/frame.jpg?t=${t.toFixed(1)}`,
 

@@ -130,7 +130,7 @@ class Composer:
         self.w, self.h = canvas_size(self.cv, sw, sh) if canvas else (sw, sh)
         self.same = (self.w, self.h) == (sw, sh) and self.cv["zoom"] == 100
         look = look or beauty.clean_look(None)
-        self.retouch = beauty.Retoucher(look, tracks) if tracks and beauty.needs_face(look) else None
+        self.retouch = beauty.Retoucher(look, tracks) if beauty.needs_face(look) and (tracks or look["spot"]) else None
         self.grade = beauty.Grader(look) if any(look[k] for k in beauty.GRADE_KEYS) else None
         self.zooms = fx.of_kind(items, "zoom")
         self.sprites = [Sprite(i, self.w, self.h) for i in fx.of_kind(items, "image") if Path(i["path"]).exists()]
@@ -336,6 +336,6 @@ def look_frame(bgr, look: Dict, side: int = 1080):
         bgr = cv2.resize(bgr, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA)
     f = np.array(bgr, copy=True)
     tracks = beauty.single(f) if beauty.needs_face(look) else []
-    if tracks:
+    if tracks or look["spot"]:
         f = beauty.Retoucher(look, tracks)(f, 0.0)
     return beauty.Grader(look)(f), len(tracks)

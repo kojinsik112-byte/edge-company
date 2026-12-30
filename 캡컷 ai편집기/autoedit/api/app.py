@@ -558,31 +558,10 @@ def _still(path: str, mtime: int, t: float):
     return compose.grab(Path(path), t)
 
 
-@app.post("/api/jobs/{jid}/look-clip")
-def look_clip(jid: str, body: Dict[str, Any] = Body(...)):
-    """보정을 입혀 재생해 볼 가벼운 영상 만들기 (스레드). 상태는 GET 으로."""
-    from ..beauty import clean_look
-
-    job = _job(jid)
-    if body.get("cancel"):
-        st.LOOK_CANCEL[job.id] = True
-        return job.look_state
-    look = clean_look(body.get("look") or {})
-    out = st.look_clip_path(job, look)
-    if out.exists():
-        job.look_state = {"state": "done", "pct": 100, "error": "", "file": str(out)}
-        return job.look_state
-    if st.WORK_LOCK.locked():
-        return _busy()
-    st.LOOK_CANCEL.pop(job.id, None)
-    job.look_state = {"state": "running", "pct": 0, "error": ""}
-    threading.Thread(target=st._run_look, args=(job, look), daemon=True).start()
-    return job.look_state
-
-
-@app.get("/api/jobs/{jid}/look-clip")
-def look_clip_state(jid: str):
-    return _job(jid).look_state
+@app.get("/api/jobs/{jid}/faces")
+def faces(jid: str):
+    """실시간 보정용 얼굴 자리 — 없으면 찾기 시작하고 찾은 데까지 돌려준다."""
+    return st.faces_state(_job(jid))
 
 
 @app.get("/api/fx-lines/{i}.png")

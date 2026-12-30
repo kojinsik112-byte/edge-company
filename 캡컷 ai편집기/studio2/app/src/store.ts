@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { api, checkUpdate, engineState } from './api'
 import { captionsFromSentences, editDuration, normalizeKeep, sentencesFromCaptions, subtract, toEdit, toSource } from './timemap'
-import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo, BleepPlan, TransState, CanvasSet, FxItem, Look, LookClip, HighlightMark, ViewClip } from './types'
+import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo, BleepPlan, TransState, CanvasSet, FxItem, Look, FaceScan, HighlightMark, ViewClip } from './types'
 
 /** 편집실 오른쪽 패널 탭 */
 export type Tab = 'look' | 'line' | 'add' | 'face' | 'frame' | 'sound' | 'broll' | 'cards' | 'privacy'
@@ -43,7 +43,7 @@ export interface State {
   tab: Tab
   sel: string | null              // 고른 '넣은 것' id (줌·사진·글자·효과음)
   faces: number | null            // 보정 미리보기에서 찾은 얼굴 수
-  lookClip: (LookClip & { key: string }) | null   // '움직임으로 보기' 영상 상태
+  faceScan: FaceScan | null       // 실시간 보정용 얼굴 자리
   view: ViewClip | null                           // 재생용 가벼운 영상 (4K 일 때)
   canUndo: boolean; canRedo: boolean
   srcDims: { w: number; h: number }  // 원본 영상 크기 (미리보기가 읽은 값)
@@ -65,7 +65,7 @@ let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
   style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [], cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null,
-  tab: 'look', sel: null, faces: null, lookClip: null, view: null, canUndo: false, canRedo: false, savedAt: '', srcDims: { w: 0, h: 0 },
+  tab: 'look', sel: null, faces: null, faceScan: null, view: null, canUndo: false, canRedo: false, savedAt: '', srcDims: { w: 0, h: 0 },
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -234,7 +234,7 @@ export async function openProject(dir: string) {
 async function enterRoom(j: Job) {
   const { captions, cards_titles, cards_skip, privacy_skip, bleep_skip, bleep_words, trans_edits, items, look, canvas } = await api.captions(j.id)
   clearHistory()
-  set({ extras: { cards_titles: cards_titles || {}, cards_skip: cards_skip || [], privacy_skip: privacy_skip || [], bleep_skip: bleep_skip || [], bleep_words: bleep_words || [], trans_edits: trans_edits || {}, items: items || [], look: look || {}, canvas: canvas || {} }, sel: null, lookClip: null, faces: null, savedAt: '', cards: [], privacy: null, bleep: null, trans: null })
+  set({ extras: { cards_titles: cards_titles || {}, cards_skip: cards_skip || [], privacy_skip: privacy_skip || [], bleep_skip: bleep_skip || [], bleep_words: bleep_words || [], trans_edits: trans_edits || {}, items: items || [], look: look || {}, canvas: canvas || {} }, sel: null, faceScan: null, faces: null, savedAt: '', cards: [], privacy: null, bleep: null, trans: null })
   void refreshPrivacy()
   refreshBleep()
   refreshTrans()
@@ -465,24 +465,20 @@ export async function addImageFile(file: Blob, name: string) {
 export function setLook(patch: Look) { mark(`look:${Object.keys(patch).join()}`); setExtras({ look: { ...state.extras.look, ...patch } }, false) }
 export function setCanvas(patch: CanvasSet) { mark(`canvas:${Object.keys(patch).join()}`); setExtras({ canvas: { ...state.extras.canvas, ...patch } }, false) }
 export function setFaces(faces: number | null) { set({ faces }) }
-export const lookKey = (l: Look, clean?: string | null, keep?: number) => JSON.stringify([Object.entries(l).filter(([, v]) => v).sort(), clean, keep])
 export const lookOn = (l: Look) => Object.values(l).some((v) => !!v)
-let clipTimer = 0
-/** '움직임으로 보기' — 보정을 입힌 가벼운 영상을 만들어 미리보기에서 재생한다 */
-export async function makeLookClip() {
+let faceTimer = 0
+/** 얼굴 자리 불러오기 — 찾는 동안에도 찾은 데까지 받아 바로 쓴다 */
+export async function loadFaces() {
   const j = state.job
   if (!j) return
-  const key = lookKey(state.extras.look, j.clean_video, currentKeep(j).length)
-  const tick = (r: LookClip) => {
+  window.clearTimeout(faceTimer)
+  try {
+    const r = await api.faces(j.id)
     if (state.job?.id !== j.id) return
-    set({ lookClip: { ...r, key } })
-    window.clearTimeout(clipTimer)
-    if (r.state === 'running') clipTimer = window.setTimeout(() => { void api.lookClipState(j.id).then(tick).catch(() => {}) }, 700)
-    else if (r.state === 'error') toast(r.error || '보정 미리보기를 만들지 못했어요')
-  }
-  try { tick(await api.lookClip(j.id, state.extras.look)) } catch (e) { toast((e as Error).message) }
+    set({ faceScan: r })
+    if (r.state === 'running') faceTimer = window.setTimeout(() => void loadFaces(), 1000)
+  } catch { faceTimer = window.setTimeout(() => void loadFaces(), 3000) }
 }
-export async function cancelLookClip() { const j = state.job; if (j) try { await api.lookClipCancel(j.id) } catch { /* 이미 끝남 */ } }
 
 export function updateSentence(id: string, patch: Partial<Sentence>, key?: string) {
   if (!('off' in patch)) { mark(`sent:${id}:${key || Object.keys(patch).join()}`); autosave() }
@@ -514,7 +510,7 @@ export async function syncCut(): Promise<boolean> {
     const on: Seg[] = state.sentences.filter((s) => !s.off && s.reason).map((s) => [s.srcStart, s.srcEnd])
     const res = await api.sentences(j.id, off, on)
     const fresh = await api.job(j.id)
-    set({ job: { ...fresh, cut: res.cut, clean_video: res.clean_video }, dirty: false, view: null })
+    set({ job: { ...fresh, cut: res.cut, clean_video: res.clean_video }, dirty: false, view: null, faceScan: null })
     if (state.job) void loadView(state.job)
     autosave()
     return true
@@ -802,7 +798,7 @@ export function reset() {
   }
   clearHistory()
   unfollow?.(); unfollow = null
-  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false, cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null, sel: null, lookClip: null, faces: null, tab: 'look', savedAt: '' })
+  set({ screen: 'home', job: null, sentences: [], cur: null, time: 0, playing: false, dirty: false, cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null, sel: null, faceScan: null, faces: null, tab: 'look', savedAt: '' })
   void api.projects().then((projects) => set((s) => (s.init ? { init: { ...s.init, projects } } : {}))).catch(() => {})
 }
 

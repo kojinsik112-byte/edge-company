@@ -393,7 +393,6 @@ class Job:
         self.items: List[Dict[str, Any]] = []
         self.look: Dict[str, float] = {}
         self.canvas: Dict[str, Any] = {}
-        self.look_state: Dict[str, Any] = {"state": "idle", "pct": 0, "error": ""}
         self.translate_state: Dict[str, Any] = {"state": "idle", "pct": 0, "error": "", "langs": []}
 
     def extras(self) -> Dict[str, Any]:
@@ -714,9 +713,6 @@ def _run_privacy_scan(job: Job, faces: bool, plates: bool):
             job.log.append(traceback.format_exc())
 
 
-LOOK_CANCEL: Dict[str, bool] = {}
-
-
 PROXY_SIDE = 1920
 PROXY_LOCK = threading.Lock()
 
@@ -771,51 +767,51 @@ def _run_proxy(job: Job, src: Path, out: Path, state: Dict[str, Any]):
         job.log.append(traceback.format_exc())
 
 
-def look_clip_path(job: Job, look: Dict[str, float]) -> Path:
-    """'움직임으로 보기' 파일 — 보정값과 컷이 같으면 다시 만들지 않는다."""
-    import hashlib
-
+def faces_state(job: Job) -> Dict[str, Any]:
+    """편집실 실시간 보정용 얼굴 자리. 처음 부르면 뒤에서 찾기 시작하고, 찾은 데까지 바로 쓸 수 있게 돌려준다."""
     from ..privacy import scan_key
 
-    key = hashlib.sha1((json.dumps(look, sort_keys=True) + scan_key(Path(job.clean_video))).encode()).hexdigest()[:12]
-    return job.out_dir / f"_look_{key}.mp4"
+    if not job.clean_video or not Path(job.clean_video).exists():
+        return {"state": "none", "upto": 0, "tracks": []}
+    key = scan_key(Path(job.clean_video))
+    cur = getattr(job, "face_scan", None)
+    if cur and cur["key"] == key:
+        return cur
+    job.face_scan = {"state": "running", "key": key, "upto": 0.0, "pct": 0, "tracks": []}
+    threading.Thread(target=_run_faces, args=(job, Path(job.clean_video), job.face_scan), daemon=True).start()
+    return job.face_scan
 
 
-def _run_look(job: Job, look: Dict[str, float]):
-    """편집실 '움직임으로 보기' — 보정을 입힌 가벼운 미리보기 영상을 만든다 (완성본과 같은 계산)."""
-    from .. import compose
+FACES_LOCK = threading.Lock()
 
-    with _working(job):
-        old = (ff.PROGRESS_HOOK, ff.PROGRESS_LABEL)
-        try:
-            out = look_clip_path(job, look)
-            job.look_state = {"state": "running", "pct": 0, "error": ""}
 
-            def hook(sec: float):
-                base = 0 if ff.PROGRESS_LABEL == "얼굴 찾기" else 45
-                job.look_state["pct"] = int(base + (45 if base == 0 else 54) * min(1.0, sec / max(0.1, job.duration)))
+def _run_faces(job: Job, src: Path, state: Dict[str, Any]):
+    from .. import beauty
 
-            ff.PROGRESS_HOOK = hook
-            if not out.exists():
-                for f in job.out_dir.glob("_look_*.mp4"):
-                    try:
-                        f.unlink()
-                    except OSError:      # 화면이 아직 재생 중인 옛 미리보기
-                        pass
-                tmp = out.with_suffix(".part.mp4")
-                cfg = build_config(load_settings())
-                cfg.output.inter_preset = "veryfast"
-                compose.apply(Path(job.clean_video), tmp, cfg.output, look=look, store=job.out_dir, label="보정 미리보기", side=720, crf=20,
-                              stop=lambda: LOOK_CANCEL.pop(job.id, False))
-                tmp.replace(out)
-            job.look_state = {"state": "done", "pct": 100, "error": "", "file": str(out)}
-        except InterruptedError:
-            job.look_state = {"state": "idle", "pct": 0, "error": ""}
-        except Exception as exc:  # noqa: BLE001
-            job.look_state = {"state": "error", "pct": 0, "error": f"{exc}"[:300]}
-            job.log.append(traceback.format_exc())
-        finally:
-            ff.PROGRESS_HOOK, ff.PROGRESS_LABEL = old
+    def pack(tracks):
+        return [{"t": [round(float(x), 3) for x in k.t], "v": [[round(float(x), 5) for x in v] for v in k.v], "skin": [round(float(x), 2) for x in k.color]} for k in tracks]
+
+    def partial(sec: float, frames):
+        state.update(tracks=pack(beauty.link(frames)), upto=sec, pct=min(99, int(100 * sec / max(0.1, job.duration))))
+
+    try:
+        with FACES_LOCK:
+            for _ in range(1200):                # 4K 는 가벼운 영상이 나오면 그걸 읽는다 (몇 배 빠르다)
+                pv = proxy_state(job)
+                if pv["state"] != "running":
+                    break
+                time.sleep(0.5)
+            light = Path(pv["file"]) if pv.get("file") and pv["state"] == "done" else None
+            tracks = beauty.scan(src, job.out_dir, light=light, partial=partial)
+            state.update(tracks=pack(tracks), upto=1e9, pct=100, state="done")
+            for f in job.out_dir.glob("_look_*.mp4"):      # 2.6 까지 쓰던 보정 미리보기 영상은 이제 필요 없다
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+    except Exception:  # noqa: BLE001
+        state["state"] = "error"
+        job.log.append(traceback.format_exc())
 
 
 def _run_translate(job: Job, langs: List[str]):

@@ -199,7 +199,8 @@ export interface FxCatalog {
   texts: { presets: { key: string; label: string; color: string; line: string; box: string | null; font: string; size: number }[]; fonts: Record<string, string>; fx: Record<string, string> }
   faces: { key: string; label: string; values: Look }[]; grades: { key: string; label: string; values: Look }[]
 }
-export interface LookClip { state: 'idle' | 'running' | 'done' | 'error'; pct: number; error: string; file?: string }
+/** 실시간 보정용 얼굴 자리 — upto 초까지 찾음 */
+export interface FaceScan { state: 'none' | 'running' | 'done' | 'error'; upto: number; pct?: number; key?: string; tracks: { t: number[]; v: number[][]; skin: number[] }[] }
 /** 비속어 삐 자리 하나 */
 export interface BleepHit { id: string; cap: number; word: string; masked: string; start: number; end: number; level: 'strong' | 'mild' }
 export interface BleepPlan { hits: BleepHit[]; masked: string[]; level: string }
