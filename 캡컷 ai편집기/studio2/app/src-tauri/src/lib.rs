@@ -183,8 +183,32 @@ fn bootstrap_engine(app: tauri::AppHandle, boot: tauri::State<'_, Bootstrap>) ->
     Ok(true)
 }
 
+/// 켜짐·닫힘·오류를 한 줄씩 남긴다 — "튕겼다"가 닫힘인지 오류인지 나중에 알 수 있게 (%LOCALAPPDATA%\\EdgeStudio\\app.log)
+fn app_log(msg: &str) {
+    use std::io::Write;
+    let Some(base) = std::env::var_os("LOCALAPPDATA") else { return };
+    let path = std::path::Path::new(&base).join("EdgeStudio").join("app.log");
+    if std::fs::metadata(&path).map(|m| m.len() > 500_000).unwrap_or(false) {
+        let _ = std::fs::rename(&path, path.with_extension("old.log"));
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = writeln!(f, "{t} v{} pid {} {msg}", env!("CARGO_PKG_VERSION"), std::process::id());
+    }
+}
+
 pub fn run() {
+    std::panic::set_hook(Box::new(|e| app_log(&format!("오류로 멈춤: {e}"))));
+    app_log("켜짐");
     tauri::Builder::default()
+        // 두 번 켜면 새 창 대신 이미 켜진 창을 앞으로 — 창이 둘이면 먼저 켠 창을 닫을 때 엔진이 꺼져 다른 창이 멈춘다
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = app.webview_windows().values().next() {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
@@ -203,7 +227,11 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                app_log("창 닫기 누름");
+            }
             if let tauri::WindowEvent::Destroyed = event {
+                app_log("창 닫힘");
                 if let Some(mut c) = window.app_handle().state::<Engine>().0.lock().unwrap().take() {
                     kill_tree(&mut c);
                 }

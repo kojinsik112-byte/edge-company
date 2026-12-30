@@ -20,6 +20,7 @@ SR = 48000
 # 이름 → (한글 이름, 설명)
 SFX_LIST: Dict[str, Tuple[str, str]] = {
     "chime": ("띠리링", "올라가는 맑은 벨 — 핵심 포인트"),
+    "tiring": ("띠링!", "밝게 두 번 울리는 벨 — 중요한 말·숫자"),
     "ding": ("딩", "한 번 울리는 벨 — 정보·숫자"),
     "pop": ("뽁", "짧고 귀여운 팝 — 단어 강조"),
     "whoosh": ("휙", "바람 가르는 소리 — 장면 전환"),
@@ -84,6 +85,33 @@ def _bell(np, freq: float, dur: float, decay: float = 0.35):
     return tone * _env(np, n, 0.004, decay)
 
 
+def _glock(np, freq: float, dur: float = 1.2, decay: float = 0.42, bright: float = 1.0):
+    """글로켄슈필(실로폰 쇠판) 소리 — 실제 금속 막대의 배음 비율(1 : 2.76 : 5.4 : 8.9)과 채 부딪히는 순간음."""
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for ratio, amp, d in ((1.0, 1.0, 1.0), (1.003, 0.35, 0.9), (2.756, 0.38 * bright, 0.42), (5.404, 0.2 * bright, 0.2), (8.93, 0.08 * bright, 0.1)):
+        if freq * ratio < 17000:
+            out += amp * np.sin(2 * math.pi * freq * ratio * t) * np.exp(-t / (decay * d))
+    tick = np.random.default_rng(3).standard_normal(n) * np.exp(-t / 0.0022) * 0.22 * bright
+    return (out + tick) * np.clip(t / 0.0012, 0, 1)
+
+
+def _room(np, x, wet: float = 0.22, length: float = 0.9, damp: float = 0.35):
+    """작은 공간 울림 — 마른 합성음 티를 없앤다 (감쇠하는 잡음과 합성곱)."""
+    n = int(SR * length)
+    t = np.arange(n) / SR
+    ir = np.random.default_rng(11).standard_normal(n) * np.exp(-t * 6.9 / length)
+    ir = np.convolve(ir, np.ones(5) / 5 * (1 - damp) + np.eye(1, 5)[0] * damp, "same")
+    ir[: int(SR * 0.009)] = 0
+    ir /= float(np.sqrt(np.sum(ir ** 2))) or 1.0
+    m = len(x) + n
+    size = 1 << (m - 1).bit_length()
+    tail = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(ir, size), size)[:m]
+    out = np.concatenate([x, np.zeros(n)]) + wet * tail
+    return out * np.clip((m - np.arange(m)) / (SR * 0.12), 0, 1)
+
+
 def _place(np, out, sig, at: float):
     i = int(at * SR)
     j = min(len(out), i + len(sig))
@@ -104,12 +132,19 @@ def _lp(np, x, a: float):
 def _synth(name: str):
     np = _np()
     rng = np.random.default_rng(7)
-    if name == "chime":
+    if name == "tiring":
         out = np.zeros(int(SR * 1.0))
+        _place(np, out, _glock(np, 1568.0, 0.7, 0.2) * 0.75, 0.0)
+        _place(np, out, _glock(np, 2093.0, 1.0, 0.36), 0.085)
+        _place(np, out, _glock(np, 3136.0, 0.8, 0.22) * 0.28, 0.085)
+        out = _room(np, out, 0.26)
+    elif name == "chime":
+        out = np.zeros(int(SR * 1.2))
         for k, f in enumerate([1046.5, 1318.5, 1568.0, 2093.0]):
-            _place(np, out, _bell(np, f, 0.8, 0.28) * (0.9 - 0.12 * k), k * 0.065)
+            _place(np, out, _glock(np, f, 1.0, 0.3) * (0.7 + 0.1 * k), k * 0.07)
+        out = _room(np, out, 0.3)
     elif name == "ding":
-        out = _bell(np, 1318.5, 1.0, 0.45)
+        out = _room(np, _glock(np, 1760.0, 1.1, 0.5) + 0.3 * _glock(np, 880.0, 1.1, 0.4, 0.4), 0.25)
     elif name == "pop":
         n = int(SR * 0.12)
         t = np.arange(n) / SR
@@ -140,19 +175,22 @@ def _synth(name: str):
         out = np.zeros(int(SR * 0.9))
         for k in range(9):
             f = float(rng.uniform(2400, 4200))
-            _place(np, out, _bell(np, f, 0.35, 0.08) * 0.5, k * 0.055 + float(rng.uniform(0, 0.02)))
+            _place(np, out, _glock(np, f, 0.4, 0.1, 0.6) * 0.5, k * 0.055 + float(rng.uniform(0, 0.02)))
+        out = _room(np, out, 0.35, 1.1)
     elif name == "correct":
         out = np.zeros(int(SR * 0.9))
-        _place(np, out, _bell(np, 880.0, 0.6, 0.25), 0.0)
-        _place(np, out, _bell(np, 1318.5, 0.7, 0.3), 0.13)
+        _place(np, out, _glock(np, 1318.5, 0.6, 0.25), 0.0)
+        _place(np, out, _glock(np, 1760.0, 0.75, 0.34), 0.14)
+        out = _room(np, out, 0.24)
     elif name == "click":
         n = int(SR * 0.05)
         t = np.arange(n) / SR
         out = (np.sin(2 * math.pi * 2200 * t) + 0.5 * rng.standard_normal(n)) * _env(np, n, 0.0005, 0.006)
     elif name == "notify":
         out = np.zeros(int(SR * 0.9))
-        _place(np, out, _bell(np, 1567.98, 0.5, 0.18), 0.0)
-        _place(np, out, _bell(np, 1174.66, 0.7, 0.3), 0.16)
+        _place(np, out, _glock(np, 1567.98, 0.5, 0.2, 0.7), 0.0)
+        _place(np, out, _glock(np, 1174.66, 0.7, 0.3, 0.7), 0.16)
+        out = _room(np, out, 0.24)
     elif name == "rise":
         n = int(SR * 0.5)
         t = np.arange(n) / SR
@@ -208,6 +246,7 @@ def _synth(name: str):
             t = np.arange(n) / SR
             tone = sum(sum(np.sin(2 * math.pi * f * h * t) / h for h in range(1, 5)) for f in chord)
             _place(np, out, tone * _env(np, n, 0.008, dur * 0.5) * 0.3, at)
+        out = _room(np, out, 0.3, 1.1)
     elif name == "bubble":
         n = int(SR * 0.16)
         t = np.arange(n) / SR
@@ -234,7 +273,7 @@ def _synth(name: str):
         n = int(SR * 1.1)
         t = np.arange(n) / SR
         out = np.sin(2 * math.pi * np.cumsum(140 * np.exp(-t * 11) + 38) / SR) * _env(np, n, 0.001, 0.3)
-        out = np.tanh(out * 2.2) + 0.7 * _lp(np, rng.standard_normal(n), 0.35) * _env(np, n, 0.0008, 0.07)
+        out = _room(np, np.tanh(out * 2.2) + 0.7 * _lp(np, rng.standard_normal(n), 0.35) * _env(np, n, 0.0008, 0.07), 0.3, 1.2)
     elif name == "suspense":
         out = np.zeros(int(SR * 1.9))
         for at, amp in ((0.0, 1.0), (0.2, 0.7), (0.85, 1.0), (1.05, 0.7)):
@@ -299,7 +338,8 @@ def _synth(name: str):
     elif name == "slide_up":
         out = np.zeros(int(SR * 0.8))
         for k, f in enumerate((1046.5, 1174.7, 1318.5, 1568.0, 1760.0, 2093.0, 2637.0)):
-            _place(np, out, _bell(np, f, 0.3, 0.09) * 0.7, k * 0.045)
+            _place(np, out, _glock(np, f, 0.35, 0.11, 0.7) * 0.7, k * 0.045)
+        out = _room(np, out, 0.25)
     elif name == "scratch":
         n = int(SR * 0.42)
         t = np.arange(n) / SR
@@ -312,12 +352,14 @@ def _synth(name: str):
         n = int(SR * 0.09)
         _place(np, out, rng.standard_normal(n) * _env(np, n, 0.0008, 0.018) * 0.8, 0.0)
         for at, f in ((0.12, 2093.0), (0.12, 2637.0), (0.17, 3136.0)):
-            _place(np, out, _bell(np, f, 0.8, 0.22) * 0.7, at)
+            _place(np, out, _glock(np, f, 0.8, 0.24) * 0.7, at)
+        out = _room(np, out, 0.2)
     elif name == "magic":
         out = np.zeros(int(SR * 1.7))
         for k in range(22):
             f = 1046.5 * 2 ** ((k % 5) * 2 / 12 + (k // 5) * 0.5)
-            _place(np, out, _bell(np, min(f, 6500), 0.5, 0.13) * (0.35 + 0.02 * k), k * 0.048)
+            _place(np, out, _glock(np, min(f, 6500), 0.5, 0.15, 0.6) * (0.35 + 0.02 * k), k * 0.048)
+        out = _room(np, out, 0.35, 1.2)
     else:
         raise KeyError(name)
     # 효과음끼리 체감 크기를 맞춘다: 평균 세기(RMS) 0.22 목표, 단 최고점은 0.9 넘지 않게
@@ -339,7 +381,7 @@ def _write_wav(path: Path, samples) -> Path:
 
 def sample_path(name: str) -> Path:
     """미리듣기용 효과음 WAV (임시 폴더에 한 번 만들어 재사용)."""
-    d = Path(tempfile.gettempdir()) / "autoedit_sfx"
+    d = Path(tempfile.gettempdir()) / "autoedit_sfx_v2"   # 소리를 고치면 숫자를 올린다 (만들어 둔 옛 파일을 쓰지 않게)
     d.mkdir(exist_ok=True)
     p = d / f"{name}.wav"
     if not p.exists():

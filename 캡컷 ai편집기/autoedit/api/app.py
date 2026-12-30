@@ -1127,6 +1127,25 @@ def sound_plan(body: Dict[str, Any] = Body(...)):
     return out
 
 
+@app.post("/api/highlights")
+def highlights(body: Dict[str, Any] = Body(...)):
+    """중요한 말 찾기 — 어느 문장의 어느 단어에 무엇을 넣을지 계획만 돌려준다 (넣는 건 편집실)."""
+    from ..fx import clean_items, of_kind
+    from ..highlight import plan_highlights
+    from ..transcribe import captions_from_json
+
+    items = clean_items(body.get("items"))
+    marks = plan_highlights(captions_from_json(body.get("captions") or []), level=int(body.get("level") or 2), move=bool(body.get("move")),
+                            vocab=list(st.load_settings().get("vocab") or []), busy=[(z["at"], z["at"] + z["dur"]) for z in of_kind(items, "zoom")])
+    return {"marks": marks}
+
+
+@app.get("/api/jobs/{jid}/view")
+def view(jid: str):
+    """편집실 재생용 가벼운 영상 — 없으면 만들기 시작하고 상태를 돌려준다."""
+    return st.proxy_state(_job(jid))
+
+
 @app.get("/api/bgm/{mood}.wav")
 def bgm(mood: str):
     from ..bgm import MOODS, mood_path

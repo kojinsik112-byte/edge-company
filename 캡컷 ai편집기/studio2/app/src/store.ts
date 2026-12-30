@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { api, checkUpdate, engineState } from './api'
 import { captionsFromSentences, editDuration, normalizeKeep, sentencesFromCaptions, subtract, toEdit, toSource } from './timemap'
-import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo, BleepPlan, TransState, CanvasSet, FxItem, Look, LookClip } from './types'
+import type { AnalyzeOptions, BatchState, BgmTrack, Brand, BrollCue, BrollLibrary, EngineState, InfoCard, InitData, Job, JobExtras, PrivacyState, QueuedFile, Seg, Sentence, SetupState, SoundPlan, StyleSettings, UpdateInfo, BleepPlan, TransState, CanvasSet, FxItem, Look, LookClip, HighlightMark, ViewClip } from './types'
 
 /** 편집실 오른쪽 패널 탭 */
 export type Tab = 'look' | 'line' | 'add' | 'face' | 'frame' | 'sound' | 'broll' | 'cards' | 'privacy'
@@ -44,6 +44,7 @@ export interface State {
   sel: string | null              // 고른 '넣은 것' id (줌·사진·글자·효과음)
   faces: number | null            // 보정 미리보기에서 찾은 얼굴 수
   lookClip: (LookClip & { key: string }) | null   // '움직임으로 보기' 영상 상태
+  view: ViewClip | null                           // 재생용 가벼운 영상 (4K 일 때)
   canUndo: boolean; canRedo: boolean
   srcDims: { w: number; h: number }  // 원본 영상 크기 (미리보기가 읽은 값)
   savedAt: string                 // 마지막 자동 저장 시각
@@ -53,7 +54,7 @@ const EMPTY_EXTRAS: JobExtras = { cards_titles: {}, cards_skip: [], privacy_skip
 const DEFAULT_STYLE: StyleSettings = {
   style: 'edge', pos: 'bottom', align: 'center', scale: 100, offset: 0, anim: 'auto', punch_zoom: true,
   shorts: 3, shorts_subs: true, channel: 'edge',
-  auto_sfx: true, sfx_level: 0, bgm_choice: '', bgm_level: 0,
+  auto_sfx: true, auto_highlight: 2, auto_zoom: false, sfx_level: 0, bgm_choice: '', bgm_level: 0,
   broll_on: false, broll_dir: '', broll_density: 'normal', broll_skip: [],
   privacy_faces: false, privacy_plates: false, privacy_keep_main: true, privacy_mode: 'blur',
   cards_numbers: true, cards_chapters: true,
@@ -64,7 +65,7 @@ let state: State = {
   screen: 'home', init: null, offline: false, job: null, sentences: [], cur: null, time: 0, playing: false,
   analyze: { cut: 'normal', accuracy: 'large-v3' },
   style: DEFAULT_STYLE, dirty: false, syncing: false, toast: null, sound: null, bgmTracks: [], channels: [], setup: null, engine: null, offlineSince: 0, update: null, updatePct: -1, brollLib: null, broll: [], batch: null, queue: [], cards: [], extras: EMPTY_EXTRAS, privacy: null, bleep: null, trans: null,
-  tab: 'look', sel: null, faces: null, lookClip: null, canUndo: false, canRedo: false, savedAt: '', srcDims: { w: 0, h: 0 },
+  tab: 'look', sel: null, faces: null, lookClip: null, view: null, canUndo: false, canRedo: false, savedAt: '', srcDims: { w: 0, h: 0 },
 }
 const subs = new Set<() => void>()
 function set(patch: Partial<State> | ((s: State) => Partial<State>)) {
@@ -126,7 +127,7 @@ export async function boot() {
     set({
       init, setup, offline: false, offlineSince: 0,
       screen: setup && !setup.onboarded ? 'setup' : state.screen === 'setup' ? 'home' : state.screen,
-      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'sfx_level', 'bgm_choice', 'bgm_level', 'broll_on', 'broll_dir', 'broll_density', 'broll_skip', 'privacy_faces', 'privacy_plates', 'privacy_keep_main', 'privacy_mode', 'cards_numbers', 'cards_chapters', 'bleep_on', 'bleep_level', 'bleep_mode', 'translate_langs', 'translate_bilingual']) },
+      style: { ...DEFAULT_STYLE, ...pick(saved, ['style', 'pos', 'align', 'scale', 'offset', 'anim', 'punch_zoom', 'shorts', 'shorts_subs', 'channel', 'auto_sfx', 'auto_highlight', 'auto_zoom', 'sfx_level', 'bgm_choice', 'bgm_level', 'broll_on', 'broll_dir', 'broll_density', 'broll_skip', 'privacy_faces', 'privacy_plates', 'privacy_keep_main', 'privacy_mode', 'cards_numbers', 'cards_chapters', 'bleep_on', 'bleep_level', 'bleep_mode', 'translate_langs', 'translate_bilingual']) },
       analyze: { cut: saved.cut || 'normal', accuracy: saved.accuracy || 'large-v3' },
     })
     // 일괄 편집이 돌고 있으면 그 화면으로. 아니면 돌고 있는 개별 작업(앱 재시작 전 작업 등)에 붙는다
@@ -178,11 +179,13 @@ export async function startWithFile(file: File) {
     await startAnalyze(job)
   } catch (e) { toast((e as Error).message) }
 }
+const HL_KEY = 'edge.highlight.pending'
 async function startAnalyze(job: Job) {
   const { analyze, style } = state
   // auto_emph: 분석 때 문장당 핵심어 1~2개를 미리 강조(숫자·가격·제품명=포인트색, 감정=크게, 경고=빨강) → 편집실에서 단어마다 바꿀 수 있다
   // 새로 분석하면 예전 분석에서 끈 문장 목록은 버린다 (시간이 우연히 같아 새 문장이 꺼진 채 열리는 것 방지)
   localStorage.removeItem(OFF_KEY(job.out_dir))
+  localStorage.setItem(HL_KEY, job.out_dir)   // 분석이 끝나 편집실에 들어가면 자동 강조를 한 번 넣는다
   const j = await api.analyze(job.id, { ...analyze, ...style, smart_edit: true, ai_typo_fix: true, auto_emph: true })
   set({ job: j, screen: 'working', sentences: [], cur: null, time: 0 })
   follow(j.id)
@@ -253,7 +256,12 @@ async function enterRoom(j: Job) {
     ...off.filter((o) => !fresh.some((f) => same(f, o))).map((o) => ({ ...o, off: true })),
   ].sort((a, b) => a.srcStart - b.srcStart)
   const dirty = merged.some((s) => s.off && keep.some(([a, b]) => s.srcStart >= a - 0.05 && s.srcEnd <= b + 0.05))
-  set({ job: j, sentences: merged, screen: 'room', cur: merged[0]?.id || null, time: 0, dirty })
+  set({ job: j, sentences: merged, screen: 'room', cur: merged[0]?.id || null, time: 0, dirty, view: null })
+  void loadView(j)
+  if (localStorage.getItem(HL_KEY) === j.out_dir) {
+    localStorage.removeItem(HL_KEY)
+    if (state.style.auto_highlight) await applyHighlights(state.style.auto_highlight, true)
+  }
 }
 
 export function select(id: string | null) { set({ cur: id }) }
@@ -352,6 +360,59 @@ export function mergeSentence(id: string) {
 
 // ── 넣은 것 (줌·사진·글자·효과음) ──
 export function setSrcDims(w: number, h: number) { set({ srcDims: { w, h } }) }
+// ── 재생용 가벼운 영상 ── 4K 원본을 그대로 틀면 끊긴다. 준비되면 미리보기만 갈아 끼운다 (완성본은 원본 화질)
+let viewTimer = 0
+async function loadView(j: Job) {
+  window.clearTimeout(viewTimer)
+  try {
+    const v = await api.view(j.id)
+    if (state.job?.id !== j.id || state.screen === 'home') return
+    set({ view: v })
+    if (v.state === 'running') viewTimer = window.setTimeout(() => { if (state.job) void loadView(state.job) }, 1000)
+  } catch { /* 원본으로 재생 */ }
+}
+
+// ── 자동 강조 ── 글에서 중요한 말을 찾아 띠링 + 크게 + 확대. 넣은 것은 전부 하나씩 고칠 수 있다
+const HL = 'hl_', HL_SIZES: (number | null | undefined)[] = [118, 138]   // 자동으로 키운 문장 크기 (138 = 2.5.0)
+export const highlightCount = (items: FxItem[]) => items.filter((i) => i.id.startsWith(HL)).length
+function withoutHighlights(): { sentences: Sentence[]; items: FxItem[] } {
+  const mine = state.extras.items.filter((i) => i.id.startsWith(HL))
+  return {
+    items: state.extras.items.filter((i) => !i.id.startsWith(HL)),
+    sentences: state.sentences.map((s) => {
+      const hit = mine.some((i) => i.at >= s.srcStart - 0.2 && i.at <= s.srcEnd)
+      if (!hit && !HL_SIZES.includes(s.size)) return s
+      return { ...s, size: HL_SIZES.includes(s.size) ? null : s.size, emph: hit ? Object.fromEntries(Object.entries(s.emph).map(([k, v]) => [k, v === 'big' ? 'color' : v])) : s.emph }
+    }),
+  }
+}
+export async function applyHighlights(level: 0 | 1 | 2 | 3, first = false) {
+  const j = state.job
+  if (!j) return
+  const keep = currentKeep(j)
+  const base = withoutHighlights()
+  // 자막 순번 → 문장 (꺼진 문장·잘린 문장은 자막이 없다)
+  const ids: string[] = []
+  const caps = base.sentences.flatMap((s) => { const c = captionsFromSentences([s], keep); if (c.length) ids.push(s.id); return c.slice(0, 1) })
+  try {
+    const marks = level ? (await api.highlights(caps, editItems(base.items, keep), level, state.style.auto_zoom)).marks : []
+    if (state.job?.id !== j.id) return
+    mark('highlight')
+    const by = new Map<string, HighlightMark[]>()
+    for (const m of marks) by.set(ids[m.i], [...(by.get(ids[m.i]) || []), m])
+    const sentences = base.sentences.map((s) => {
+      const ms = by.get(s.id)
+      return ms ? { ...s, size: ms.find((m) => m.size)?.size ?? s.size, emph: Object.assign({ ...s.emph }, ...ms.map((m) => m.emph)) as Sentence['emph'] } : s
+    })
+    const items = [...base.items, ...marks.flatMap((m) => (m.item ? [{ ...m.item, at: toSource(m.item.at, keep) }] : []))]
+    // 강조 순간 확대(예전 방식)와 겹치면 두 번 커진다 → 자동 강조가 대신한다
+    set((st) => ({ sentences, style: { ...st.style, auto_highlight: level, punch_zoom: level ? false : st.style.punch_zoom } }))
+    setExtras({ items }, false)
+    saveSettings(); autosave()
+    toast(!level ? '자동 강조를 뺐어요' : marks.length ? `중요한 말 ${marks.length}곳에 ${first ? '강조를 넣어 뒀어요. 꾸미기에서 바꿀 수 있어요' : '강조를 넣었어요. Ctrl+Z로 되돌릴 수 있어요'}` : '강조할 만한 말을 찾지 못했어요')
+  } catch (e) { toast((e as Error).message) }
+}
+
 export function setTab(tab: Tab) { set({ tab }) }
 export function pickItem(id: string | null) { set(id ? { sel: id, tab: 'add' } : { sel: null }) }
 /** 편집본 시간으로 옮긴 목록 — 잘려 나간 자리에 있는 것은 뺀다 (엔진 Job.edit_items 와 같은 규칙) */
@@ -444,7 +505,8 @@ export async function syncCut(): Promise<boolean> {
     const on: Seg[] = state.sentences.filter((s) => !s.off && s.reason).map((s) => [s.srcStart, s.srcEnd])
     const res = await api.sentences(j.id, off, on)
     const fresh = await api.job(j.id)
-    set({ job: { ...fresh, cut: res.cut, clean_video: res.clean_video }, dirty: false })
+    set({ job: { ...fresh, cut: res.cut, clean_video: res.clean_video }, dirty: false, view: null })
+    if (state.job) void loadView(state.job)
     autosave()
     return true
   } catch (e) {

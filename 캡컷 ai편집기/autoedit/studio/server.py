@@ -182,6 +182,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "card_logo": str(DATA_DIR / "brand" / "edge_logo_gold.png"),
     "card_qr": "",
     "auto_sfx": False,
+    "auto_zoom": False,       # 자동 강조 때 화면도 확대 (기본 끔 — 자주 움직이면 정신없다)
+    "auto_highlight": 2,      # 자동 강조 0=끔 1=조금 2=보통 3=많이 (새 영상 분석이 끝나면 한 번 넣는다)
     "sfx_volume": 0.5,
     "sfx_level": 0,
     "bgm_level": 0,
@@ -713,6 +715,60 @@ def _run_privacy_scan(job: Job, faces: bool, plates: bool):
 
 
 LOOK_CANCEL: Dict[str, bool] = {}
+
+
+PROXY_SIDE = 1920
+PROXY_LOCK = threading.Lock()
+
+
+def proxy_state(job: Job) -> Dict[str, Any]:
+    """편집실에서 끊기지 않게 틀 가벼운 영상. 4K 는 1920 으로 줄인다 — 완성본은 언제나 원본 화질로 만든다."""
+    from ..privacy import scan_key
+
+    if not job.clean_video or not Path(job.clean_video).exists():
+        return {"state": "none"}
+    src = Path(job.clean_video)
+    key = scan_key(src)
+    cur = getattr(job, "proxy", None)
+    if cur and cur["key"] == key and (cur["state"] != "done" or not cur["file"] or Path(cur["file"]).exists()):
+        return cur
+    w, h = ff.probe_dimensions(src) or (0, 0)
+    if max(w, h) <= PROXY_SIDE + 100:
+        job.proxy = {"state": "done", "key": key, "file": "", "w": w, "h": h}      # 이미 가볍다
+        return job.proxy
+    import hashlib
+
+    out = job.out_dir / f"_view_{hashlib.sha1(key.encode()).hexdigest()[:12]}.mp4"
+    job.proxy = {"state": "done" if out.exists() else "running", "key": key, "file": str(out), "w": w, "h": h}
+    if not out.exists():
+        threading.Thread(target=_run_proxy, args=(job, src, out, job.proxy), daemon=True).start()
+    return job.proxy
+
+
+def _run_proxy(job: Job, src: Path, out: Path, state: Dict[str, Any]):
+    import subprocess
+
+    tmp = out.with_suffix(".part.mp4")
+    try:
+        with PROXY_LOCK:
+            ff.ensure_ffmpeg()
+            cfg = build_config(load_settings()).output
+            side = f"scale='if(gte(iw,ih),{PROXY_SIDE},-2)':'if(gte(iw,ih),-2,{PROXY_SIDE})':flags=bicubic"
+            cmd = ff._with_hw_decode(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(src), "-vf", side,
+                                      *ff.encode_args(cfg, 21, "veryfast"), "-pix_fmt", "yuv420p", "-g", "15",
+                                      "-c:a", "copy", "-movflags", "+faststart", str(tmp)])
+            subprocess.run(cmd, check=True, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            tmp.replace(out)
+            for f in job.out_dir.glob("_view_*.mp4"):
+                if f != out:
+                    try:
+                        f.unlink()
+                    except OSError:      # 화면이 아직 재생 중
+                        pass
+        state["state"] = "done"
+    except Exception:  # noqa: BLE001
+        state["state"] = "error"         # 화면은 원본을 그대로 튼다
+        job.log.append(traceback.format_exc())
 
 
 def look_clip_path(job: Job, look: Dict[str, float]) -> Path:

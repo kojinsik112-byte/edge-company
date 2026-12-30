@@ -46,7 +46,6 @@ MASTER_LUFS, MASTER_TP = -16.0, -1.5
 
 # 효과음 이름 → 실음원 파일(assets/sfx/<이름>.mp3). 없으면 sfx._synth 로 합성.
 REAL_SAMPLES: Dict[str, str] = {
-    "ding": "ping_gentle",      # 나머지 벨 소리는 합성음 — 예전엔 4가지가 모두 같은 음원이라 똑같이 들렸다
     "boom": "boom_deep",
     "pop": "pop_cute",
     "whoosh": "whoosh_soft",
@@ -157,11 +156,11 @@ def plan_sfx(
 
 
 def add_items(cues: Sequence[Cue], placed: Sequence[Tuple[float, str, float]]) -> List[Cue]:
-    """사람이 직접 놓은 효과음(fx.cues_of)을 더한다. 밀도 한도는 적용하지 않고, 0.4초 안에 겹친 자동 효과음은 양보한다."""
+    """사람이 직접 놓은 효과음(fx.cues_of)을 더한다. 밀도 한도는 적용하지 않고, 1.5초 안에 붙은 자동 효과음은 양보한다."""
     from .sfx import SFX_LIST
 
     mine = [Cue(t, n, "직접 놓음", 0, "item", db) for t, n, db in placed if n in SFX_LIST]
-    rest = [c for c in cues if c.source != "auto" or all(abs(c.at - m.at) > 0.4 for m in mine)]
+    rest = [c for c in cues if c.source != "auto" or all(abs(c.at - m.at) > 1.5 for m in mine)]
     return sorted(rest + mine, key=lambda c: c.at)
 
 

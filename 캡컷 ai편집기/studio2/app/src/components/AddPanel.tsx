@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import { addImageFile, addItem, copyItem, currentKeep, editItems, moveItem, pickItem, removeItem, setTime, updateItem, useStore } from '../store'
+import { addImageFile, addItem, applyHighlights, highlightCount, setStyle, copyItem, currentKeep, editItems, moveItem, pickItem, removeItem, setTime, updateItem, useStore } from '../store'
 import { canvasSize } from '../fx'
 import { editDuration, fmt } from '../timemap'
 import type { FxItem } from '../types'
@@ -50,12 +50,22 @@ export default function AddPanel() {
       document.fonts.add(ff); void ff.load().catch(() => {})
     }
   }, [init])
+  const auto = useStore((s) => s.style.auto_highlight)
+  const made = highlightCount(items)
+  const move = useStore((s) => s.style.auto_zoom)
   if (!fx) return null
   const nameOf = (i: FxItem) => i.kind === 'zoom' ? fx.zooms.find((z) => z.key === i.type)?.label : i.kind === 'text' ? i.text : i.kind === 'image' ? '사진' : init?.sfx[i.name || '']
   if (it) return <Edit it={it} total={editDuration(keep)} title={nameOf(it) || KIND[it.kind]} />
 
   return (
     <>
+      <div className="section">
+        <h4>자동 강조 {made > 0 && <span className="muted">{made}곳</span>}</h4>
+        <div className="muted small">가격·혜택·숫자·경고처럼 중요한 말을 글에서 찾아 띠링 소리와 큰 글자를 넣어요.</div>
+        <div className="seg full">{([[0, '없음'], [1, '조금'], [2, '보통'], [3, '많이']] as const).map(([k, l]) => <button key={k} className={(made ? auto : 0) === k ? 'on' : ''} onClick={() => void applyHighlights(k)}>{l}</button>)}</div>
+        <div className="opt"><span>화면 확대 <span className="hint">켜도 12초에 한 번까지만 천천히</span></span>
+          <div className="seg">{([[false, '끄기'], [true, '켜기']] as const).map(([k, l]) => <button key={l} className={move === k ? 'on' : ''} onClick={() => { setStyle({ auto_zoom: k }); if (made) void applyHighlights(auto) }}>{l}</button>)}</div></div>
+      </div>
       <div className="section">
         <h4>지금 보는 장면에 넣기</h4>
         <div className="seg full">{(['zoom', 'text', 'image', 'sfx'] as const).map((k) => <button key={k} className={what === k ? 'on' : ''} onClick={() => setWhat(k)}>{KIND[k]}</button>)}</div>
@@ -86,7 +96,7 @@ export default function AddPanel() {
         <ul className="itemlist">
           {list.map((i) => (
             <li key={i.id}>
-              <button className="go" onClick={() => { pickItem(i.id); setTime(i.at + Math.min(0.4, i.dur / 2)) }}><em>{fmt(i.at)}</em><b>{KIND[i.kind]}</b><span>{nameOf(i)}</span></button>
+              <button className="go" onClick={() => { pickItem(i.id); setTime(i.at + Math.min(0.4, i.dur / 2)) }}><em>{fmt(i.at)}</em><b>{i.id.startsWith('hl_') ? '자동' : KIND[i.kind]}</b><span>{nameOf(i)}{i.sfx ? ` · ${init?.sfx[i.sfx] || ''}` : ''}</span></button>
               <button className="x" aria-label="지우기" onClick={() => removeItem(i.id)}><Icon name="close" size={13} /></button>
             </li>
           ))}

@@ -300,3 +300,29 @@ def test_track_expr_centers_face():
 
     e = crop_x_expr([(0.0, 0.5), (1.0, 0.5)], 1920, 608)
     assert float(e) == 1920 * 0.5 - 304
+
+
+def test_auto_highlights():
+    from autoedit.fx import clean_items
+    from autoedit.highlight import LEVELS, plan_highlights
+
+    texts = ["안녕하세요 반갑습니다", "가전부터 천천히 볼게요", "이거 모르면 정말 손해 봅니다", "가격은 120만원부터 시작합니다", "설치비는 무료입니다", "소음은 단 24dB 입니다"]
+    caps = [Caption(i * 9.0, i * 9.0 + 4, t) for i, t in enumerate(texts)]
+    n = []
+    for lv, (gap, _, _) in LEVELS.items():
+        ms = plan_highlights(caps, level=lv)
+        n.append(len(ms))
+        assert all(b["at"] - a["at"] >= gap - 0.01 for a, b in zip(ms, ms[1:]))
+        assert all(m["i"] >= 2 for m in ms if m["why"] != "핵심어")          # 인사·'가전부터'(전부 아님)는 안 고른다
+        assert len(clean_items([m["item"] for m in ms if m["item"]])) == len([m for m in ms if m["item"]])
+    assert n[0] <= n[1] <= n[2] and n[1] >= 4
+    words = " ".join(m["word"] for m in plan_highlights(caps, level=2))
+    assert "손해" in words and "120만원" in words and "무료" in words
+    # 사람이 고른 소리·놓은 줌은 건드리지 않는다
+    caps[4].sfx = "pop"
+    ms = plan_highlights(caps, level=2, busy=[(36.0, 41.0)])
+    assert all(m["item"] is None for m in ms if m["i"] == 4)
+    # 화면은 기본으로 움직이지 않고, 켜도 12초에 한 번까지
+    assert not [m for m in plan_highlights(caps, level=3) if m["item"] and m["item"]["kind"] == "zoom"]
+    z = [m["at"] for m in plan_highlights(caps, level=3, move=True) if m["item"] and m["item"]["kind"] == "zoom"]
+    assert z and all(b - a >= 12 for a, b in zip(z, z[1:]))

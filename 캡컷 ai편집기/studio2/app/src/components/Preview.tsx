@@ -32,6 +32,7 @@ export default function Preview() {
   const look = useStore((s) => s.extras.look)
   const canvas = useStore((s) => s.extras.canvas)
   const clip = useStore((s) => s.lookClip)
+  const view = useStore((s) => s.view)
   const sel = useStore((s) => s.sel)
   const tab = useStore((s) => s.tab)
   const [cw, ch] = canvasSize(canvas, dims.w || 1920, dims.h || 1080)
@@ -138,7 +139,19 @@ export default function Preview() {
   const trans = useStore((s) => s.trans)
   const outDims = useRef({ w: cw, h: ch })
   outDims.current = { w: cw, h: ch }
-  const drawSubs = (t: number, force = false) => { const i = subs.current; if (i?.renderer) void i.manualRender({ mediaTime: t, width: outDims.current.w, height: outDims.current.h } as VideoFrameCallbackMetadata, force).catch(() => {}) }
+  // 자막은 한 번에 하나만 그린다: 그리는 중에 온 요청은 마지막 것만 남긴다 (쌓이면 화면이 점점 밀린다)
+  const drawing = useRef<{ busy: boolean; next: [number, boolean] | null; last: number }>({ busy: false, next: null, last: -1 })
+  const drawSubs = (t: number, force = false) => {
+    const d = drawing.current, i = subs.current
+    if (!i?.renderer || (!force && Math.abs(t - d.last) < 0.001)) return
+    if (d.busy) { d.next = [t, force || !!d.next?.[1]]; return }
+    d.busy = true; d.last = t
+    void i.manualRender({ mediaTime: t, width: outDims.current.w, height: outDims.current.h } as VideoFrameCallbackMetadata, force).catch(() => {}).finally(() => {
+      d.busy = false
+      const n = d.next; d.next = null
+      if (n) drawSubs(n[0], n[1])
+    })
+  }
   const assKey = useMemo(() => {
     const raw = captionsFromSentences(sents, keep)
     // 미리보기 = 결과물: 비속어는 가린 글자로, 이중 자막은 번역 줄을 같이
@@ -353,7 +366,7 @@ export default function Preview() {
   const shown = (it: FxItem) => time >= it.at - 0.05 && time < it.at + it.dur + 0.05
   const [over, setOver] = useState(false)
 
-  const src = job?.clean_video ? (clipReady ? api.media(clip!.file!) : api.media(job.clean_video, job.cut ? keep.length : undefined)) : ''
+  const src = job?.clean_video ? (clipReady ? api.media(clip!.file!) : view?.state === 'done' && view.file ? api.media(view.file) : api.media(job.clean_video, job.cut ? keep.length : undefined)) : ''
   const resume = useRef<{ t: number; play: boolean } | null>(null)
   const oldSrc = useRef(src)
   if (oldSrc.current !== src) { resume.current = { t: time, play: playing }; oldSrc.current = src }
@@ -372,7 +385,8 @@ export default function Preview() {
                 ref={vref} src={src} preload="auto" style={box}
                 onLoadedMetadata={(e) => {
                   const v = e.currentTarget
-                  if (!clipReady || !dims.w) { setDims({ w: v.videoWidth, h: v.videoHeight }); setSrcDims(v.videoWidth, v.videoHeight) }
+                  if (view?.w && view.h) { setDims({ w: view.w, h: view.h }); setSrcDims(view.w, view.h) }
+                  else if (!clipReady || !dims.w) { setDims({ w: v.videoWidth, h: v.videoHeight }); setSrcDims(v.videoWidth, v.videoHeight) }
                   v.playbackRate = rate
                   if (resume.current) { v.currentTime = resume.current.t; if (resume.current.play) void v.play().catch(() => {}); resume.current = null }
                 }}

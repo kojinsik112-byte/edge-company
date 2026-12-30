@@ -1,5 +1,5 @@
 /** 파이썬 사이드카(FastAPI) 호출. Tauri 안에서는 127.0.0.1:8818 직접, 브라우저 개발 모드에서는 Vite 프록시(/api). */
-import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo, BleepPlan, TransState, FxItem, Look, LookClip } from './types'
+import type { BatchState, BgmTrack, Brand, BrandList, BrollCue, BrollLibrary, Caption, ChannelPreset, EngineState, InfoCard, InitData, Job, JobExtras, KakaoStatus, PrivacyState, QueuedFile, Seg, SetupState, SoundPlan, UpdateInfo, BleepPlan, TransState, FxItem, Look, LookClip, HighlightMark, ViewClip } from './types'
 
 declare global {
   interface Window { __TAURI_INTERNALS__?: unknown }
@@ -113,6 +113,8 @@ export const api = {
   setupModel: (model: string) => req<SetupState['model']>('/api/setup/model', { method: 'POST', body: JSON.stringify({ model }) }),
   setupDone: () => req<{ ok: boolean }>('/api/setup/done', { method: 'POST', body: '{}' }),
   /** 사운드 계획 — 완성본과 같은 규칙으로 효과음 자리·BGM 더킹 곡선을 계산 */
+  highlights: (captions: Caption[], items: FxItem[], level: number, move: boolean) => req<{ marks: HighlightMark[] }>('/api/highlights', { method: 'POST', body: JSON.stringify({ captions, items, level, move }) }),
+  view: (id: string) => req<ViewClip>(`/api/jobs/${id}/view`),
   soundPlan: (captions: Caption[], total: number, auto_sfx: boolean, items: FxItem[], punch_zoom: boolean) =>
     req<SoundPlan>('/api/sound-plan', { method: 'POST', body: JSON.stringify({ captions, total, auto_sfx, items, punch_zoom }) }),
   /** 사진 넣기 — 프로젝트 폴더로 복사된다 */

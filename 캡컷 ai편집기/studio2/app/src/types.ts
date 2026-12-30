@@ -139,6 +139,8 @@ export interface StyleSettings {
   channel: string
   // ── 사운드 (Phase 4) ──
   auto_sfx: boolean          // 규칙 효과음 (숫자→딩, 반전→두둥, 항목→뽁, 전환→휙, 결론→반짝)
+  auto_zoom: boolean              // 자동 강조 때 화면도 확대
+  auto_highlight: 0 | 1 | 2 | 3   // 자동 강조: 중요한 말에 띠링·크게·확대 (0 끔 / 조금 / 보통 / 많이)
   sfx_level: -6 | 0 | 4      // 효과음 세기 보정(dB). 기준 피크 -14dBFS
   bgm_choice: string         // '' | 'file:<이름>.mp3' | 'mood:<분위기>'
   bgm_level: -4 | 0 | 3      // 더킹 곡선 보정(dB)
@@ -166,6 +168,10 @@ export interface StyleSettings {
 export interface JobExtras { cards_titles: Record<string, string>; cards_skip: string[]; privacy_skip: string[]; bleep_skip: string[]; bleep_words: string[]; trans_edits: Record<string, Record<string, string>>; items: FxItem[]; look: Look; canvas: CanvasSet }
 
 // ── 2.4 · 직접 넣는 것 (줌·사진·글자·효과음) — 엔진 fx.py 와 같은 모양. 위치는 화면 비율(%), y 는 바닥에서 위로
+/** 자동 강조 계획 한 곳 (엔진 highlight.py) */
+export interface HighlightMark { i: number; at: number; why: string; word: string; emph: Record<string, 'color' | 'big' | 'marker' | 'red'>; size: number | null; item: FxItem | null }
+/** 재생용 가벼운 영상 — w·h 는 원본 크기, file 이 비면 원본을 그대로 튼다 */
+export interface ViewClip { state: 'none' | 'running' | 'done' | 'error'; file?: string; w?: number; h?: number; key?: string }
 export type FxKind = 'zoom' | 'image' | 'text' | 'sfx'
 export interface FxItem {
   id: string; kind: FxKind

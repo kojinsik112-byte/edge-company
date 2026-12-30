@@ -434,6 +434,7 @@ EMPHASIS = {
     "red": "빨강",
 }
 MARKER_COLOR = "#FFE14D"
+BIG_SCALE = 145     # '크게' 강조한 단어 크기(%)
 RED_COLOR = "#FF4B4B"
 POSITIONS = ("bottom", "middle", "top")
 ALIGNS = ("left", "center", "right")
@@ -706,7 +707,7 @@ def _render_text(
         hidden = anim == "typing" and active is not None and i > active
 
         # 크기 태그는 모든 레이어가 똑같이 써야 형광펜 박스와 글자가 정확히 겹친다.
-        scale = 130 if kind == "big" else 100
+        scale = BIG_SCALE if kind == "big" else 100
         target = scale
         if is_active and anim in ("pop", "bounce", "typing", "sweep") and st.active_scale != 100:
             target = int(scale * st.active_scale / 100)
