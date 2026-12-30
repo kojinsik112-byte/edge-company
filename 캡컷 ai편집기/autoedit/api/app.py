@@ -214,6 +214,7 @@ def init():
         "emphasis": EMPHASIS,
         "sfx": {k: v[0] for k, v in SFX_LIST.items()},
         "sfx_desc": {k: v[1] for k, v in SFX_LIST.items()},
+        "sfx_groups": _sfx_groups(),
         "fx": fx_catalog(),
         "projects": st.list_projects(),
         "genres": [{"key": g.key, "label": g.label, "desc": g.desc} for g in GENRES.values()],
@@ -964,11 +965,31 @@ def preview(style: str, request: Request, job: Optional[str] = None):
 
 @app.get("/api/sfx/{name}.wav")
 def sfx(name: str):
-    from ..sfx import SFX_LIST, sample_path
+    from ..sfx import SFX_LIST
+    from ..sound import sample_file
 
     if name not in SFX_LIST:
         raise HTTPException(404, "없는 효과음")
-    return FileResponse(sample_path(name), media_type="audio/wav")
+    return FileResponse(sample_file(name, st.APP_ROOT / "assets")[0])
+
+
+def _sfx_groups():
+    from ..sfx import SFX_GROUPS, refresh_my_sfx
+
+    mine = refresh_my_sfx()
+    return ([{"label": "내 효과음", "keys": list(mine)}] if mine else []) + [{"label": l, "keys": k} for l, k in SFX_GROUPS]
+
+
+@app.post("/api/my-sfx")
+def my_sfx(body: Dict[str, Any] = Body(default={})):
+    """내 효과음 폴더 다시 읽기 (open=True 면 폴더도 연다)."""
+    from ..sfx import MY_DIR, SFX_LIST
+
+    if body.get("open"):
+        MY_DIR.mkdir(parents=True, exist_ok=True)
+        os.startfile(str(MY_DIR))  # type: ignore[attr-defined]
+    g = _sfx_groups()
+    return {"sfx": {k: v[0] for k, v in SFX_LIST.items()}, "sfx_desc": {k: v[1] for k, v in SFX_LIST.items()}, "sfx_groups": g}
 
 
 @app.get("/api/sfx-file/{name}")

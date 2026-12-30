@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import { addImageFile, addItem, applyHighlights, highlightCount, setStyle, copyItem, currentKeep, editItems, moveItem, pickItem, removeItem, setTime, updateItem, useStore } from '../store'
+import { addImageFile, addItem, applyHighlights, highlightCount, loadMySfx, setStyle, copyItem, currentKeep, editItems, moveItem, pickItem, removeItem, setTime, updateItem, useStore } from '../store'
 import { canvasSize } from '../fx'
 import { editDuration, fmt } from '../timemap'
 import type { FxItem } from '../types'
@@ -14,7 +14,8 @@ const ZDEF: Record<string, Partial<FxItem>> = {
   surprise: { dur: 1.3, strength: 150, sfx: 'surprise' }, shake: { dur: 0.7, strength: 130, sfx: 'impact' }, pulse: { dur: 2, strength: 120 },
   lines: { dur: 1.2, strength: 125, sfx: 'impact' }, flash: { dur: 0.45, strength: 100, sfx: 'shutter' }, mono: { dur: 2, strength: 100 },
 }
-export const play = (name: string) => void new Audio(api.sfxUrl(name)).play().catch(() => {})
+let playing: HTMLAudioElement | null = null
+export const play = (name: string) => { playing?.pause(); playing = new Audio(api.sfxUrl(name)); void playing.play().catch(() => {}) }
 
 export function SfxSelect({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
   const sfx = useStore((s) => s.init?.sfx) || {}
@@ -84,11 +85,20 @@ export default function AddPanel() {
           <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden multiple onChange={async (e) => { const fs = Array.from(e.target.files || []); e.target.value = ''; for (const f of fs) await addImageFile(f, f.name) }} />
           <div className="muted small">배경이 투명한 PNG도 돼요. 넣은 뒤 화면에서 끌어서 옮기고, 가로·세로 크기를 따로 맞출 수 있어요.</div>
         </>}
-        {what === 'sfx' && <div className="sfxgrid">
-          {Object.entries(init?.sfx || {}).map(([k, l]) => (
-            <span key={k}><button title={init?.sfx_desc[k]} onClick={() => play(k)}><Icon name="play" size={12} />{l}</button><button aria-label={`${l} 넣기`} title="이 자리에 넣기" onClick={() => { addItem({ kind: 'sfx', name: k, dur: 0.5, x: 50, y: 50, sfx_db: 0 }); pickItem(null); play(k) }}><Icon name="plus" size={14} /></button></span>
-          ))}
-        </div>}
+        {what === 'sfx' && <>
+          {(init?.sfx_groups || []).map((g) => <div key={g.label} className="sfxgroup">
+            <h5>{g.label}</h5>
+            <div className="sfxgrid">
+              {g.keys.filter((k) => init?.sfx[k]).map((k) => { const l = init!.sfx[k]; return (
+                <span key={k}><button title={init?.sfx_desc[k]} onClick={() => play(k)}><Icon name="play" size={12} /><em>{l}</em></button><button aria-label={`${l} 넣기`} title="이 자리에 넣기" onClick={() => { addItem({ kind: 'sfx', name: k, dur: 0.5, x: 50, y: 50, sfx_db: 0 }); pickItem(null); play(k) }}><Icon name="plus" size={14} /></button></span>
+              ) })}
+            </div>
+          </div>)}
+          <div className="sfxgroup"><h5>내 소리 파일 쓰기</h5>
+            <div className="row"><button className="btn sm" onClick={() => void loadMySfx(true)}>폴더 열기</button><button className="btn sm ghost" onClick={() => void loadMySfx()}>새로고침</button></div>
+            <div className="muted small">갖고 계신 효과음 파일(mp3·wav)을 폴더에 넣으면 목록 맨 위에 나와요.</div>
+          </div>
+        </>}
       </div>
       <div className="section">
         <h4>넣은 것 {list.length > 0 && <span className="muted">{list.length}개</span>}</h4>

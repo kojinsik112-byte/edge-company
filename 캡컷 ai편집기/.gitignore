@@ -41,3 +41,6 @@ studio2/app/src-tauri/target/
 studio2/app/src-tauri/gen/
 .venv/
 .claude/
+
+# 유료 음원(1회 = 영상 1편) — 앱·깃에 넣지 않는다
+assets/sfx_유료_보관/

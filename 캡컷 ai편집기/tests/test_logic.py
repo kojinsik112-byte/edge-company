@@ -326,3 +326,28 @@ def test_auto_highlights():
     assert not [m for m in plan_highlights(caps, level=3) if m["item"] and m["item"]["kind"] == "zoom"]
     z = [m["at"] for m in plan_highlights(caps, level=3, move=True) if m["item"] and m["item"]["kind"] == "zoom"]
     assert z and all(b - a >= 12 for a, b in zip(z, z[1:]))
+
+
+def test_sfx_files_and_my_folder():
+    import tempfile
+    from pathlib import Path
+
+    from autoedit import sfx
+    from autoedit.sound import sample_file
+
+    built = [k for k in sfx.SFX_LIST if not k.startswith("my_")]
+    assert sorted(built) == sorted(k for _, ks in sfx.SFX_GROUPS for k in ks)
+    assert all(sample_file(k)[1] for k in built)            # 전부 실제 파일이 있다
+    keep = sfx.MY_DIR
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            sfx.MY_DIR = Path(d)
+            (Path(d) / "내 소리.mp3").write_bytes(b"x")
+            (Path(d) / "메모.txt").write_text("x")
+            (key,) = sfx.refresh_my_sfx()
+            assert sfx.SFX_LIST[key][0] == "내 소리" and sample_file(key)[0].name == "내 소리.mp3"
+            (Path(d) / "내 소리.mp3").unlink()
+            assert not sfx.refresh_my_sfx() and key not in sfx.SFX_LIST
+        finally:
+            sfx.MY_DIR = keep
+            sfx.refresh_my_sfx()

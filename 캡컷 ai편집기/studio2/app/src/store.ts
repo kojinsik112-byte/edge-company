@@ -386,6 +386,15 @@ function withoutHighlights(): { sentences: Sentence[]; items: FxItem[] } {
     }),
   }
 }
+/** 내 효과음 폴더 다시 읽기 (open 이면 폴더도 연다) */
+export async function loadMySfx(open = false) {
+  try {
+    const r = await api.mySfx(open)
+    const n = Object.keys(r.sfx).filter((k) => k.startsWith('my_')).length
+    set((st) => ({ init: st.init ? { ...st.init, ...r } : st.init }))
+    toast(open ? '폴더를 열었어요. 소리 파일을 넣고 새로고침을 눌러 주세요' : n ? `내 효과음 ${n}개를 불러왔어요` : '폴더에 소리 파일이 아직 없어요')
+  } catch (e) { toast((e as Error).message) }
+}
 export async function applyHighlights(level: 0 | 1 | 2 | 3, first = false) {
   const j = state.job
   if (!j) return

@@ -113,6 +113,7 @@ export const api = {
   setupModel: (model: string) => req<SetupState['model']>('/api/setup/model', { method: 'POST', body: JSON.stringify({ model }) }),
   setupDone: () => req<{ ok: boolean }>('/api/setup/done', { method: 'POST', body: '{}' }),
   /** 사운드 계획 — 완성본과 같은 규칙으로 효과음 자리·BGM 더킹 곡선을 계산 */
+  mySfx: (open: boolean) => req<Pick<InitData, 'sfx' | 'sfx_desc' | 'sfx_groups'>>('/api/my-sfx', { method: 'POST', body: JSON.stringify({ open }) }),
   highlights: (captions: Caption[], items: FxItem[], level: number, move: boolean) => req<{ marks: HighlightMark[] }>('/api/highlights', { method: 'POST', body: JSON.stringify({ captions, items, level, move }) }),
   view: (id: string) => req<ViewClip>(`/api/jobs/${id}/view`),
   soundPlan: (captions: Caption[], total: number, auto_sfx: boolean, items: FxItem[], punch_zoom: boolean) =>

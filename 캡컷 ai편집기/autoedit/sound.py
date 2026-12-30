@@ -44,14 +44,6 @@ DUCK_MERGE_GAP = 0.7        # 이보다 짧은 숨은 '말하는 중'으로 본�
 BGM_FADE_IN, BGM_FADE_OUT = 1.0, 2.0
 MASTER_LUFS, MASTER_TP = -16.0, -1.5
 
-# 효과음 이름 → 실음원 파일(assets/sfx/<이름>.mp3). 없으면 sfx._synth 로 합성.
-REAL_SAMPLES: Dict[str, str] = {
-    "boom": "boom_deep",
-    "pop": "pop_cute",
-    "whoosh": "whoosh_soft",
-    "sparkle": "sparkle_short",
-    "shutter": "shutter_phone",
-}
 
 # 트리거 규칙: (효과음, 우선순위(낮을수록 먼저), 설명, 정규식)
 _TRIGGERS: List[Tuple[str, int, str, "re.Pattern[str]"]] = [
@@ -207,12 +199,13 @@ def _peak_db(path: Path) -> float:
 def sample_file(name: str, assets_dir: Optional[Path] = None) -> Tuple[Path, bool]:
     """효과음 이름 → (파일, 실음원인가). 실음원이 없으면 합성 WAV."""
     from .procut import sfx_library
-    from .sfx import sample_path
+    from .sfx import MY_FILES, sample_path
 
+    if name in MY_FILES and MY_FILES[name].exists():
+        return MY_FILES[name], True
     lib = sfx_library(assets_dir or DEFAULT_ASSETS)
-    for key in (REAL_SAMPLES.get(name, ""), name):
-        if key and key in lib:
-            return lib[key], True
+    if name in lib:
+        return lib[name], True
     return sample_path(name), False
 
 
@@ -227,6 +220,8 @@ def mix_sfx(
         return video, {"count": 0}
     voice = measure_loudness(video) if has_audio(video) else {}
     voice_tp = voice.get("tp", -1.0)
+    if not voice_tp > -50:       # 소리가 없는 영상(-inf) — 맞출 말소리가 없으니 기준 크기 그대로
+        voice_tp = -1.0
     target = min(SFX_REF_DB, voice_tp - SFX_BELOW_VOICE_DB) + level_db
     peaks: Dict[Path, float] = {}
     sc: List[SfxCue] = []

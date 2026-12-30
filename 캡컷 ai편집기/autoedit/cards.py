@@ -168,13 +168,13 @@ def make_card_video(
 ) -> Path:
     """카드 PNG → 천천히 다가가는 짧은 영상 + 효과음."""
     from .ffmpeg import probe_duration
-    from .sfx import sample_path
+    from .sound import sample_file
 
     vdur = probe_duration(video)
     frame = grab_frame(video, 0.5 if kind == "opening" else max(0.0, vdur - 0.6), work_dir / f"{kind}_bg.jpg")
     png = make_card_png(kind, info, W, H, frame, work_dir / f"{kind}.jpg")
     out = work_dir / f"{kind}.mp4"
-    sfx = sample_path("whoosh" if kind == "opening" else "tada")
+    sfx = sample_file("whoosh" if kind == "opening" else "tada")[0]
     z = f"(1+0.05*t/{dur:.2f})"
     vf = (
         f"scale=w='trunc({W}*{z}/2)*2':h='trunc({H}*{z}/2)*2':eval=frame,crop={W}:{H},setsar=1,"

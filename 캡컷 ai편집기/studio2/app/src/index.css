@@ -582,6 +582,9 @@ pre.report { margin: 0; padding: 20px 22px; border-radius: 16px; background: var
 .pickcard span { font-size: 12px; color: var(--ink-3); line-height: 1.4; }
 .pickcard.txt { padding: 0 0 8px; overflow: hidden; align-items: center; text-align: center; }
 .pickcard.txt i { align-self: stretch; height: 56px; display: grid; place-items: center; font-style: normal; font-size: 27px; background: #8fa3b8; margin-bottom: 5px; }
+.sfxgroup { margin-top: 12px; }
+.sfxgroup h5 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.sfxgrid button em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
 .sfxgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sfxgrid > span { display: flex; border-radius: 9px; background: var(--sunk); overflow: hidden; }
 .sfxgrid button { height: 32px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }

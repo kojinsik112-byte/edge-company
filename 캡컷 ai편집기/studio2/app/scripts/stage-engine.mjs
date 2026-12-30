@@ -23,7 +23,7 @@ function copyTree(src, dst, filter) {
 for (const sub of ['autoedit', 'assets']) rmSync(join(dest, sub), { recursive: true, force: true })
 copyTree(join(root, 'autoedit'), join(dest, 'autoedit'), (p) => statSync(p).isDirectory() || p.endsWith('.py'))
 // 오프라인 번역 모델(467MB)은 설치 파일에 안 넣는다 — 첫 사용 때 엔진이 내려받는다 (translate.ensure_model)
-copyTree(join(root, 'assets'), join(dest, 'assets'), (p) => !/m2m100-418M-int8/.test(p))
+copyTree(join(root, 'assets'), join(dest, 'assets'), (p) => !/m2m100-418M-int8|sfx_유료_보관/.test(p.normalize('NFC')))
 copyFileSync(join(root, 'config.example.yaml'), join(dest, 'config.example.yaml'))
 let n = 0, bytes = 0
 const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); const st = statSync(p); if (st.isDirectory()) walk(p); else { n++; bytes += st.size } } }

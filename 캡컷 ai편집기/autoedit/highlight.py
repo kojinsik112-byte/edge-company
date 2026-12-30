@@ -38,8 +38,8 @@ class Rule:
 _UNIT = r"(?:만원|천원|억원|억|원|퍼센트|프로|%|평|세대|배|개월|년|명|가지|곳|위|시간|dB|와트|W)"
 RULES: Tuple[Rule, ...] = (
     Rule("money", "가격·혜택", 6.0, re.compile(r"(무료|공짜|할인|특가|반값|최저가|사은품|증정|경품|지원금|환급|혜택|이벤트|프로모션|\d[\d,.]*\s?(?:만원|천원|억원|억|원|%|퍼센트|프로)(?!그램|젝트|모션|필))"), "big", ("tiring", "cash", "coin")),
-    Rule("warn", "주의·경고", 5.5, re.compile(r"(절대|주의|위험|금지|조심|손해|후회|사기|불량|하자(?!고|면|는)|망하|큰일|잘못)"), "red", ("impact", "boom", "wrong")),
-    Rule("twist", "놀람·반전", 5.5, re.compile(r"(반전|충격|대박|무려|심지어|깜짝|세상에|말도 안|알고 보니|놀라|미쳤|역대급|헐\b)"), "big", ("surprise", "impact"), "surprise"),
+    Rule("warn", "주의·경고", 5.5, re.compile(r"(절대|주의|위험|금지|조심|손해|후회|사기|불량|하자(?!고|면|는)|망하|큰일|잘못)"), "red", ("boom", "impact")),
+    Rule("twist", "놀람·반전", 5.5, re.compile(r"(반전|충격|대박|무려|심지어|깜짝|세상에|말도 안|알고 보니|놀라|미쳤|역대급|헐\b)"), "big", ("boom", "dudungtak"), "surprise"),
     Rule("key", "핵심", 5.0, re.compile(r"(핵심|중요|꼭\b|반드시|결론|비결|비밀|꿀팁|포인트|정답|명심|기억하)"), "big", ("chime", "tiring", "magic")),
     Rule("number", "숫자", 4.5, re.compile(r"\d[\d,.]*\s?" + _UNIT), "big", ("tiring", "ding", "chime")),
     Rule("cta", "행동 유도", 4.0, re.compile(r"(신청|문의|전화|예약|상담|방문|구독|좋아요|댓글|링크|오세요|놀러|만나)"), "big", ("notify", "tiring")),

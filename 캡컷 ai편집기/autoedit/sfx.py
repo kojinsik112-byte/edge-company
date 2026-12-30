@@ -56,7 +56,58 @@ SFX_LIST: Dict[str, Tuple[str, str]] = {
     "scratch": ("끼익", "멈칫하는 소리 — 잠깐만요!"),
     "cash": ("착칭", "계산대 소리 — 가격·혜택"),
     "magic": ("마법", "반짝이며 흐르는 소리 — 전후 비교·변신"),
+    # ── 2.6 추가 (실제 녹음) ──
+    "dung": ("둥!", "큰북 한 방 — 제목·한마디 강조"),
+    "dudungtak": ("두둥 탁!", "북 두 번 뒤 마무리 — 결론·공개"),
+    "dungdungdung": ("둥 둥 둥", "점점 커지는 북 세 번 — 순위·하나씩 공개"),
+    "explosion": ("콰광", "크게 터지는 폭발 — 가격 파괴·충격"),
+    "gunshot": ("빵!", "짧고 날카로운 한 방 — 딱 짚어 줄 때"),
+    "gong": ("징", "길게 울리는 징 — 시작·판정"),
+    "glass": ("쨍그랑", "유리 깨지는 소리 — 편견 깨기·실수"),
+    "crash": ("와장창", "그릇 쏟아지는 소리 — 망함·난장판"),
+    "clang": ("깡", "쇠 부딪히는 소리 — 머리 맞은 듯한 순간"),
+    "knock": ("똑똑", "문 두드리는 소리 — 저기요·질문"),
+    "doorslam": ("쿵(문 닫힘)", "문 쾅 닫히는 소리 — 단호하게 끝낼 때"),
+    "creak": ("끼이익", "낡은 문 소리 — 조심스러운 등장·불안"),
+    "splash": ("첨벙", "물에 빠지는 소리 — 누수·물 이야기"),
+    "paper": ("사락", "종이 넘기는 소리 — 계약서·자료"),
+    "spring": ("띠요오옹", "용수철이 길게 떨리는 소리 — 황당·웃음"),
+    "glitch": ("지지직", "화면 깨지는 소리 — 오류·끊김"),
 }
+
+# 편집실에서 묶어 보여 주는 순서
+SFX_GROUPS: List[Tuple[str, List[str]]] = [
+    ("강조·벨", ["tiring", "ding", "chime", "correct", "notify", "sparkle", "magic", "slide_up", "bell"]),
+    ("두둥·큰 소리", ["boom", "dung", "dudungtak", "dungdungdung", "impact", "explosion", "gunshot", "gong", "drumroll", "tada", "surprise", "suspense"]),
+    ("전환·바람", ["whoosh", "swipe", "swoosh_big", "rise", "riser", "laser", "drop"]),
+    ("재미", ["pop", "bubble", "boing", "spring", "question", "fail", "wrong", "scratch", "glitch", "clang", "clap"]),
+    ("돈·생활", ["cash", "coin", "click", "typing", "shutter", "tick", "knock", "paper", "glass", "crash", "doorslam", "creak", "splash"]),
+]
+
+# ── 내 효과음 ── 이 폴더에 넣은 소리 파일은 편집실 효과음 목록에 그대로 나온다
+MY_DIR = Path.home() / "Music" / "엣지 스튜디오 효과음"
+MY_FILES: Dict[str, Path] = {}
+
+
+def refresh_my_sfx() -> Dict[str, Path]:
+    """내 효과음 폴더를 다시 읽어 SFX_LIST 에 합친다 (키 = my_ + 파일 이름 해시)."""
+    import hashlib
+
+    now: Dict[str, Path] = {}
+    try:
+        files = sorted(MY_DIR.iterdir()) if MY_DIR.is_dir() else []
+    except OSError:
+        files = []
+    for p in files:
+        if p.suffix.lower() in (".mp3", ".wav", ".ogg", ".m4a", ".flac") and p.is_file():
+            now["my_" + hashlib.sha1(p.name.encode("utf-8")).hexdigest()[:10]] = p
+    for k in [k for k in SFX_LIST if k.startswith("my_") and k not in now]:
+        del SFX_LIST[k]
+    for k, p in now.items():
+        SFX_LIST[k] = (p.stem[:20], f"내 효과음 — {p.name}")
+    MY_FILES.clear()
+    MY_FILES.update(now)
+    return now
 
 # 사람이 효과음을 안 골랐을 때, 강조 종류별 자동 효과음
 AUTO_BY_EMPH = {"big": "pop", "marker": "chime", "red": "boom"}
@@ -361,7 +412,7 @@ def _synth(name: str):
             _place(np, out, _glock(np, min(f, 6500), 0.5, 0.15, 0.6) * (0.35 + 0.02 * k), k * 0.048)
         out = _room(np, out, 0.35, 1.2)
     else:
-        raise KeyError(name)
+        raise KeyError(name)      # 실제 녹음으로만 있는 소리
     # 효과음끼리 체감 크기를 맞춘다: 평균 세기(RMS) 0.22 목표, 단 최고점은 0.9 넘지 않게
     peak = float(np.max(np.abs(out))) or 1.0
     rms = float(np.sqrt(np.mean(out ** 2))) or 1.0
@@ -464,3 +515,6 @@ def apply_sfx(
         ]
     )
     return out_path
+
+
+refresh_my_sfx()

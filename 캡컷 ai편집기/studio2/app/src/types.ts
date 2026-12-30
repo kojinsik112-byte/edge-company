@@ -113,6 +113,7 @@ export interface InitData {
   fx: FxCatalog
   sfx: Record<string, string>
   sfx_desc: Record<string, string>
+  sfx_groups: { label: string; keys: string[] }[]
   projects: ProjectCard[]
   genres: { key: string; label: string; desc: string }[]
   bgm_moods: Record<string, string>
