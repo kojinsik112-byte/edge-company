@@ -104,6 +104,23 @@ def _noun_like(token: str, vocab) -> bool:
     return not any(token.endswith(e) for e in _VERB_END if len(token) > len(e))
 
 
+# 체언에만 붙는 조사 — 이게 붙어 나온 말은 끝 글자가 어미와 닮아도 명사다 ('투자가' → 투자, '공간을' → 공간, '견적서를' → 견적서)
+_NOUN_PARTICLES = ("으로", "에서", "에게", "을", "를", "이", "가", "은", "의", "에", "와", "과")
+_NOT_NOUN = re.compile(r"(다|는지|은지|을지|던지|면서|해서|어서|아서|거든|잖아|는데)$")   # '하다가'·'있는지를' 은 명사가 아니다
+
+
+def _proven_nouns(tokens) -> set:
+    out = set()
+    for raw in tokens:
+        for p in _NOUN_PARTICLES:
+            stem = raw[: -len(p)]
+            if raw.endswith(p) and len(stem) >= 2:
+                if stem not in _SPOKEN_STOP and not _NOT_NOUN.search(stem) and not stem.isdigit():
+                    out.add(stem)
+                break
+    return out
+
+
 def _strip_particle(token: str) -> str:
     for p in _PARTICLES:
         if token.endswith(p) and len(token) > len(p) + 1:
@@ -118,12 +135,13 @@ def extract_keywords(captions: List[Caption], top_n: int = 12) -> List[str]:
     # 고유명사는 조사 떼기에서 보호 ("아크로"의 '로'를 조사로 착각해 "아크"가 되는 문제)
     vocab = sorted(DEFAULT_VOCAB, key=len, reverse=True)
     counter: Counter = Counter()
+    proven = _proven_nouns(r for c in captions for r in _WORD_RE.findall(c.text))
     for cap in captions:
         for raw in _WORD_RE.findall(cap.text):
             if len(raw) < 2:
                 continue
-            token = next((v for v in vocab if raw.startswith(v)), None) or _strip_particle(raw)
-            if len(token) < 2 or token in _STOPWORDS or not _noun_like(token, vocab):
+            token = next((v for v in vocab if raw.startswith(v)), None) or (raw if raw in proven else _strip_particle(raw))
+            if len(token) < 2 or token in _STOPWORDS or not (token in proven or _noun_like(token, vocab)):
                 continue
             counter[token] += 1
     return [w for w, _ in counter.most_common(top_n)]

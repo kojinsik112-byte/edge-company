@@ -568,11 +568,11 @@ def words_for(cap: Caption) -> List[Word]:
 def auto_emphasis(captions: List[Caption], keywords: Optional[Set[str]] = None) -> None:
     """숫자·핵심 단어에 '포인트색' 강조를 자동으로 붙인다 (사람이 나중에 바꿀 수 있음).
 
-    이미 강조가 지정된 자막(emph 가 None 이 아님)은 건드리지 않는다.
+    이미 강조가 지정된 자막(emph 가 None 이 아님)은 건드리지 않는다 — {} 는 "사람이 전부 끔"이다.
     """
     kw = {k.strip() for k in (keywords or set()) if len(k.strip()) >= 2}
     for cap in captions:
-        if cap.emph:
+        if cap.emph is not None:
             continue
         toks = tokens_of(cap.text)
         # 우선순위: 빨강(부정·경고) > 숫자 > 가격말 > 제품명·핵심어 > 감정어(크게). 문장당 최대 2개.

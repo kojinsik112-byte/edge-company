@@ -157,6 +157,9 @@ def test_metadata_chapters_and_keywords():
     assert chapters[0][0] == 0.0          # 첫 챕터는 0:00
     assert len(chapters) == 3
     kws = extract_keywords(caps, 5)
+    assert "투자" in kws and "투자가" not in kws
+    kws2 = extract_keywords([Caption(0, 3, "공간을 넓게 쓰고 견적서를 받다가 어디 있는지를 봤어요")], 5)
+    assert {"공간", "견적서"} <= set(kws2) and not {"받다", "있는지"} & set(kws2)
     assert "투자" in kws                  # 빈도 높은 키워드
     titles = suggest_titles(kws, 3)
     assert len(titles) == 3 and all(titles)
@@ -212,11 +215,15 @@ def test_manual_line_break_kept_as_one_screen():
     assert len(ph) == 1 and ph[0].breaks == {2}
 
 
-def test_long_sentence_stays_on_one_screen():
-    # 문장 중간에서 다음 화면으로 넘기지 않고, 여러 줄로 줄바꿈해 한 화면에
-    c = Caption(0, 6, "이 제품은 몸통 두께가 아주 얇아서 천장이 낮은 집에도 좋습니다")
-    ph = make_phrases([c], max_chars=12)
-    assert len(ph) == 1 and 1 <= len(ph[0].breaks) <= 2
+def test_long_sentence_two_lines_per_screen():
+    # 한 화면 2줄까지. 넘치면 글자를 줄이지 않고 다음 화면으로 — 빠지거나 겹치는 말 없이 이어진다 (README '한국어 줄바꿈')
+    text = "이 제품은 몸통 두께가 아주 얇아서 천장이 낮은 집에도 좋습니다"
+    ph = make_phrases([Caption(0, 6, text)], max_chars=12)
+    assert len(ph) == 2 and all(len(p.breaks) <= 1 for p in ph)
+    assert " ".join(w.text for p in ph for w in p.words) == text
+    assert ph[0].end <= ph[1].start and ph[1].end >= 6
+    # 두 줄에 들어가는 문장은 한 화면에 끝까지
+    assert len(make_phrases([Caption(0, 3, "천장이 낮은 집에도 아주 좋습니다")], max_chars=12)) == 1
 
 
 def test_auto_emphasis_respects_manual_choice():
